@@ -8,36 +8,64 @@ using Buddy.Data;
 
 namespace Buddy.Controllers
 {
+    /// <summary>
+    /// Administra el registro, la consulta y la actualización
+    /// de usuarios del sistema Buddy.
+    /// Implementa la interfaz ICuentasRegistradas para verificar
+    /// nombres de usuario y correos electrónicos existentes.
+    /// </summary>
     public class UsuarioController : ICuentasRegistradas
     {
         private readonly List<Usuario> usuarios;
         private readonly UsuarioRepository repositorio;
         private int siguienteId;
 
-        // Cuentas de otro tipo (entrenadores) que también deben ser únicas.
+    
         private ICuentasRegistradas? cuentasExternas;
 
+        /// <summary>
+        /// Inicializa el controlador, carga los usuarios almacenados
+        /// y determina el siguiente identificador disponible.
+        /// </summary>
         public UsuarioController()
         {
             repositorio = new UsuarioRepository();
 
-            // Recuperar los usuarios guardados anteriormente.
+            
             usuarios = repositorio.CargarUsuarios();
 
-            // Continuar la numeración desde el último ID.
+            
             siguienteId = usuarios.Count > 0
                 ? usuarios.Max(u => u.Id) + 1
                 : 1;
         }
 
-        // Conecta las cuentas de entrenadores para evitar duplicados
-        // de nombre de usuario y correo entre ambos tipos de cuenta.
+        /// <summary>
+        /// Configura un componente externo para verificar si existen
+        /// nombres de usuario o correos electrónicos registrados.
+        /// </summary>
+        /// <param name="cuentas">
+        /// Componente que implementa la interfaz ICuentasRegistradas.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el componente recibido es nulo.
+        /// </exception>
         public void ConfigurarCuentasExternas(ICuentasRegistradas cuentas)
         {
             cuentasExternas = cuentas
                 ?? throw new ArgumentNullException(nameof(cuentas));
         }
 
+        /// <summary>
+        /// Verifica si un nombre de usuario ya está registrado.
+        /// La comparación no distingue entre mayúsculas y minúsculas.
+        /// </summary>
+        /// <param name="nombreUsuario">
+        /// Nombre de usuario que se desea verificar.
+        /// </param>
+        /// <returns>
+        /// true si el nombre de usuario existe; false en caso contrario.
+        /// </returns>
         public bool ExisteNombreUsuario(string nombreUsuario)
         {
             if (string.IsNullOrWhiteSpace(nombreUsuario))
@@ -49,6 +77,16 @@ namespace Buddy.Controllers
                 u.NombreUsuario.Equals(buscado, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>
+        /// Verifica si un correo electrónico ya está registrado.
+        /// La comparación no distingue entre mayúsculas y minúsculas.
+        /// </summary>
+        /// <param name="correoElectronico">
+        /// Correo electrónico que se desea verificar.
+        /// </param>
+        /// <returns>
+        /// true si el correo electrónico existe; false en caso contrario.
+        /// </returns>
         public bool ExisteCorreo(string correoElectronico)
         {
             if (string.IsNullOrWhiteSpace(correoElectronico))
@@ -61,7 +99,7 @@ namespace Buddy.Controllers
                 u.CorreoElectronico.Equals(buscado, StringComparison.OrdinalIgnoreCase));
         }
 
-        // Comprueba si el nombre de usuario o el correo pertenecen a un entrenador.
+        
         private void ValidarCuentasExternas(string? nombreUsuario, string correoElectronico)
         {
             if (cuentasExternas == null)
@@ -76,6 +114,30 @@ namespace Buddy.Controllers
                     "El correo electrónico ya está registrado.");
         }
 
+
+
+
+
+
+        /// <summary>
+        /// Registra un nuevo usuario en el sistema Buddy,
+        /// validando su correo electrónico y verificando
+        /// que no existan nombres de usuario o correos duplicados.
+        /// Guarda la información mediante el repositorio.
+        /// </summary>
+        /// <param name="nombre">Nombre completo del usuario.</param>
+        /// <param name="nombreUsuario">Nombre de usuario para su identificación.</param>
+        /// <param name="fechaNacimiento">Fecha de nacimiento del usuario.</param>
+        /// <param name="pesoKg">Peso del usuario en kilogramos.</param>
+        /// <param name="alturaMetros">Altura del usuario en metros.</param>
+        /// <param name="correoElectronico">Correo electrónico del usuario.</param>
+        /// <returns>
+        /// El objeto Usuario creado y registrado correctamente.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando el correo es inválido o cuando
+        /// el nombre de usuario o correo ya están registrados.
+        /// </exception>
         public Usuario RegistrarUsuario(
             string nombre,
             string nombreUsuario,
@@ -84,7 +146,7 @@ namespace Buddy.Controllers
             decimal alturaMetros,
             string correoElectronico)
         {
-            // Validar que el correo sea obligatorio.
+         
             if (string.IsNullOrWhiteSpace(correoElectronico))
             {
                 throw new ArgumentException(
@@ -93,7 +155,7 @@ namespace Buddy.Controllers
 
             correoElectronico = correoElectronico.Trim();
 
-            // Validar el formato básico del correo.
+           
             try
             {
                 var direccion = new MailAddress(correoElectronico);
@@ -111,7 +173,7 @@ namespace Buddy.Controllers
                     "Debe ingresar un correo electrónico válido.");
             }
 
-            // Evitar nombres de usuario duplicados.
+      
             if (usuarios.Any(u =>
                 u.NombreUsuario.Equals(
                     nombreUsuario?.Trim(),
@@ -121,7 +183,7 @@ namespace Buddy.Controllers
                     "El nombre de usuario ya está registrado.");
             }
 
-            // Evitar correos electrónicos duplicados.
+           
             if (usuarios.Any(u =>
                 !string.IsNullOrWhiteSpace(u.CorreoElectronico) &&
                 u.CorreoElectronico.Equals(
@@ -132,10 +194,10 @@ namespace Buddy.Controllers
                     "El correo electrónico ya está registrado.");
             }
 
-            // Evitar duplicados con las cuentas de entrenadores.
+           
             ValidarCuentasExternas(nombreUsuario, correoElectronico);
 
-            // Crear el usuario utilizando el modelo.
+            
             Usuario nuevoUsuario = new Usuario(
                 siguienteId,
                 nombre,
@@ -146,17 +208,17 @@ namespace Buddy.Controllers
                 correoElectronico
             );
 
-            // Agregar el usuario a la lista.
+            
             usuarios.Add(nuevoUsuario);
 
             try
             {
-                // Guardar la lista actualizada en JSON.
+                
                 repositorio.GuardarUsuarios(usuarios);
             }
             catch
             {
-                // Revertir el registro si falla el guardado.
+                
                 usuarios.Remove(nuevoUsuario);
                 throw;
             }
@@ -166,10 +228,41 @@ namespace Buddy.Controllers
             return nuevoUsuario;
         }
 
+
+
+
+        /// <summary>
+        /// Obtiene una lista de los usuarios registrados
+        /// en el sistema Buddy.
+        /// </summary>
+        /// <returns>
+        /// Una nueva lista que contiene los usuarios registrados.
+        /// </returns>
         public List<Usuario> ObtenerUsuarios()
         {
             return new List<Usuario>(usuarios);
         }
+
+
+
+
+        /// <summary>
+        /// Actualiza los datos de un usuario registrado en Buddy.
+        /// Verifica que el usuario exista, valida su correo electrónico
+        /// y comprueba que no existan datos duplicados.
+        /// Guarda los cambios mediante el repositorio.
+        /// </summary>
+        /// <param name="id">Identificador del usuario que se actualizará.</param>
+        /// <param name="nombre">Nuevo nombre completo del usuario.</param>
+        /// <param name="nombreUsuario">Nuevo nombre de usuario.</param>
+        /// <param name="fechaNacimiento">Nueva fecha de nacimiento.</param>
+        /// <param name="pesoKg">Nuevo peso en kilogramos.</param>
+        /// <param name="alturaMetros">Nueva altura en metros.</param>
+        /// <param name="correoElectronico">Nuevo correo electrónico.</param>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando el usuario no existe, el correo es inválido
+        /// o existen nombres de usuario o correos duplicados.
+        /// </exception>
 
         public void ActualizarUsuario(
             int id,
@@ -180,11 +273,11 @@ namespace Buddy.Controllers
             decimal alturaMetros,
             string correoElectronico)
         {
-            // Buscar al usuario que se desea actualizar.
+            
             Usuario usuario = usuarios.FirstOrDefault(u => u.Id == id)
                 ?? throw new ArgumentException("El usuario no existe.");
 
-            // Validar el correo electrónico.
+            
             if (string.IsNullOrWhiteSpace(correoElectronico))
                 throw new ArgumentException("El correo es obligatorio.");
 
@@ -204,7 +297,7 @@ namespace Buddy.Controllers
                 throw new ArgumentException("El correo electrónico no es válido.");
             }
 
-            // Verificar duplicados, excluyendo al usuario actual.
+            
             if (usuarios.Any(u =>
                 u.Id != id &&
                 u.NombreUsuario.Equals(
@@ -222,10 +315,10 @@ namespace Buddy.Controllers
                 throw new ArgumentException(
                     "El correo electrónico ya está registrado.");
 
-            // Evitar duplicados con las cuentas de entrenadores.
+            
             ValidarCuentasExternas(nombreUsuario, correoElectronico);
 
-            // Crear la versión actualizada sin modificar todavía el original.
+            
             Usuario actualizado = new Usuario(
                 id,
                 nombre,
@@ -235,16 +328,16 @@ namespace Buddy.Controllers
                 alturaMetros,
                 correoElectronico);
 
-            // Preparar una lista nueva para guardar los cambios.
+            
             List<Usuario> usuariosActualizados = usuarios
                 .Select(u => u.Id == id ? actualizado : u)
                 .ToList();
 
-            // Guardar primero en JSON.
+            
             repositorio.GuardarUsuarios(usuariosActualizados);
 
-            // Actualizar la lista en memoria solo si se guardó correctamente.
-            int indice = usuarios.FindIndex(u => u.Id == id);
+           
+            int indice = usuarios.FindIndex(u => u.Id == id);// Actualizar la lista en memoria solo si se guardó correctamente.
             usuarios[indice] = actualizado;
         }
 
