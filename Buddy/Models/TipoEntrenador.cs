@@ -1,6 +1,9 @@
 namespace Buddy.Models
 {
-    // Función que cumple el entrenador dentro del gimnasio.
+    /// <summary>
+    /// Define los tipos de entrenadores que pueden
+    /// registrarse en el sistema Buddy.
+    /// </summary>
     public enum TipoEntrenador
     {
         EntrenadorPersonal,

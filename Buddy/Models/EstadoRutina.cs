@@ -1,6 +1,10 @@
 namespace Buddy.Models
 {
-    // Estado de una rutina. Toda rutina nueva se crea como Activa.
+
+    /// <summary>
+    /// Define los posibles estados de una rutina
+    /// de entrenamiento dentro del sistema Buddy.
+    /// </summary>
     public enum EstadoRutina
     {
         Activa,

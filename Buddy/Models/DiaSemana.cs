@@ -1,6 +1,11 @@
 namespace Buddy.Models
 {
-    // Días de entrenamiento, de lunes a domingo.
+
+    /// <summary>
+    /// Define los días de la semana disponibles para
+    /// programar las rutinas de entrenamiento.
+    /// Cada día tiene un valor numérico del 1 al 7.
+    /// </summary>
     public enum DiaSemana
     {
         Lunes = 1,

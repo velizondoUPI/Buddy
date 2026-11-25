@@ -6,8 +6,21 @@ using Buddy.Models;
 
 namespace Buddy.Controllers
 {
+
+    /// <summary>
+    /// Administra la creación y consulta de rutinas de entrenamiento
+    /// dentro del sistema Buddy.
+    /// Valida los datos de las rutinas y sus ejercicios,
+    /// verifica los requisitos del entrenador creador
+    /// y coordina el almacenamiento de la información.
+    /// </summary>
     public class RutinaController
     {
+
+        /// <summary>
+        /// Establece la cantidad máxima de caracteres
+        /// permitidos para el nombre de una rutina.
+        /// </summary>
         public const int LongitudMaximaNombre = 100;
         public const int LongitudMaximaDescripcion = 1000;
         public const int LongitudMaximaNombreEjercicio = 100;
@@ -17,16 +30,45 @@ namespace Buddy.Controllers
         private readonly List<Rutina> rutinas;
         private readonly RutinaRepository repositorio;
 
-        // Entrenadores registrados, para validar al creador de la rutina.
+        
         private readonly EntrenadorController entrenadorController;
 
         private int siguienteId;
 
+
+        /// <summary>
+        /// Inicializa el controlador de rutinas utilizando
+        /// un repositorio predeterminado y el controlador
+        /// de entrenadores proporcionado.
+        /// </summary>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar y validar
+        /// los entrenadores que crean rutinas.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador de entrenadores es null.
+        /// </exception>
         public RutinaController(EntrenadorController entrenadorController)
             : this(new RutinaRepository(), entrenadorController)
         {
         }
 
+
+        /// <summary>
+        /// Inicializa el controlador de rutinas con las dependencias
+        /// proporcionadas, carga las rutinas almacenadas
+        /// y determina el siguiente identificador disponible.
+        /// </summary>
+        /// <param name="repositorio">
+        /// Repositorio utilizado para cargar y guardar las rutinas.
+        /// </param>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar y validar entrenadores.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el repositorio o el controlador
+        /// de entrenadores es null.
+        /// </exception>
         public RutinaController(
             RutinaRepository repositorio,
             EntrenadorController entrenadorController)
@@ -36,15 +78,71 @@ namespace Buddy.Controllers
             this.entrenadorController = entrenadorController
                 ?? throw new ArgumentNullException(nameof(entrenadorController));
 
-            // Recuperar las rutinas guardadas anteriormente.
+            
             rutinas = repositorio.CargarRutinas();
 
-            // Continuar la numeración desde el último ID.
+            
             siguienteId = rutinas.Count > 0
                 ? rutinas.Max(r => r.Id) + 1
                 : 1;
         }
 
+
+        /// <summary>
+        /// Crea una nueva rutina de entrenamiento y valida
+        /// la información general, los días programados
+        /// y los ejercicios asociados.
+        /// Verifica que el entrenador creador sea personal
+        /// y tenga su cuenta activa.
+        /// Si los datos son válidos, guarda la rutina
+        /// mediante el repositorio correspondiente.
+        /// </summary>
+        /// <param name="idEntrenadorCreador">
+        /// Identificador del entrenador que creará la rutina.
+        /// </param>
+        /// <param name="nombre">
+        /// Nombre obligatorio de la rutina, sujeto
+        /// a la longitud máxima permitida.
+        /// </param>
+        /// <param name="objetivo">
+        /// Objetivo principal de entrenamiento de la rutina.
+        /// </param>
+        /// <param name="dificultad">
+        /// Nivel de dificultad de la rutina.
+        /// </param>
+        /// <param name="descripcion">
+        /// Descripción obligatoria de la rutina, sujeta
+        /// a la longitud máxima permitida.
+        /// </param>
+        /// <param name="duracionMinutos">
+        /// Duración estimada de la rutina en minutos.
+        /// Debe ser mayor que cero.
+        /// </param>
+        /// <param name="diasEntrenamiento">
+        /// Días de la semana programados para realizar
+        /// la rutina. Debe incluir al menos un día válido.
+        /// Los días repetidos se eliminan automáticamente.
+        /// </param>
+        /// <param name="ejercicios">
+        /// Colección de ejercicios que formarán parte
+        /// de la rutina. Cada ejercicio debe cumplir
+        /// con las reglas de validación establecidas.
+        /// </param>
+        /// <returns>
+        /// La nueva rutina de entrenamiento creada
+        /// y guardada correctamente.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando el entrenador no cumple
+        /// los requisitos, los datos generales son inválidos,
+        /// no se seleccionan días válidos, no existen ejercicios
+        /// o algún día programado no contiene ejercicios.
+        /// </exception>
+        /// <exception cref="ValidacionEjercicioException">
+        /// Se produce cuando algún ejercicio contiene datos
+        /// inválidos o existen ejercicios con el mismo orden
+        /// dentro de un mismo día de entrenamiento.
+        /// </exception>
         public Rutina CrearRutina(
             int? idEntrenadorCreador,
             string nombre,
@@ -55,7 +153,7 @@ namespace Buddy.Controllers
             IEnumerable<DiaSemana> diasEntrenamiento,
             IReadOnlyList<DatosEjercicio> ejercicios)
         {
-            // Entrenador creador: debe existir, ser entrenador personal y estar activo.
+            
             if (idEntrenadorCreador == null)
                 throw new ArgumentException("Debe seleccionar el entrenador creador.");
 
@@ -69,7 +167,7 @@ namespace Buddy.Controllers
             if (creador.Estado != EstadoCuenta.Activo)
                 throw new ArgumentException("El entrenador creador no tiene la cuenta activa.");
 
-            // Datos generales.
+            
             if (string.IsNullOrWhiteSpace(nombre))
                 throw new ArgumentException("Debe ingresar el nombre de la rutina.");
 
@@ -94,7 +192,7 @@ namespace Buddy.Controllers
                 throw new ArgumentException(
                     "La duración estimada debe ser un número entero de minutos mayor que cero.");
 
-            // Días de entrenamiento.
+            
             List<DiaSemana> dias = (diasEntrenamiento ?? Enumerable.Empty<DiaSemana>())
                 .Distinct()
                 .OrderBy(d => d)
@@ -106,14 +204,14 @@ namespace Buddy.Controllers
             if (dias.Any(d => !Enum.IsDefined(d)))
                 throw new ArgumentException("Los días de entrenamiento seleccionados no son válidos.");
 
-            // Ejercicios.
+            
             if (ejercicios == null || ejercicios.Count == 0)
                 throw new ArgumentException("La rutina debe contener al menos un ejercicio.");
 
             for (int i = 0; i < ejercicios.Count; i++)
                 ValidarEjercicio(i, ejercicios[i], dias);
 
-            // Orden de ejecución único dentro de cada día.
+            
             var ordenRepetido = ejercicios
                 .Select((e, indice) => new { e, indice })
                 .GroupBy(x => new { x.e.Dia, x.e.Orden })
@@ -128,7 +226,7 @@ namespace Buddy.Controllers
                     $"con el orden {segundo.e.Orden} en ese día.");
             }
 
-            // Cada día seleccionado debe tener al menos un ejercicio.
+            
             DiaSemana? diaSinEjercicios = dias
                 .Cast<DiaSemana?>()
                 .FirstOrDefault(d => ejercicios.All(e => e.Dia != d));
@@ -138,7 +236,7 @@ namespace Buddy.Controllers
                     $"El día {NombreDia(diaSinEjercicios.Value)} no tiene ejercicios. " +
                     "Agregue al menos un ejercicio o desmárquelo.");
 
-            // Crear los ejercicios con identificadores únicos dentro de la rutina.
+            
             List<EjercicioRutina> ejerciciosRutina = ejercicios
                 .OrderBy(e => e.Dia)
                 .ThenBy(e => e.Orden)
@@ -172,12 +270,12 @@ namespace Buddy.Controllers
 
             try
             {
-                // Guardar la rutina y sus ejercicios en una sola operación.
+                
                 repositorio.GuardarRutinas(rutinas);
             }
             catch
             {
-                // Revertir la creación si falla el guardado.
+                
                 rutinas.Remove(nuevaRutina);
                 throw;
             }
@@ -187,17 +285,45 @@ namespace Buddy.Controllers
             return nuevaRutina;
         }
 
+
+        /// <summary>
+        /// Obtiene todas las rutinas registradas
+        /// en el controlador, independientemente de su estado.
+        /// </summary>
+        /// <returns>
+        /// Nueva lista que contiene las rutinas registradas.
+        /// </returns>
         public List<Rutina> ObtenerRutinas()
         {
             return new List<Rutina>(rutinas);
         }
 
-        // Rutinas que pueden asignarse a usuarios.
+
+        /// <summary>
+        /// Obtiene únicamente las rutinas que se encuentran
+        /// registradas con estado activo.
+        /// </summary>
+        /// <returns>
+        /// Lista de rutinas cuyo estado es EstadoRutina.Activa,
+        /// o una lista vacía si no existen coincidencias.
+        /// </returns>
         public List<Rutina> ObtenerRutinasDisponibles()
         {
             return rutinas.Where(r => r.Estado == EstadoRutina.Activa).ToList();
         }
 
+
+        /// <summary>
+        /// Busca una rutina de entrenamiento mediante
+        /// su identificador único.
+        /// </summary>
+        /// <param name="id">
+        /// Identificador de la rutina que se desea buscar.
+        /// </param>
+        /// <returns>
+        /// La rutina encontrada, o null si no existe
+        /// una rutina con el identificador indicado.
+        /// </returns>
         public Rutina? ObtenerRutinaPorId(int id)
         {
             return rutinas.FirstOrDefault(r => r.Id == id);
@@ -262,6 +388,19 @@ namespace Buddy.Controllers
                 : $"Ejercicio {indice + 1} ({ejercicio.Nombre.Trim()})";
         }
 
+
+        /// <summary>
+        /// Obtiene el nombre en español de un día
+        /// de la semana representado por la enumeración DiaSemana.
+        /// </summary>
+        /// <param name="dia">
+        /// Día de la semana cuyo nombre se desea obtener.
+        /// </param>
+        /// <returns>
+        /// Nombre del día de la semana en español.
+        /// Si el valor no coincide con un día definido,
+        /// devuelve su representación como texto.
+        /// </returns>
         public static string NombreDia(DiaSemana dia) => dia switch
         {
             DiaSemana.Lunes => "lunes",

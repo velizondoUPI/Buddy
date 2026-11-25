@@ -3,20 +3,28 @@ using System.Text.Json.Serialization;
 
 namespace Buddy.Models
 {
-    // Ejercicio que forma parte de una rutina, asociado a un día de entrenamiento.
+
+
+    /// <summary>
+    /// Representa un ejercicio individual que forma parte
+    /// de una rutina de entrenamiento.
+    /// Almacena su descripción, día de ejecución, orden,
+    /// series, repeticiones, descanso, peso recomendado
+    /// e indicaciones adicionales.
+    /// </summary>
     public class EjercicioRutina
     {
-        // Identificador único dentro de la rutina.
+        
         public int Id { get; private set; }
 
         public string Nombre { get; private set; }
 
-        // Descripción o indicación básica de ejecución.
+        
         public string Descripcion { get; private set; }
 
         public DiaSemana Dia { get; private set; }
 
-        // Orden de ejecución dentro del día (1, 2, 3...).
+        
         public int Orden { get; private set; }
 
         public int Series { get; private set; }
@@ -25,11 +33,60 @@ namespace Buddy.Models
 
         public int DescansoSegundos { get; private set; }
 
-        // Peso recomendado en kilogramos, cuando corresponda.
+        
         public decimal? PesoRecomendadoKg { get; private set; }
 
         public string? Indicaciones { get; private set; }
 
+
+
+        /// <summary>
+        /// Inicializa un nuevo ejercicio de rutina y valida
+        /// que sus datos cumplan con los requisitos establecidos.
+        /// </summary>
+        /// <param name="id">
+        /// Identificador único del ejercicio, mayor que cero.
+        /// </param>
+        /// <param name="nombre">
+        /// Nombre obligatorio del ejercicio.
+        /// </param>
+        /// <param name="descripcion">
+        /// Descripción obligatoria del ejercicio.
+        /// </param>
+        /// <param name="dia">
+        /// Día de la semana en que se realizará el ejercicio.
+        /// </param>
+        /// <param name="orden">
+        /// Posición del ejercicio dentro de la rutina,
+        /// que debe ser mayor que cero.
+        /// </param>
+        /// <param name="series">
+        /// Cantidad de series, que debe ser mayor que cero.
+        /// </param>
+        /// <param name="repeticiones">
+        /// Cantidad de repeticiones por serie,
+        /// que debe ser mayor que cero.
+        /// </param>
+        /// <param name="descansoSegundos">
+        /// Tiempo de descanso entre series, en segundos.
+        /// No puede ser negativo.
+        /// </param>
+        /// <param name="pesoRecomendadoKg">
+        /// Peso recomendado en kilogramos.
+        /// Puede ser nulo, pero no negativo.
+        /// </param>
+        /// <param name="indicaciones">
+        /// Indicaciones adicionales para ejecutar el ejercicio.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// Se produce cuando el identificador del ejercicio
+        /// es menor o igual a cero.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando el nombre o la descripción están vacíos,
+        /// el día no es válido, el orden, las series o las repeticiones
+        /// no son positivos, o el descanso o el peso son negativos.
+        /// </exception>
         [JsonConstructor]
         public EjercicioRutina(
             int id,

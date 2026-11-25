@@ -6,11 +6,30 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+    /// <summary>
+    /// Representa el formulario de registro de entrenadores del sistema Buddy.
+    /// Permite ingresar y validar los datos personales, las credenciales
+    /// de acceso y la información profesional de un entrenador,
+    /// y solicitar su registro mediante el controlador.
+    /// </summary
     public partial class FrmRegistroEntrenador : Form
     {
-        // Controlador compartido con el resto de formularios.
+        
         private readonly EntrenadorController entrenadorController;
 
+
+
+        /// <summary>
+        /// Inicializa el formulario de registro de entrenadores
+        /// y establece el controlador encargado de gestionar
+        /// las operaciones de registro.
+        /// </summary>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para registrar entrenadores en Buddy.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador recibido es nulo.
+        /// </exception>
         public FrmRegistroEntrenador(EntrenadorController entrenadorController)
         {
             InitializeComponent();
@@ -21,7 +40,7 @@ namespace Buddy.Views
 
         private void FrmRegistroEntrenador_Load(object sender, EventArgs e)
         {
-            // La fecha de nacimiento debe ser anterior a hoy.
+            
             dtpFechaNacimiento.MaxDate = DateTime.Today.AddDays(-1);
 
             TextosEntrenador.LlenarTipos(cmbTipo);
@@ -48,7 +67,7 @@ namespace Buddy.Views
             txtConfirmarContrasena.Clear();
             txtCertificaciones.Clear();
 
-            // Sin fecha seleccionada hasta que se marque la casilla.
+            
             dtpFechaNacimiento.Value = dtpFechaNacimiento.MaxDate;
             dtpFechaNacimiento.Checked = false;
 
@@ -118,8 +137,7 @@ namespace Buddy.Views
 
             try
             {
-                // El controlador valida formatos y duplicados,
-                // protege la contraseña y guarda en JSON.
+               
                 Entrenador nuevo = entrenadorController.RegistrarEntrenador(
                     identificacion: txtIdentificacion.Text,
                     nombre: txtNombre.Text,
@@ -183,7 +201,7 @@ namespace Buddy.Views
             }
         }
 
-        // Indica qué campo corregir según el mensaje del controlador.
+        
         private Control? ObtenerControlDelError(string mensaje)
         {
             bool Contiene(string texto) =>
@@ -205,7 +223,7 @@ namespace Buddy.Views
             return null;
         }
 
-        // Muestra el aviso, enfoca el campo y devuelve false.
+        
         private bool Advertir(string mensaje, Control? control)
         {
             MessageBox.Show(

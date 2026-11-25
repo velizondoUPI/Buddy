@@ -5,6 +5,14 @@ using System.Text.Json.Serialization;
 
 namespace Buddy.Models
 {
+
+    /// <summary>
+    /// Representa una rutina de entrenamiento creada por un entrenador
+    /// dentro del sistema Buddy.
+    /// Almacena su información general, días de entrenamiento,
+    /// ejercicios asociados y estado, y valida la consistencia
+    /// de sus datos al momento de su creación.
+    /// </summary>
     public class Rutina
     {
         public int Id { get; private set; }
@@ -19,10 +27,10 @@ namespace Buddy.Models
 
         public int DuracionMinutos { get; private set; }
 
-        // Días de entrenamiento ordenados de lunes a domingo.
+        
         public IReadOnlyList<DiaSemana> DiasEntrenamiento { get; private set; }
 
-        // Ejercicios ordenados por día y por orden de ejecución.
+        
         public IReadOnlyList<EjercicioRutina> Ejercicios { get; private set; }
 
         public int IdEntrenadorCreador { get; private set; }
@@ -31,6 +39,65 @@ namespace Buddy.Models
 
         public EstadoRutina Estado { get; private set; }
 
+
+
+        /// <summary>
+        /// Inicializa una nueva rutina de entrenamiento y valida
+        /// que sus datos generales, días y ejercicios asociados
+        /// cumplan con los requisitos establecidos.
+        /// </summary>
+        /// <param name="id">
+        /// Identificador único de la rutina, mayor que cero.
+        /// </param>
+        /// <param name="nombre">
+        /// Nombre obligatorio de la rutina.
+        /// </param>
+        /// <param name="objetivo">
+        /// Objetivo principal de entrenamiento de la rutina.
+        /// </param>
+        /// <param name="dificultad">
+        /// Nivel de dificultad de la rutina.
+        /// </param>
+        /// <param name="descripcion">
+        /// Descripción obligatoria de la rutina.
+        /// </param>
+        /// <param name="duracionMinutos">
+        /// Duración estimada de la rutina en minutos,
+        /// que debe ser mayor que cero.
+        /// </param>
+        /// <param name="diasEntrenamiento">
+        /// Días programados para realizar la rutina.
+        /// Debe contener al menos un día válido y sin duplicados.
+        /// </param>
+        /// <param name="ejercicios">
+        /// Ejercicios asociados a la rutina.
+        /// Debe contener al menos un ejercicio, sin identificadores
+        /// duplicados ni posiciones repetidas dentro de un mismo día.
+        /// Cada ejercicio debe pertenecer a un día programado
+        /// y cada día debe tener al menos un ejercicio.
+        /// </param>
+        /// <param name="idEntrenadorCreador">
+        /// Identificador del entrenador que creó la rutina,
+        /// que debe ser mayor que cero.
+        /// </param>
+        /// <param name="fechaCreacion">
+        /// Fecha y hora de creación de la rutina.
+        /// </param>
+        /// <param name="estado">
+        /// Estado registrado de la rutina.
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// Se produce cuando el identificador de la rutina
+        /// es menor o igual a cero.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando algún dato obligatorio es inválido,
+        /// la duración no es positiva, los días o ejercicios
+        /// no cumplen con las restricciones establecidas,
+        /// el entrenador creador no es válido,
+        /// la fecha de creación no está definida
+        /// o el estado de la rutina no es válido.
+        /// </exception>
         [JsonConstructor]
         public Rutina(
             int id,
@@ -131,7 +198,20 @@ namespace Buddy.Models
             Estado = estado;
         }
 
-        // Ejercicios de un día concreto, en su orden de ejecución.
+
+        /// <summary>
+        /// Obtiene los ejercicios de la rutina correspondientes
+        /// a un día específico de la semana, ordenados
+        /// según su posición de ejecución.
+        /// </summary>
+        /// <param name="dia">
+        /// Día de la semana del cual se desean obtener los ejercicios.
+        /// </param>
+        /// <returns>
+        /// Colección de ejercicios correspondientes al día indicado,
+        /// ordenados por su posición. Devuelve una colección vacía
+        /// si no existen ejercicios para ese día.
+        /// </returns>
         public IEnumerable<EjercicioRutina> ObtenerEjerciciosDelDia(DiaSemana dia)
         {
             return Ejercicios.Where(e => e.Dia == dia).OrderBy(e => e.Orden);

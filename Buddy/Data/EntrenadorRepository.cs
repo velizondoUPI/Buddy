@@ -8,9 +8,13 @@ using Buddy.Models;
 
 namespace Buddy.Data
 {
-    // Sigue el mismo esquema de almacenamiento que UsuarioRepository:
-    // escritura en un archivo temporal, reemplazo con respaldo (.bak)
-    // y recuperación desde el respaldo si el archivo principal falla.
+
+    /// <summary>
+    /// Gestiona el almacenamiento y la recuperación de los entrenadores
+    /// registrados en Buddy mediante archivos JSON.
+    /// Utiliza archivos temporales y copias de respaldo
+    /// para proteger la información almacenada.
+    /// </summary>
     public class EntrenadorRepository
     {
         private readonly string rutaArchivo;
@@ -18,14 +22,30 @@ namespace Buddy.Data
         private static readonly JsonSerializerOptions opcionesJson = new()
         {
             WriteIndented = true,
-            // Guardar tipos, especialidades y estados como texto legible.
+            
             Converters = { new JsonStringEnumConverter() }
         };
 
+
+        /// <summary>
+        /// Indica si los datos de los entrenadores fueron recuperados
+        /// desde una copia de respaldo debido a un problema
+        /// con el archivo principal.
+        /// </summary>
         public bool DatosRecuperadosDelRespaldo { get; private set; } = false;
 
-        // Por defecto se usa la misma carpeta de datos que los usuarios.
-        // La carpeta puede indicarse para trabajar con datos temporales.
+
+
+        /// <summary>
+        /// Inicializa el repositorio de entrenadores y configura
+        /// la carpeta donde se almacenará el archivo JSON.
+        /// Si no se proporciona una ruta, utiliza la carpeta
+        /// de datos locales de la aplicación Buddy.
+        /// </summary>
+        /// <param name="carpetaDatos">
+        /// Ruta opcional de la carpeta donde se almacenarán los datos.
+        /// Si es null, se utiliza la ubicación predeterminada de Buddy.
+        /// </param>
         public EntrenadorRepository(string? carpetaDatos = null)
         {
             carpetaDatos ??= Path.Combine(
@@ -39,18 +59,34 @@ namespace Buddy.Data
             rutaArchivo = Path.Combine(carpetaDatos, "entrenadores.json");
         }
 
+
+
+        /// <summary>
+        /// Carga los entrenadores almacenados en el archivo JSON principal.
+        /// Si el archivo principal no puede leerse, intenta recuperar
+        /// la información desde una copia de respaldo.
+        /// Si no existen archivos de datos, devuelve una lista vacía.
+        /// </summary>
+        /// <returns>
+        /// Una lista con los entrenadores recuperados del archivo principal
+        /// o del respaldo, o una lista vacía si no existen registros almacenados.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando no es posible recuperar los datos
+        /// desde el archivo principal ni desde una copia de respaldo válida.
+        /// </exception>
         public List<Entrenador> CargarEntrenadores()
         {
             string rutaRespaldo = rutaArchivo + ".bak";
 
-            // Si todavía no se ha registrado ningún entrenador, no hay datos.
+           
             if (!File.Exists(rutaArchivo) &&
                 !File.Exists(rutaRespaldo))
             {
                 return new List<Entrenador>();
             }
 
-            // Intentar recuperar los datos del archivo principal.
+            
             if (File.Exists(rutaArchivo))
             {
                 try
@@ -63,11 +99,11 @@ namespace Buddy.Data
                     ex is UnauthorizedAccessException ||
                     ex is ArgumentException)
                 {
-                    // Intentaremos recuperar desde el respaldo.
+                   
                 }
             }
 
-            // Si el archivo principal falla, utilizar el respaldo.
+            
             if (File.Exists(rutaRespaldo))
             {
                 try
@@ -120,6 +156,29 @@ namespace Buddy.Data
             return entrenadores;
         }
 
+
+        /// <summary>
+        /// Guarda la lista de entrenadores en un archivo JSON.
+        /// Primero escribe la información en un archivo temporal
+        /// y posteriormente reemplaza el archivo principal,
+        /// conservando una copia de respaldo cuando corresponde.
+        /// </summary>
+        /// <param name="entrenadores">
+        /// Lista de entrenadores que se desea almacenar.
+        /// </param>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando los datos fueron recuperados desde
+        /// una copia de respaldo y el repositorio bloquea
+        /// nuevas operaciones de guardado por seguridad.
+        /// </exception>
+        /// <exception cref="IOException">
+        /// Se produce cuando ocurre un error de entrada o salida
+        /// durante la escritura o sustitución de archivos.
+        /// </exception>
+        /// <exception cref="UnauthorizedAccessException">
+        /// Se produce cuando no se dispone de los permisos
+        /// necesarios para modificar los archivos.
+        /// </exception>
         public void GuardarEntrenadores(List<Entrenador> entrenadores)
         {
             if (DatosRecuperadosDelRespaldo)
@@ -130,21 +189,20 @@ namespace Buddy.Data
                     "hasta revisar y restaurar el archivo principal.");
             }
 
-            // Convertir los entrenadores a formato JSON.
+            
             string contenido = JsonSerializer.Serialize(entrenadores, opcionesJson);
 
-            // Crear un archivo temporal en la misma carpeta.
+            
             string rutaTemporal = rutaArchivo + ".tmp";
 
             try
             {
-                // Escribir primero los datos en el archivo temporal.
+                
                 File.WriteAllText(rutaTemporal, contenido);
 
                 if (File.Exists(rutaArchivo))
                 {
-                    // Reemplazar el archivo principal y conservar
-                    // una copia de respaldo de la versión anterior.
+                    
                     string rutaRespaldo = rutaArchivo + ".bak";
 
                     File.Replace(
@@ -155,13 +213,13 @@ namespace Buddy.Data
                 }
                 else
                 {
-                    // Crear el archivo definitivo por primera vez.
+                    
                     File.Move(rutaTemporal, rutaArchivo);
                 }
             }
             finally
             {
-                // Eliminar el temporal si todavía existe.
+                
                 if (File.Exists(rutaTemporal))
                 {
                     File.Delete(rutaTemporal);

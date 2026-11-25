@@ -12,17 +12,45 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+    /// <summary>
+    /// Representa el formulario de actualización de usuarios del sistema Buddy.
+    /// Permite seleccionar un usuario registrado, consultar sus datos,
+    /// modificar su información personal y física, y guardar los cambios.
+    /// </summary>
     public partial class FrmActualizarUsuario : Form
     {
-        // Controlador compartido con el resto de formularios.
+        
         private readonly UsuarioController usuarioController;
 
-        // Usuario que debe quedar seleccionado al abrir el formulario.
+        
         private readonly int? idUsuarioInicial;
 
-        // Identificador del usuario guardado correctamente.
+
+        /// <summary>
+        /// Obtiene el identificador del usuario actualizado correctamente.
+        /// Su valor es nulo cuando todavía no se ha completado
+        /// una actualización.
+        /// </summary>
         public int? IdUsuarioActualizado { get; private set; }
 
+
+
+
+        /// <summary>
+        /// Inicializa el formulario de actualización de usuarios
+        /// y establece el controlador y el usuario que se seleccionará
+        /// inicialmente, si se proporciona su identificador.
+        /// </summary>
+        /// <param name="usuarioController">
+        /// Controlador encargado de gestionar las operaciones de usuarios.
+        /// </param>
+        /// <param name="idUsuarioInicial">
+        /// Identificador del usuario que se desea seleccionar inicialmente.
+        /// Puede ser nulo si no se especifica un usuario.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador recibido es nulo.
+        /// </exception>
         public FrmActualizarUsuario(
             UsuarioController usuarioController,
             int? idUsuarioInicial = null)
@@ -34,7 +62,7 @@ namespace Buddy.Views
             this.idUsuarioInicial = idUsuarioInicial;
         }
 
-        // Elemento que se muestra en la lista de usuarios.
+        
         private sealed class OpcionUsuario
         {
             public int Id { get; }
@@ -51,7 +79,7 @@ namespace Buddy.Views
 
         private void FrmActualizarUsuario_Load(object sender, EventArgs e)
         {
-            // La fecha de nacimiento debe ser anterior a hoy.
+            
             dtpFechaNacimiento.MaxDate = DateTime.Today.AddDays(-1);
 
             CargarListaUsuarios();
@@ -83,7 +111,7 @@ namespace Buddy.Views
                 return;
             }
 
-            // Seleccionar el usuario indicado o, si no existe, el primero.
+            
             int indice = 0;
 
             if (idUsuarioInicial.HasValue)
@@ -121,7 +149,7 @@ namespace Buddy.Views
             if (cmbUsuarios.SelectedItem is not OpcionUsuario opcion)
                 return null;
 
-            // Consultar siempre los datos actuales del controlador.
+            
             return usuarioController
                 .ObtenerUsuarios()
                 .FirstOrDefault(u => u.Id == opcion.Id);
@@ -168,7 +196,7 @@ namespace Buddy.Views
 
         private void ActualizarIMC()
         {
-            // Misma fórmula que Usuario.IMC, aplicada a los valores editados.
+            
             if (nudPesoKg.Value <= 0 || nudAlturaMetros.Value <= 0)
             {
                 lblIMC.Text = "—";
@@ -240,8 +268,7 @@ namespace Buddy.Views
 
             try
             {
-                // El controlador valida el formato del correo y los duplicados,
-                // y guarda los cambios en el archivo JSON.
+                
                 usuarioController.ActualizarUsuario(
                     id,
                     txtNombre.Text,
@@ -302,7 +329,7 @@ namespace Buddy.Views
             }
         }
 
-        // Indica qué campo corregir según el mensaje del controlador.
+        
         private Control? ObtenerControlDelError(string mensaje)
         {
             if (mensaje.Contains("correo", StringComparison.OrdinalIgnoreCase))

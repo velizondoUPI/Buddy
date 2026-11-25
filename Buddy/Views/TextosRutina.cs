@@ -4,10 +4,27 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
-    // Textos en español y utilidades compartidas por los formularios de rutinas.
-    // Reutiliza OpcionLista<T> y las utilidades genéricas de TextosEntrenador.
+
+    /// <summary>
+    /// Proporciona métodos auxiliares para presentar información
+    /// relacionada con las rutinas de entrenamiento en Buddy.
+    /// Permite convertir objetivos, niveles de dificultad y días
+    /// de entrenamiento en textos legibles, llenar controles
+    /// de selección y formatear pesos recomendados.
+    /// </summary>
     internal static class TextosRutina
     {
+
+        /// <summary>
+        /// Obtiene la representación en texto del objetivo
+        /// de una rutina de entrenamiento.
+        /// </summary>
+        /// <param name="objetivo">
+        /// Objetivo de la rutina que se desea mostrar.
+        /// </param>
+        /// <returns>
+        /// Texto correspondiente al objetivo de entrenamiento.
+        /// </returns>
         public static string Texto(ObjetivoRutina objetivo) => objetivo switch
         {
             ObjetivoRutina.AumentoMasaMuscular => "Aumento de masa muscular",
@@ -18,6 +35,17 @@ namespace Buddy.Views
             _ => objetivo.ToString()
         };
 
+
+        /// <summary>
+        /// Obtiene la representación en texto del nivel
+        /// de dificultad de una rutina.
+        /// </summary>
+        /// <param name="dificultad">
+        /// Nivel de dificultad que se desea mostrar.
+        /// </param>
+        /// <returns>
+        /// Texto correspondiente al nivel de dificultad.
+        /// </returns>
         public static string Texto(NivelDificultad dificultad) => dificultad switch
         {
             NivelDificultad.Principiante => "Principiante",
@@ -26,6 +54,17 @@ namespace Buddy.Views
             _ => dificultad.ToString()
         };
 
+
+        /// <summary>
+        /// Obtiene el nombre en español de un día
+        /// de la semana utilizado en las rutinas.
+        /// </summary>
+        /// <param name="dia">
+        /// Día de la semana que se desea mostrar.
+        /// </param>
+        /// <returns>
+        /// Nombre del día de la semana en español.
+        /// </returns>
         public static string Texto(DiaSemana dia) => dia switch
         {
             DiaSemana.Lunes => "Lunes",
@@ -38,6 +77,16 @@ namespace Buddy.Views
             _ => dia.ToString()
         };
 
+
+        /// <summary>
+        /// Llena una lista desplegable con los objetivos
+        /// de entrenamiento disponibles en el sistema.
+        /// Limpia las opciones anteriores y deja la lista
+        /// sin una selección inicial.
+        /// </summary>
+        /// <param name="combo">
+        /// Control ComboBox que recibirá los objetivos de entrenamiento.
+        /// </param>
         public static void LlenarObjetivos(ComboBox combo)
         {
             combo.Items.Clear();
@@ -46,6 +95,16 @@ namespace Buddy.Views
             combo.SelectedIndex = -1;
         }
 
+
+        /// <summary>
+        /// Llena una lista desplegable con los niveles
+        /// de dificultad disponibles para las rutinas.
+        /// Limpia las opciones anteriores y deja la lista
+        /// sin una selección inicial.
+        /// </summary>
+        /// <param name="combo">
+        /// Control ComboBox que recibirá los niveles de dificultad.
+        /// </param>
         public static void LlenarDificultades(ComboBox combo)
         {
             combo.Items.Clear();
@@ -54,6 +113,15 @@ namespace Buddy.Views
             combo.SelectedIndex = -1;
         }
 
+
+        /// <summary>
+        /// Llena una lista de selección múltiple con los días
+        /// de la semana disponibles para programar entrenamientos.
+        /// Limpia las opciones anteriores antes de agregar los días.
+        /// </summary>
+        /// <param name="lista">
+        /// Control CheckedListBox que recibirá los días de entrenamiento.
+        /// </param>
         public static void LlenarDias(CheckedListBox lista)
         {
             lista.Items.Clear();
@@ -61,7 +129,18 @@ namespace Buddy.Views
                 lista.Items.Add(new OpcionLista<DiaSemana>(dia, Texto(dia)));
         }
 
-        // Peso en kilogramos o "—" cuando no se indicó.
+
+        /// <summary>
+        /// Formatea un peso recomendado en kilogramos
+        /// para mostrarlo en los formularios de rutinas.
+        /// </summary>
+        /// <param name="pesoKg">
+        /// Peso recomendado en kilogramos, que puede ser nulo.
+        /// </param>
+        /// <returns>
+        /// Peso formateado con hasta dos decimales y la unidad "kg",
+        /// o un guion largo si no se especificó un peso.
+        /// </returns>
         public static string FormatearPeso(decimal? pesoKg) =>
             pesoKg.HasValue ? $"{pesoKg.Value:0.##} kg" : "—";
     }

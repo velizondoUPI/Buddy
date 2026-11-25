@@ -9,19 +9,44 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+
+    /// <summary>
+    /// Representa el formulario de creación de rutinas de entrenamiento
+    /// en el sistema Buddy.
+    /// Permite seleccionar un entrenador, definir los datos generales
+    /// de la rutina, configurar los días de entrenamiento y gestionar
+    /// los ejercicios antes de guardar la información.
+    /// </summary>
     public partial class FrmCrearRutina : Form
     {
-        // Controladores compartidos con el resto de formularios.
+        
         private readonly RutinaController rutinaController;
         private readonly EntrenadorController entrenadorController;
 
-        // Ejercicios agregados en el formulario y todavía no guardados.
-        // El orden dentro de cada día es el orden en esta lista.
+        
         private readonly List<EjercicioEnEdicion> ejercicios = new();
 
-        // Evita cargar el editor mientras se reconstruye la tabla.
+        
         private bool actualizandoTabla;
 
+
+
+        /// <summary>
+        /// Inicializa el formulario de creación de rutinas
+        /// y establece los controladores necesarios para gestionar
+        /// las rutinas y consultar los entrenadores registrados.
+        /// </summary>
+        /// <param name="rutinaController">
+        /// Controlador encargado de validar y registrar
+        /// las rutinas de entrenamiento.
+        /// </param>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar los entrenadores
+        /// disponibles para crear rutinas.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando alguno de los controladores recibidos es nulo.
+        /// </exception>
         public FrmCrearRutina(
             RutinaController rutinaController,
             EntrenadorController entrenadorController)
@@ -46,7 +71,7 @@ namespace Buddy.Views
             public string? Indicaciones { get; set; }
         }
 
-        // Entrenador que se muestra en la lista de creadores.
+        
         private sealed class OpcionEntrenador
         {
             public int Id { get; }
@@ -78,7 +103,7 @@ namespace Buddy.Views
         {
             cmbEntrenador.Items.Clear();
 
-            // Solo los entrenadores personales con cuenta activa pueden crear rutinas.
+            
             foreach (Entrenador entrenador in entrenadorController
                 .ObtenerEntrenadores()
                 .Where(e => e.Tipo == TipoEntrenador.EntrenadorPersonal &&
@@ -133,7 +158,7 @@ namespace Buddy.Views
                 columna.SortMode = DataGridViewColumnSortMode.NotSortable;
         }
 
-        // ---------------- Días de entrenamiento ----------------
+       
 
         private List<DiaSemana> ObtenerDiasSeleccionados()
         {
@@ -172,7 +197,7 @@ namespace Buddy.Views
                 }
             }
 
-            // La lista marcada se actualiza después de este evento.
+            
             BeginInvoke(new Action(ActualizarDiasEditor));
         }
 
@@ -192,7 +217,7 @@ namespace Buddy.Views
                 cmbDiaEjercicio.SelectedIndex = 0;
         }
 
-        // ---------------- Editor de ejercicios ----------------
+        
 
         private void chkPesoRecomendado_CheckedChanged(object? sender, EventArgs e)
         {
@@ -258,7 +283,7 @@ namespace Buddy.Views
 
         private void LimpiarEditor()
         {
-            // Se conserva el día elegido para agregar varios ejercicios seguidos.
+            
             txtNombreEjercicio.Clear();
             txtDescripcionEjercicio.Clear();
             nudSeries.Value = 3;
@@ -301,12 +326,12 @@ namespace Buddy.Views
 
             if (datos.Dia == seleccionado.Dia)
             {
-                // Mismo día: se conserva su posición.
+                
                 ejercicios[indice] = datos;
             }
             else
             {
-                // Otro día: pasa al final de los ejercicios de ese día.
+                
                 ejercicios.RemoveAt(indice);
                 ejercicios.Add(datos);
             }
@@ -348,7 +373,7 @@ namespace Buddy.Views
             MoverEjercicio(+1);
         }
 
-        // Intercambia el ejercicio con el anterior o el siguiente del mismo día.
+        
         private void MoverEjercicio(int direccion)
         {
             EjercicioEnEdicion? seleccionado = ObtenerEjercicioSeleccionado();
@@ -375,9 +400,7 @@ namespace Buddy.Views
             RefrescarTabla(seleccionado);
         }
 
-        // ---------------- Tabla de ejercicios ----------------
 
-        // Ejercicios agrupados por día con su orden de ejecución (1, 2, 3...).
         private List<(EjercicioEnEdicion Ejercicio, int Orden)> ObtenerEjerciciosOrdenados()
         {
             var resultado = new List<(EjercicioEnEdicion, int)>();
@@ -459,7 +482,7 @@ namespace Buddy.Views
             btnBajarEjercicio.Enabled = haySeleccion;
         }
 
-        // ---------------- Guardar ----------------
+      
 
         private bool ValidarDatosGenerales()
         {
@@ -553,8 +576,7 @@ namespace Buddy.Views
 
             try
             {
-                // El controlador valida todos los datos y guarda la rutina
-                // junto con sus ejercicios en una sola operación.
+               
                 Rutina rutina = rutinaController.CrearRutina(
                     idEntrenadorCreador: ((OpcionEntrenador)cmbEntrenador.SelectedItem!).Id,
                     nombre: txtNombre.Text,
@@ -580,7 +602,7 @@ namespace Buddy.Views
             }
             catch (ValidacionEjercicioException ex)
             {
-                // Señalar el ejercicio con el error en la tabla.
+                
                 if (ex.IndiceEjercicio >= 0 && ex.IndiceEjercicio < ordenados.Count)
                     RefrescarTabla(ordenados[ex.IndiceEjercicio].Ejercicio);
 
@@ -636,7 +658,7 @@ namespace Buddy.Views
 
         private void LimpiarTodo()
         {
-            // El entrenador creador se conserva para crear varias rutinas seguidas.
+            
             txtNombre.Clear();
             cmbObjetivo.SelectedIndex = -1;
             cmbDificultad.SelectedIndex = -1;
@@ -655,7 +677,7 @@ namespace Buddy.Views
             txtNombre.Focus();
         }
 
-        // Indica qué campo corregir según el mensaje del controlador.
+       
         private Control? ObtenerControlDelError(string mensaje)
         {
             bool Contiene(string texto) =>
@@ -673,7 +695,7 @@ namespace Buddy.Views
             return null;
         }
 
-        // Muestra el aviso, enfoca el campo y devuelve false.
+       
         private bool Advertir(string mensaje, Control? control)
         {
             MessageBox.Show(

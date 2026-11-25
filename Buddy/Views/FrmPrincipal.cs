@@ -4,14 +4,44 @@ using Buddy.Controllers;
 
 namespace Buddy.Views
 {
+
+    /// <summary>
+    /// Representa el formulario principal del sistema.
+    /// Permite acceder a las funcionalidades de registro y consulta
+    /// de usuarios y entrenadores, creación de rutinas de entrenamiento,
+    /// asignación de rutinas y consulta de asignaciones existentes.
+    /// </summary>
     public partial class FrmPrincipal : Form
     {
-        // Controladores compartidos por todos los formularios.
+        
         private readonly UsuarioController usuarioController;
         private readonly EntrenadorController entrenadorController;
         private readonly RutinaController rutinaController;
         private readonly AsignacionRutinaController asignacionController;
 
+
+
+        /// <summary>
+        /// Inicializa el formulario principal del sistema Buddy
+        /// y establece los controladores necesarios para acceder
+        /// a las funcionalidades de usuarios, entrenadores,
+        /// rutinas y asignaciones de entrenamiento.
+        /// </summary>
+        /// <param name="usuarioController">
+        /// Controlador encargado de gestionar los usuarios del sistema.
+        /// </param>
+        /// <param name="entrenadorController">
+        /// Controlador encargado de gestionar los entrenadores registrados.
+        /// </param>
+        /// <param name="rutinaController">
+        /// Controlador encargado de gestionar las rutinas de entrenamiento.
+        /// </param>
+        /// <param name="asignacionController">
+        /// Controlador encargado de gestionar las asignaciones de rutinas.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando alguno de los controladores recibidos es nulo.
+        /// </exception>
         public FrmPrincipal(
             UsuarioController usuarioController,
             EntrenadorController entrenadorController,
@@ -47,6 +77,7 @@ namespace Buddy.Views
             using var frmConsulta = new FrmConsultaEntrenadores(entrenadorController);
             frmConsulta.ShowDialog(this);
         }
+
 
         private void btnRegistrarEntrenador_Click(object sender, EventArgs e)
         {

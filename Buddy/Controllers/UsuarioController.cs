@@ -337,7 +337,7 @@ namespace Buddy.Controllers
             repositorio.GuardarUsuarios(usuariosActualizados);
 
            
-            int indice = usuarios.FindIndex(u => u.Id == id);// Actualizar la lista en memoria solo si se guardó correctamente.
+            int indice = usuarios.FindIndex(u => u.Id == id);
             usuarios[indice] = actualizado;
         }
 

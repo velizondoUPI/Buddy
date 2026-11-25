@@ -10,15 +10,35 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+    /// <summary>
+    /// Representa el formulario de consulta de usuarios del sistema Buddy.
+    /// Permite visualizar los usuarios registrados, buscar por nombre
+    /// o nombre de usuario, consultar sus datos y acceder
+    /// a la actualización de su información.
+    /// </summary>
     public partial class FrmConsultaUsuarios : Form
     {
         private readonly UsuarioController usuarioController;
 
+
+
+
+        /// <summary>
+        /// Inicializa el formulario de consulta de usuarios
+        /// y establece el controlador utilizado para obtener
+        /// y administrar la información de los usuarios.
+        /// </summary>
+        /// <param name="usuarioController">
+        /// Controlador encargado de gestionar los usuarios registrados.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador recibido es nulo.
+        /// </exception>
         public FrmConsultaUsuarios(UsuarioController usuarioController)
         {
             InitializeComponent();
 
-            // Usar el controlador compartido para mantener los datos coherentes.
+            
             this.usuarioController = usuarioController
                 ?? throw new ArgumentNullException(nameof(usuarioController));
         }
@@ -36,7 +56,7 @@ namespace Buddy.Views
 
         private void ConfigurarColumnas()
         {
-            // Configurar las columnas de la tabla.
+            
             dgvUsuarios.AutoGenerateColumns = false;
             dgvUsuarios.Columns.Clear();
 
@@ -48,7 +68,7 @@ namespace Buddy.Views
             dgvUsuarios.Columns.Add("PesoKg", "Peso (kg)");
             dgvUsuarios.Columns.Add("AlturaMetros", "Altura (m)");
             dgvUsuarios.Columns.Add("IMC", "IMC");
-            // Distribuir el espacio según el contenido de cada columna.
+            
             dgvUsuarios.Columns["Id"].FillWeight = 35;
             dgvUsuarios.Columns["Nombre"].FillWeight = 160;
             dgvUsuarios.Columns["NombreUsuario"].FillWeight = 120;
@@ -61,12 +81,12 @@ namespace Buddy.Views
 
         private void CargarUsuarios(int? idSeleccionar = null)
         {
-            // Obtener los usuarios registrados.
+           
             var usuarios = usuarioController.ObtenerUsuarios();
 
             dgvUsuarios.Rows.Clear();
 
-            // Mostrar cada usuario en la tabla.
+            
             foreach (var usuario in usuarios)
             {
                 dgvUsuarios.Rows.Add(
@@ -81,7 +101,7 @@ namespace Buddy.Views
                 );
             }
 
-            // Mantener la búsqueda que el usuario tenía escrita.
+            
             AplicarFiltro();
 
             if (idSeleccionar.HasValue)
@@ -121,7 +141,7 @@ namespace Buddy.Views
 
             if (frmActualizar.ShowDialog(this) == DialogResult.OK)
             {
-                // Mostrar los datos actualizados desde el controlador compartido.
+                
                 CargarUsuarios(frmActualizar.IdUsuarioActualizado ?? idSeleccionado);
             }
         }
@@ -133,21 +153,21 @@ namespace Buddy.Views
 
         private void AplicarFiltro()
         {
-            // Obtener el texto ingresado en el buscador.
+            
             string busqueda = txtBuscarUsuario.Text.Trim();
 
-            // Recorrer las filas de la tabla.
+           
             foreach (DataGridViewRow fila in dgvUsuarios.Rows)
             {
                 string nombre = fila.Cells["Nombre"].Value?.ToString() ?? "";
                 string nombreUsuario = fila.Cells["NombreUsuario"].Value?.ToString() ?? "";
 
-                // Comprobar si coincide el nombre o nombre de usuario.
+                
                 bool coincide =
                     nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase) ||
                     nombreUsuario.Contains(busqueda, StringComparison.OrdinalIgnoreCase);
 
-                // Mostrar únicamente las filas coincidentes.
+                
                 fila.Visible = coincide;
             }
         }
@@ -159,7 +179,7 @@ namespace Buddy.Views
 
         private void dgvUsuarios_SelectionChanged(object sender, EventArgs e)
         {
-            // Verificar que exista una fila seleccionada.
+            
             if (dgvUsuarios.SelectedRows.Count == 0)
             {
                 lblDetalleNombre.Text = "—";
@@ -172,10 +192,10 @@ namespace Buddy.Views
                 return;
             }
 
-            // Obtener la fila seleccionada.
+            
             DataGridViewRow fila = dgvUsuarios.SelectedRows[0];
 
-            // Mostrar la información del usuario.
+            
             lblDetalleNombre.Text = fila.Cells["Nombre"].Value?.ToString() ?? "—";
             lblDetalleUsuario.Text = fila.Cells["NombreUsuario"].Value?.ToString() ?? "—";
             lblDetalleCorreo.Text = fila.Cells["CorreoElectronico"].Value?.ToString() ?? "—";

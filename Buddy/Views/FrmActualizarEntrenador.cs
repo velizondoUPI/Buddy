@@ -7,17 +7,51 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+
+    /// <summary>
+    /// Representa el formulario de actualización de entrenadores de Buddy.
+    /// Permite seleccionar un entrenador registrado, consultar sus datos
+    /// personales y profesionales, validar las modificaciones
+    /// y solicitar su actualización mediante el controlador.
+    /// </summary>
     public partial class FrmActualizarEntrenador : Form
     {
-        // Controlador compartido con el resto de formularios.
+        
         private readonly EntrenadorController entrenadorController;
 
-        // Entrenador que debe quedar seleccionado al abrir el formulario.
+        
         private readonly int? idEntrenadorInicial;
 
-        // Identificador del entrenador guardado correctamente.
+
+
+        /// <summary>
+        /// Obtiene el identificador del entrenador actualizado correctamente.
+        /// Su valor es null cuando todavía no se ha completado
+        /// una actualización exitosa.
+        /// </summary>
         public int? IdEntrenadorActualizado { get; private set; }
 
+
+
+
+        /// <summary>
+        /// Inicializa el formulario de actualización de entrenadores
+        /// y establece el controlador encargado de gestionar
+        /// las operaciones de consulta y actualización.
+        /// Permite indicar opcionalmente el entrenador
+        /// que se seleccionará inicialmente.
+        /// </summary>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar y actualizar
+        /// los entrenadores registrados en Buddy.
+        /// </param>
+        /// <param name="idEntrenadorInicial">
+        /// Identificador opcional del entrenador que se desea
+        /// seleccionar al abrir el formulario.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador recibido es nulo.
+        /// </exception>
         public FrmActualizarEntrenador(
             EntrenadorController entrenadorController,
             int? idEntrenadorInicial = null)
@@ -29,7 +63,7 @@ namespace Buddy.Views
             this.idEntrenadorInicial = idEntrenadorInicial;
         }
 
-        // Elemento que se muestra en la lista de entrenadores.
+        
         private sealed class OpcionEntrenador
         {
             public int Id { get; }
@@ -46,7 +80,7 @@ namespace Buddy.Views
 
         private void FrmActualizarEntrenador_Load(object sender, EventArgs e)
         {
-            // La fecha de nacimiento debe ser anterior a hoy.
+            
             dtpFechaNacimiento.MaxDate = DateTime.Today.AddDays(-1);
 
             TextosEntrenador.LlenarTipos(cmbTipo);
@@ -78,7 +112,7 @@ namespace Buddy.Views
                 return;
             }
 
-            // Seleccionar el entrenador indicado o, si no existe, el primero.
+            
             int indice = 0;
 
             if (idEntrenadorInicial.HasValue)
@@ -116,7 +150,7 @@ namespace Buddy.Views
             if (cmbEntrenadores.SelectedItem is not OpcionEntrenador opcion)
                 return null;
 
-            // Consultar siempre los datos actuales del controlador.
+            
             return entrenadorController.ObtenerEntrenadorPorId(opcion.Id);
         }
 
@@ -145,7 +179,7 @@ namespace Buddy.Views
                 (int)nudAniosExperiencia.Minimum,
                 (int)nudAniosExperiencia.Maximum);
 
-            // Datos que no se pueden modificar desde este formulario.
+            
             lblRol.Text = $"Rol: {entrenador.Rol}";
             lblEstado.Text = $"Estado: {TextosEntrenador.Texto(entrenador.Estado)}";
             lblFechaRegistro.Text = $"Registrado: {entrenador.FechaRegistro:g}";
@@ -169,7 +203,7 @@ namespace Buddy.Views
             ActualizarEdad();
         }
 
-        // Recalcula la edad con la fecha de nacimiento editada.
+        
         private void ActualizarEdad()
         {
             DateTime fecha = dtpFechaNacimiento.Value.Date;
@@ -223,8 +257,7 @@ namespace Buddy.Views
 
             try
             {
-                // El controlador valida formatos y duplicados (entre entrenadores
-                // y usuarios) y guarda los cambios en el archivo JSON.
+                
                 Entrenador actualizado = entrenadorController.ActualizarEntrenador(
                     id: id,
                     nombre: txtNombre.Text,
@@ -284,7 +317,7 @@ namespace Buddy.Views
             }
         }
 
-        // Indica qué campo corregir según el mensaje del controlador.
+        
         private Control? ObtenerControlDelError(string mensaje)
         {
             bool Contiene(string texto) =>
@@ -303,7 +336,7 @@ namespace Buddy.Views
             return null;
         }
 
-        // Muestra el aviso, enfoca el campo y devuelve false.
+        
         private bool Advertir(string mensaje, Control? control)
         {
             MessageBox.Show(

@@ -6,13 +6,36 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+
+    /// <summary>
+    /// Representa el formulario para cambiar la contraseña
+    /// de un entrenador registrado en el sistema Buddy.
+    /// Permite validar los datos ingresados y solicitar
+    /// la actualización de la contraseña mediante el controlador.
+    /// </summary>
     public partial class FrmCambiarContrasenaEntrenador : Form
     {
-        // Controlador compartido con el resto de formularios.
+        
         private readonly EntrenadorController entrenadorController;
 
         private readonly int idEntrenador;
 
+
+        /// <summary>
+        /// Inicializa el formulario de cambio de contraseña
+        /// y establece el controlador y el identificador
+        /// del entrenador cuya contraseña se desea modificar.
+        /// </summary>
+        /// <param name="entrenadorController">
+        /// Controlador encargado de consultar al entrenador
+        /// y gestionar el cambio de contraseña.
+        /// </param>
+        /// <param name="idEntrenador">
+        /// Identificador del entrenador cuya contraseña será modificada.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador recibido es nulo.
+        /// </exception>
         public FrmCambiarContrasenaEntrenador(
             EntrenadorController entrenadorController,
             int idEntrenador)
@@ -70,8 +93,7 @@ namespace Buddy.Views
 
             try
             {
-                // El controlador verifica la contraseña actual y guarda
-                // únicamente el hash de la nueva contraseña.
+               
                 entrenadorController.CambiarContrasena(
                     idEntrenador,
                     txtContrasenaActual.Text,
@@ -126,7 +148,7 @@ namespace Buddy.Views
             }
         }
 
-        // Muestra el aviso, enfoca el campo y devuelve false.
+        
         private bool Advertir(string mensaje, Control control)
         {
             MessageBox.Show(

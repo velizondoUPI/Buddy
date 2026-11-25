@@ -10,12 +10,32 @@ using Buddy.Controllers;
 
 namespace Buddy.Views
 {
+    /// <summary>
+    /// Representa el formulario de registro de usuarios del sistema Buddy.
+    /// Permite ingresar los datos personales y físicos de un usuario,
+    /// validar los campos y solicitar su registro al controlador.
+    /// </summary>
     public partial class FrmRegistroUsuario : Form
     {
 
-        // Controlador compartido con el resto de formularios.
+
         private readonly UsuarioController usuarioController;
 
+
+
+
+
+        /// <summary>
+        /// Inicializa el formulario de registro de usuarios
+        /// y establece el controlador encargado de gestionar
+        /// las operaciones de registro.
+        /// </summary>
+        /// <param name="usuarioController">
+        /// Controlador utilizado para registrar usuarios en Buddy.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador recibido es nulo.
+        /// </exception>
         public FrmRegistroUsuario(UsuarioController usuarioController)
         {
             InitializeComponent();

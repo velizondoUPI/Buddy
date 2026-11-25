@@ -3,16 +3,43 @@ using System.Text.Json.Serialization;
 
 namespace Buddy.Models
 {
+
+
+    /// <summary>
+    /// Representa a un entrenador registrado en el sistema.
+    /// Almacena su información personal, profesional, credenciales
+    /// de acceso y estado de la cuenta.
+    /// </summary>
     public class Entrenador
     {
+
+        /// <summary>
+        /// Define el nombre del rol asignado a los entrenadores
+        /// registrados en el sistema.
+        /// </summary>
         public const string RolEntrenador = "Entrenador";
 
+
+        /// <summary>
+        /// Obtiene el identificador único del entrenador.
+        /// </summary>
         public int Id { get; private set; }
 
+
+        /// <summary>
+        /// Obtiene la identificación del entrenador.
+        /// </summary>
         public string Identificacion { get; private set; }
 
+
+        /// <summary>
+        /// Obtiene el nombre del entrenador.
+        /// </summary>
         public string Nombre { get; private set; }
 
+        /// <summary>
+        /// Obtiene el primer apellido del entrenador.
+        /// </summary>
         public string PrimerApellido { get; private set; }
 
         public string? SegundoApellido { get; private set; }
@@ -25,9 +52,17 @@ namespace Buddy.Models
 
         public string Telefono { get; private set; }
 
-        // La contraseña nunca se almacena; solo su hash y la sal utilizada.
+
+        /// <summary>
+        /// Obtiene el hash generado a partir de la contraseña del entrenador.
+        /// </summary>
         public string ContrasenaHash { get; private set; }
 
+
+        /// <summary>
+        /// Obtiene la sal utilizada para generar y verificar
+        /// el hash de la contraseña del entrenador.
+        /// </summary>
         public string ContrasenaSalt { get; private set; }
 
         public TipoEntrenador Tipo { get; private set; }
@@ -44,6 +79,11 @@ namespace Buddy.Models
 
         public DateTime FechaRegistro { get; private set; }
 
+
+        /// <summary>
+        /// Calcula la edad actual del entrenador en años
+        /// a partir de su fecha de nacimiento.
+        /// </summary>
         [JsonIgnore]
         public int Edad
         {
@@ -60,12 +100,52 @@ namespace Buddy.Models
             }
         }
 
+
+        /// <summary>
+        /// Obtiene el nombre completo del entrenador,
+        /// combinando su nombre y apellidos registrados.
+        /// Omite el segundo apellido cuando no está disponible.
+        /// </summary>
         [JsonIgnore]
         public string NombreCompleto =>
             string.IsNullOrWhiteSpace(SegundoApellido)
                 ? $"{Nombre} {PrimerApellido}"
                 : $"{Nombre} {PrimerApellido} {SegundoApellido}";
 
+
+
+        /// <summary>
+        /// Inicializa una nueva instancia de la clase Entrenador.
+        /// Valida los datos personales, profesionales y de la cuenta,
+        /// y asigna los valores correspondientes a sus propiedades.
+        /// </summary>
+        /// <param name="id">Identificador único del entrenador.</param>
+        /// <param name="identificacion">Identificación del entrenador.</param>
+        /// <param name="nombre">Nombre del entrenador.</param>
+        /// <param name="primerApellido">Primer apellido del entrenador.</param>
+        /// <param name="segundoApellido">Segundo apellido opcional del entrenador.</param>
+        /// <param name="fechaNacimiento">Fecha de nacimiento del entrenador.</param>
+        /// <param name="correoElectronico">Correo electrónico del entrenador.</param>
+        /// <param name="nombreUsuario">Nombre de usuario para acceder al sistema.</param>
+        /// <param name="telefono">Número de teléfono del entrenador.</param>
+        /// <param name="contrasenaHash">Hash de la contraseña del entrenador.</param>
+        /// <param name="contrasenaSalt">Sal utilizada para generar el hash de la contraseña.</param>
+        /// <param name="tipo">Tipo de entrenador registrado.</param>
+        /// <param name="especialidad">Especialidad profesional del entrenador.</param>
+        /// <param name="certificaciones">Certificaciones profesionales opcionales.</param>
+        /// <param name="aniosExperiencia">Cantidad de años de experiencia.</param>
+        /// <param name="rol">Rol asignado a la cuenta del entrenador.</param>
+        /// <param name="estado">Estado de la cuenta del entrenador.</param>
+        /// <param name="fechaRegistro">Fecha y hora del registro del entrenador.</param>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// Se produce cuando el identificador es menor o igual a cero.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando los datos obligatorios están vacíos,
+        /// la fecha de nacimiento es inválida, los valores de las
+        /// enumeraciones no están definidos, los años de experiencia
+        /// son negativos o la fecha de registro no es válida.
+        /// </exception>
         [JsonConstructor]
         public Entrenador(
             int id,

@@ -7,17 +7,38 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+    /// <summary>
+    /// Representa el formulario de consulta de entrenadores del sistema Buddy.
+    /// Permite visualizar los entrenadores registrados, aplicar filtros
+    /// de búsqueda, consultar su información y acceder a las opciones
+    /// de actualización de datos y cambio de contraseña.
+    /// </summary>
     public partial class FrmConsultaEntrenadores : Form
     {
-        // Controlador compartido con el resto de formularios.
+        
         private readonly EntrenadorController entrenadorController;
 
-        // Entrenadores mostrados, por ID. Solo se usan para filtrar y para el
-        // detalle; la contraseña, el hash y la sal nunca se muestran.
+        
         private readonly Dictionary<int, Entrenador> entrenadoresPorId = new();
 
-        // Evita aplicar filtros mientras se inicializan los controles.
+        
         private bool inicializado;
+
+
+
+
+        /// <summary>
+        /// Inicializa el formulario de consulta de entrenadores
+        /// y establece el controlador encargado de obtener
+        /// y administrar la información de los entrenadores.
+        /// </summary>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar y gestionar
+        /// los entrenadores registrados en Buddy.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador recibido es nulo.
+        /// </exception>
 
         public FrmConsultaEntrenadores(EntrenadorController entrenadorController)
         {
@@ -55,7 +76,7 @@ namespace Buddy.Views
             dgvEntrenadores.Columns.Add("AniosExperiencia", "Años exp.");
             dgvEntrenadores.Columns.Add("Estado", "Estado");
 
-            // Distribuir el espacio según el contenido de cada columna.
+            
             dgvEntrenadores.Columns["Id"]!.FillWeight = 35;
             dgvEntrenadores.Columns["Identificacion"]!.FillWeight = 95;
             dgvEntrenadores.Columns["NombreCompleto"]!.FillWeight = 160;
@@ -115,7 +136,7 @@ namespace Buddy.Views
             txtBuscar.Focus();
         }
 
-        // Muestra solo las filas que cumplen todos los filtros.
+        
         private void AplicarFiltros(int? idSeleccionar)
         {
             string busqueda = txtBuscar.Text.Trim();
@@ -124,7 +145,7 @@ namespace Buddy.Views
             EspecialidadEntrenador? especialidad =
                 TextosEntrenador.ValorSeleccionado<EspecialidadEntrenador>(cmbFiltroEspecialidad);
 
-            // Quitar la celda actual para poder ocultar cualquier fila.
+            
             dgvEntrenadores.CurrentCell = null;
 
             int visibles = 0;
@@ -191,7 +212,7 @@ namespace Buddy.Views
                 }
             }
 
-            // Si el entrenador indicado no está visible, usar la primera fila visible.
+            
             filaElegida ??= primeraVisible;
 
             if (filaElegida != null)
@@ -269,7 +290,7 @@ namespace Buddy.Views
 
             if (frmActualizar.ShowDialog(this) == DialogResult.OK)
             {
-                // Mostrar los datos actualizados desde el controlador compartido.
+                
                 CargarEntrenadores(frmActualizar.IdEntrenadorActualizado ?? idSeleccionado);
             }
         }

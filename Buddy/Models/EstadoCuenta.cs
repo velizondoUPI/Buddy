@@ -1,6 +1,11 @@
 namespace Buddy.Models
 {
-    // Estado de una cuenta registrada en Buddy.
+
+
+    /// <summary>
+    /// Define los posibles estados de las cuentas
+    /// de usuarios y entrenadores en el sistema Buddy.
+    /// </summary>
     public enum EstadoCuenta
     {
         Activo,

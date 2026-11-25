@@ -1,6 +1,10 @@
 namespace Buddy.Models
 {
-    // Objetivos de entrenamiento disponibles para una rutina.
+
+    /// <summary>
+    /// Define los objetivos de entrenamiento disponibles
+    /// para las rutinas registradas en el sistema Buddy.
+    /// </summary>
     public enum ObjetivoRutina
     {
         AumentoMasaMuscular,

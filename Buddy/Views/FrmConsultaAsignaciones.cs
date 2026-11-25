@@ -7,24 +7,51 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
-    // Consulta de solo lectura de las rutinas asignadas por usuario o por entrenador.
+
+    /// <summary>
+    /// Representa el formulario de consulta de asignaciones de rutinas
+    /// en el sistema Buddy.
+    /// Permite visualizar las rutinas asignadas por usuario o entrenador,
+    /// filtrar las asignaciones por estado y consultar sus detalles.
+    /// </summary>
     public partial class FrmConsultaAsignaciones : Form
     {
         private const int VerPorUsuario = 0;
         private const int VerPorEntrenador = 1;
 
-        // Controladores compartidos con el resto de formularios.
+        
         private readonly AsignacionRutinaController asignacionController;
         private readonly UsuarioController usuarioController;
         private readonly EntrenadorController entrenadorController;
         private readonly RutinaController rutinaController;
 
-        // Asignaciones mostradas en la tabla, por ID.
+        
         private readonly Dictionary<int, AsignacionRutina> asignacionesPorId = new();
 
-        // Evita consultar mientras se llenan las listas.
+        
         private bool inicializado;
 
+
+        /// <summary>
+        /// Inicializa el formulario de consulta de asignaciones de rutinas
+        /// y establece los controladores necesarios para obtener
+        /// la información de asignaciones, usuarios, entrenadores y rutinas.
+        /// </summary>
+        /// <param name="asignacionController">
+        /// Controlador encargado de consultar las asignaciones de rutinas.
+        /// </param>
+        /// <param name="usuarioController">
+        /// Controlador utilizado para obtener los usuarios registrados.
+        /// </param>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para obtener los entrenadores registrados.
+        /// </param>
+        /// <param name="rutinaController">
+        /// Controlador utilizado para consultar las rutinas disponibles.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando alguno de los controladores recibidos es nulo.
+        /// </exception>
         public FrmConsultaAsignaciones(
             AsignacionRutinaController asignacionController,
             UsuarioController usuarioController,
@@ -43,7 +70,7 @@ namespace Buddy.Views
                 ?? throw new ArgumentNullException(nameof(rutinaController));
         }
 
-        // Usuario o entrenador que se muestra en la lista de personas.
+        
         private sealed class OpcionPersona
         {
             public int Id { get; }
@@ -74,7 +101,7 @@ namespace Buddy.Views
 
             inicializado = true;
 
-            // Llena la lista de personas y consulta las asignaciones.
+            
             cmbVerPor.SelectedIndex = VerPorUsuario;
         }
 

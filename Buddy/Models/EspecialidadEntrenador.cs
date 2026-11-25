@@ -1,6 +1,11 @@
 namespace Buddy.Models
 {
-    // Especialidades disponibles para los entrenadores.
+
+    /// <summary>
+    /// Define las especialidades disponibles para los entrenadores
+    /// registrados en el sistema Buddy.
+    /// </summary>
+
     public enum EspecialidadEntrenador
     {
         EntrenamientoFuerza,

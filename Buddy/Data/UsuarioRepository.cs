@@ -8,12 +8,30 @@ using System.Linq;
 
 namespace Buddy.Data
 {
+
+    /// <summary>
+    /// Administra el almacenamiento y la recuperación de usuarios
+    /// del sistema Buddy mediante archivos JSON.
+    /// Gestiona copias de respaldo para proteger la información
+    /// ante posibles errores de lectura o escritura.
+    /// </summary>
     public class UsuarioRepository
     {
         private readonly string rutaArchivo;
+
+
+        /// <summary>
+        /// Indica si los usuarios fueron recuperados desde una copia
+        /// de respaldo debido a un problema con el archivo principal.
+        /// </summary>
         public bool DatosRecuperadosDelRespaldo { get; private set; } = false;
 
 
+        /// <summary>
+        /// Inicializa el repositorio de usuarios, crea la carpeta
+        /// de almacenamiento local si no existe y establece
+        /// la ruta del archivo usuarios.json.
+        /// </summary>
         public UsuarioRepository()
         {
             string carpetaDatos = Path.Combine(
@@ -28,18 +46,33 @@ namespace Buddy.Data
         }
 
 
+
+
+        /// <summary>
+        /// Carga los usuarios almacenados en el archivo JSON principal.
+        /// Si ocurre un error de lectura, intenta recuperar los datos
+        /// desde una copia de respaldo.
+        /// </summary>
+        /// <returns>
+        /// Una lista con los usuarios recuperados o una lista vacía
+        /// cuando no existen archivos de datos.
+        /// </returns>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando no es posible recuperar los usuarios
+        /// desde el archivo principal ni desde el respaldo.
+        /// </exception>
         public List<Usuario> CargarUsuarios()
         {
             string rutaRespaldo = rutaArchivo + ".bak";
 
-            // Si es una instalación nueva, no existen datos.
+           
             if (!File.Exists(rutaArchivo) &&
                 !File.Exists(rutaRespaldo))
             {
                 return new List<Usuario>();
             }
 
-            // Intentar recuperar los datos del archivo principal.
+            
             if (File.Exists(rutaArchivo))
             {
                 try
@@ -52,11 +85,11 @@ namespace Buddy.Data
                     ex is UnauthorizedAccessException ||
                     ex is ArgumentException)
                 {
-                    // Intentaremos recuperar desde el respaldo.
+                    
                 }
             }
 
-            // Si el archivo principal falla, utilizar el respaldo.
+            
             if (File.Exists(rutaRespaldo))
             {
 
@@ -89,6 +122,12 @@ namespace Buddy.Data
                 "y no existe una copia de respaldo.");
         }
 
+
+
+
+
+
+
         private List<Usuario> LeerUsuarios(string ruta)
         {
             string contenido = File.ReadAllText(ruta);
@@ -113,6 +152,20 @@ namespace Buddy.Data
 
 
 
+
+
+        /// <summary>
+        /// Guarda la lista de usuarios en un archivo JSON.
+        /// Utiliza un archivo temporal y genera una copia de respaldo
+        /// cuando reemplaza un archivo principal existente.
+        /// </summary>
+        /// <param name="usuarios">
+        /// Lista de usuarios que se desea almacenar.
+        /// </param>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando los datos fueron recuperados desde
+        /// una copia de respaldo y el guardado está bloqueado.
+        /// </exception>
         public void GuardarUsuarios(List<Usuario> usuarios)
         {
 
@@ -129,22 +182,21 @@ namespace Buddy.Data
                 WriteIndented = true
             };
 
-            // Convertir los usuarios a formato JSON.
+           
             string contenido = JsonSerializer.Serialize(usuarios, opciones);
 
-            // Crear un archivo temporal en la misma carpeta.
+            
             string rutaTemporal = rutaArchivo + ".tmp";
 
             try
             {
-                // Escribir primero los datos en el archivo temporal.
+                
                 File.WriteAllText(rutaTemporal, contenido);
 
 
                 if (File.Exists(rutaArchivo))
                 {
-                    // Reemplazar el archivo principal y conservar
-                    // una copia de respaldo de la versión anterior.
+                    
                     string rutaRespaldo = rutaArchivo + ".bak";
 
                     File.Replace(
@@ -156,13 +208,13 @@ namespace Buddy.Data
 
                 else
                 {
-                    // Crear el archivo definitivo por primera vez.
+                    
                     File.Move(rutaTemporal, rutaArchivo);
                 }
             }
             finally
             {
-                // Eliminar el temporal si todavía existe.
+                
                 if (File.Exists(rutaTemporal))
                 {
                     File.Delete(rutaTemporal);

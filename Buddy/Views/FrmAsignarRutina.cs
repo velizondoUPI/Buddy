@@ -9,18 +9,49 @@ using Buddy.Models;
 
 namespace Buddy.Views
 {
+
+    /// <summary>
+    /// Representa el formulario de asignación de rutinas de entrenamiento
+    /// a los usuarios registrados en el sistema Buddy.
+    /// Permite seleccionar usuarios, entrenadores y rutinas disponibles,
+    /// consultar asignaciones existentes y configurar las fechas,
+    /// frecuencia semanal e indicaciones de nuevas asignaciones.
+    /// </summary>
     public partial class FrmAsignarRutina : Form
     {
-        // Controladores compartidos con el resto de formularios.
+        
         private readonly AsignacionRutinaController asignacionController;
         private readonly UsuarioController usuarioController;
         private readonly EntrenadorController entrenadorController;
         private readonly RutinaController rutinaController;
 
-        // Usuarios y rutinas mostrados, por ID.
+        
         private readonly Dictionary<int, Usuario> usuariosPorId = new();
         private readonly Dictionary<int, Rutina> rutinasPorId = new();
 
+
+
+        /// <summary>
+        /// Inicializa el formulario de asignación de rutinas
+        /// y establece los controladores necesarios para consultar
+        /// usuarios, entrenadores y rutinas, así como registrar
+        /// las asignaciones de entrenamiento.
+        /// </summary>
+        /// <param name="asignacionController">
+        /// Controlador encargado de validar y registrar las asignaciones de rutinas.
+        /// </param>
+        /// <param name="usuarioController">
+        /// Controlador utilizado para consultar los usuarios registrados.
+        /// </param>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar los entrenadores disponibles.
+        /// </param>
+        /// <param name="rutinaController">
+        /// Controlador utilizado para consultar las rutinas de entrenamiento disponibles.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando alguno de los controladores recibidos es nulo.
+        /// </exception>
         public FrmAsignarRutina(
             AsignacionRutinaController asignacionController,
             UsuarioController usuarioController,
@@ -39,7 +70,7 @@ namespace Buddy.Views
                 ?? throw new ArgumentNullException(nameof(rutinaController));
         }
 
-        // Entrenador que se muestra en la lista desplegable.
+        
         private sealed class OpcionEntrenador
         {
             public int Id { get; }
@@ -128,7 +159,7 @@ namespace Buddy.Views
             dgvRutinas.Columns["Dias"]!.FillWeight = 120;
         }
 
-        // ---------------- Usuario ----------------
+        
 
         private void CargarUsuarios()
         {
@@ -152,7 +183,7 @@ namespace Buddy.Views
             string busqueda = txtBuscarUsuario.Text.Trim();
             int? seleccionado = ObtenerIdUsuarioSeleccionado();
 
-            // Quitar la celda actual para poder ocultar cualquier fila.
+            
             dgvUsuarios.CurrentCell = null;
 
             foreach (DataGridViewRow fila in dgvUsuarios.Rows)
@@ -166,7 +197,7 @@ namespace Buddy.Views
                     nombreUsuario.Contains(busqueda, StringComparison.OrdinalIgnoreCase);
             }
 
-            // Conservar la selección si el usuario sigue visible.
+            
             dgvUsuarios.ClearSelection();
 
             foreach (DataGridViewRow fila in dgvUsuarios.Rows)
@@ -206,12 +237,12 @@ namespace Buddy.Views
                 return;
             }
 
-            // Información física actual del usuario.
+            
             lblInfoUsuario.Text =
                 $"{usuario.Nombre} ({usuario.NombreUsuario})   •   Edad: {usuario.Edad} años\n" +
                 $"Peso: {usuario.PesoKg} kg   •   Altura: {usuario.AlturaMetros} m   •   IMC: {usuario.IMC:F2}";
 
-            // Rutinas que el usuario ya tiene asignadas.
+            
             List<AsignacionRutina> asignaciones =
                 asignacionController.ObtenerAsignacionesPorUsuario(usuario.Id);
 
@@ -233,13 +264,13 @@ namespace Buddy.Views
                 : $"Rutinas asignadas al usuario: {asignaciones.Count}.";
         }
 
-        // ---------------- Entrenador y rutina ----------------
+        
 
         private void CargarEntrenadores()
         {
             cmbEntrenador.Items.Clear();
 
-            // Solo los entrenadores personales activos pueden asignar rutinas.
+            
             foreach (Entrenador entrenador in entrenadorController
                 .ObtenerEntrenadores()
                 .Where(e => e.Tipo == TipoEntrenador.EntrenadorPersonal &&
@@ -258,7 +289,7 @@ namespace Buddy.Views
             rutinasPorId.Clear();
             dgvRutinas.Rows.Clear();
 
-            // Solo las rutinas activas están disponibles para asignación.
+            
             foreach (Rutina rutina in rutinaController
                 .ObtenerRutinasDisponibles()
                 .OrderBy(r => r.Nombre, StringComparer.CurrentCultureIgnoreCase))
@@ -312,11 +343,11 @@ namespace Buddy.Views
                 $"({dias} {(dias == 1 ? "día" : "días")} por semana) • Ejercicios: {rutina.Ejercicios.Count}";
         }
 
-        // ---------------- Datos de la asignación ----------------
+        
 
         private void ReiniciarDatosAsignacion()
         {
-            // La fecha de inicio no puede ser anterior a hoy.
+            
             dtpFechaInicio.MinDate = DateTime.Today;
             dtpFechaInicio.Value = DateTime.Today;
 
@@ -331,7 +362,7 @@ namespace Buddy.Views
 
         private void dtpFechaInicio_ValueChanged(object? sender, EventArgs e)
         {
-            // La fecha de finalización no puede ser anterior al inicio.
+            
             dtpFechaFin.MinDate = dtpFechaInicio.Value.Date;
             ActualizarEstadoInicial();
         }
@@ -346,7 +377,7 @@ namespace Buddy.Views
             lblEstadoInicial.Text = $"Estado inicial: {TextosAsignacion.Texto(estado)}";
         }
 
-        // ---------------- Asignar ----------------
+        
 
         private bool ValidarCampos()
         {
@@ -384,7 +415,7 @@ namespace Buddy.Views
             int frecuencia = (int)nudFrecuencia.Value;
             string indicaciones = txtIndicaciones.Text.Trim();
 
-            // Advertencia informativa: se permite continuar si se confirma.
+            
             string? advertencia = asignacionController.ObtenerAdvertenciaFrecuencia(rutina.Id, frecuencia);
 
             if (advertencia != null)
@@ -402,7 +433,7 @@ namespace Buddy.Views
                 }
             }
 
-            // Resumen antes de confirmar.
+            
             EstadoAsignacion estadoInicial = AsignacionRutina.CalcularEstado(inicio, fin, DateTime.Today);
 
             var resumen = new StringBuilder();
@@ -428,8 +459,7 @@ namespace Buddy.Views
 
             try
             {
-                // El controlador valida cuentas, rutina, fechas, frecuencia
-                // y duplicados, y guarda la asignación en JSON.
+                
                 AsignacionRutina asignacion = asignacionController.AsignarRutina(
                     idUsuario,
                     entrenador.Id,
@@ -450,7 +480,7 @@ namespace Buddy.Views
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
 
-                // Mostrar la nueva asignación y preparar otra para el mismo usuario.
+                
                 MostrarUsuario();
                 ReiniciarDatosAsignacion();
             }
@@ -495,7 +525,7 @@ namespace Buddy.Views
             txtBuscarUsuario.Focus();
         }
 
-        // Indica qué campo corregir según el mensaje del controlador.
+        
         private Control? ObtenerControlDelError(string mensaje)
         {
             bool Contiene(string texto) =>
@@ -513,7 +543,7 @@ namespace Buddy.Views
             return null;
         }
 
-        // Muestra el aviso, enfoca el campo y devuelve false.
+        
         private bool Advertir(string mensaje, Control? control)
         {
             MessageBox.Show(
