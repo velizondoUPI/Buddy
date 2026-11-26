@@ -48,9 +48,6 @@ namespace Buddy.Models
         public decimal AlturaMetros { get; private set; }
 
 
-
-
-
         /// <summary>
         /// Calcula la edad actual del usuario en años cumplidos,
         /// considerando su fecha de nacimiento.
@@ -69,9 +66,6 @@ namespace Buddy.Models
                 return edad;
             }
         }
-
-
-
 
 
         /// <summary>

@@ -1,0 +1,43 @@
+# Pruebas de consola de Buddy
+
+Comprobaciones automáticas de la lógica de negocio (`Models`, `Controllers` y `Data`).
+Son temporales: se reemplazarán por la metodología de pruebas que se defina en clase.
+
+## Qué cubren
+
+| Secciones | PBI | Comprobaciones |
+|---|---|---|
+| 1–10 | 1.2.1 Registro de entrenadores | 62 |
+| 11–14 | 1.2.2 Consulta, actualización y cambio de contraseña | 42 |
+| 15–21 | 1.3.1 Creación de rutinas | 52 |
+| 22–30 | 1.2.3 Asignación de rutinas | 56 |
+| **Total** | | **212** |
+
+No hay comprobaciones de usuarios (PBI 1.1.x).
+
+## Cómo ejecutarlas
+
+Desde la carpeta raíz del repositorio:
+
+```
+dotnet build Pruebas\PruebasConsola -nologo -v q
+dotnet run --project Pruebas\PruebasConsola --no-build
+```
+
+La última línea muestra `Resultado: X aprobadas, Y fallidas.`
+El código de salida es 0 solo si todas pasan.
+
+## Datos
+
+- Cada ejecución crea una carpeta nueva en `bin\...\datos-prueba\<guid>` y la borra al terminar.
+  La carpeta `bin` está excluida de Git.
+- Nunca escriben en `%LocalAppData%\Buddy`.
+- **Excepción de solo lectura:** la sección 10 lee los usuarios reales,
+  porque `UsuarioController` no tiene un constructor que reciba otra carpeta.
+  No los modifica. Si no hay usuarios reales, esas 3 comprobaciones se omiten.
+
+## Origen
+
+El proyecto original estaba en una carpeta temporal que el sistema borró.
+Se reconstruyó desde el historial de la sesión de desarrollo aplicando,
+en orden, las mismas escrituras y ediciones. Volvió a dar 212 de 212.

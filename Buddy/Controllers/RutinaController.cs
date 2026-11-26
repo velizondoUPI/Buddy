@@ -329,6 +329,78 @@ namespace Buddy.Controllers
             return rutinas.FirstOrDefault(r => r.Id == id);
         }
 
+
+        /// <summary>
+        /// Indica si existen rutinas registradas en el sistema.
+        /// Permite diferenciar entre la ausencia total de rutinas
+        /// y una búsqueda que no produjo coincidencias.
+        /// </summary>
+        /// <param name="incluirEliminadas">
+        /// Si es true, también se consideran las rutinas eliminadas.
+        /// Por defecto solo se consideran las rutinas activas.
+        /// </param>
+        /// <returns>
+        /// true si existe al menos una rutina que cumpla la condición;
+        /// en caso contrario, false.
+        /// </returns>
+        public bool HayRutinasRegistradas(bool incluirEliminadas = false)
+        {
+            return incluirEliminadas
+                ? rutinas.Count > 0
+                : ObtenerRutinasDisponibles().Count > 0;
+        }
+
+
+        /// <summary>
+        /// Busca rutinas de entrenamiento por nombre y objetivo.
+        /// La búsqueda por nombre no distingue mayúsculas de minúsculas,
+        /// sí distingue los acentos y encuentra coincidencias parciales.
+        /// Ambos criterios son opcionales y pueden combinarse.
+        /// Los resultados se ordenan alfabéticamente por nombre.
+        /// </summary>
+        /// <param name="texto">
+        /// Texto que debe contener el nombre de la rutina.
+        /// Si es null o está vacío, no se filtra por nombre.
+        /// </param>
+        /// <param name="objetivo">
+        /// Objetivo que deben tener las rutinas.
+        /// Si es null, no se filtra por objetivo.
+        /// </param>
+        /// <param name="incluirEliminadas">
+        /// Si es true, incluye las rutinas eliminadas.
+        /// Por defecto solo se devuelven las rutinas activas.
+        /// </param>
+        /// <returns>
+        /// Nueva lista con las rutinas que cumplen los criterios,
+        /// ordenadas por nombre, o una lista vacía si no hay coincidencias.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando el objetivo indicado no es válido.
+        /// </exception>
+        public List<Rutina> BuscarRutinas(
+            string? texto = null,
+            ObjetivoRutina? objetivo = null,
+            bool incluirEliminadas = false)
+        {
+            if (objetivo != null && !Enum.IsDefined(objetivo.Value))
+                throw new ArgumentException("El objetivo seleccionado no es válido.");
+
+            string busqueda = texto?.Trim() ?? string.Empty;
+
+            // Se reutiliza el criterio de disponibilidad ya existente.
+            IEnumerable<Rutina> consulta = incluirEliminadas
+                ? rutinas
+                : ObtenerRutinasDisponibles();
+
+            return consulta
+                .Where(r => busqueda.Length == 0 ||
+                            r.Nombre.Contains(busqueda, StringComparison.OrdinalIgnoreCase))
+                .Where(r => objetivo == null || r.Objetivo == objetivo.Value)
+                .OrderBy(r => r.Nombre, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(r => r.Id)
+                .ToList();
+        }
+
         private static void ValidarEjercicio(
             int indice,
             DatosEjercicio ejercicio,

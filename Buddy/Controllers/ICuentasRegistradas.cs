@@ -19,6 +19,8 @@ namespace Buddy.Controllers
         /// <returns>
         /// true si el correo electrónico existe, false en caso contrario.
         /// </returns>
+        /// 
         bool ExisteCorreo(string correoElectronico);
     }
 }
+

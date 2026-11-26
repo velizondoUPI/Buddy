@@ -43,6 +43,7 @@ namespace Buddy.Views
                 ?? throw new ArgumentNullException(nameof(usuarioController));
         }
 
+
         private void label2_Click(object sender, EventArgs e)
         {
 
