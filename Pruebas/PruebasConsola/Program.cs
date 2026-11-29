@@ -1255,6 +1255,276 @@ catch (InvalidOperationException)
         "Con datos del respaldo la eliminación se bloquea y la rutina no cambia");
 }
 
+// ===================== PBI 1.4.1 =====================
+string carpeta9 = Path.Combine(carpeta, "pbi-1-4-1");
+string rutaClases9 = Path.Combine(carpeta9, "clases_gimnasio.json");
+string rutaClasesReal = Path.Combine(rutaReal, "clases_gimnasio.json");
+string? huellaClasesReal = File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null;
+DateTime fechaModelo = new DateTime(2026, 1, 5, 9, 0, 0);
+TimeOnly Hora(int hora, int minuto = 0) => new TimeOnly(hora, minuto);
+DatosHorario Horario(DiaSemana? dia, TimeOnly? inicio, TimeOnly? fin) => new DatosHorario(dia, inicio, fin);
+List<DatosHorario> UnHorario(TimeOnly? inicio = null, TimeOnly? fin = null) =>
+    new() { Horario(DiaSemana.Lunes, inicio ?? Hora(18), fin ?? Hora(19)) };
+var clases9 = new ClaseController(new ClaseRepository(carpeta9));
+ClaseGimnasio Registrar9(string nombre, List<DatosHorario>? horarios = null, int capacidad = 20,
+    string descripcion = "Clase grupal de prueba.", ClaseController? c = null) =>
+    (c ?? clases9).RegistrarClase(nombre, descripcion, horarios ?? UnHorario(), capacidad);
+ClaseGimnasio ClaseModelo(int id = 1, string nombre = "Modelo", string descripcion = "Descripción",
+    IReadOnlyList<HorarioClase>? horarios = null, int capacidad = 10, DateTime? fecha = null,
+    EstadoClase estado = EstadoClase.Activa) =>
+    new ClaseGimnasio(id, nombre, descripcion,
+        horarios ?? new List<HorarioClase> { new(DiaSemana.Lunes, Hora(7), Hora(8)) },
+        capacidad, fecha ?? fechaModelo, estado);
+
+Console.WriteLine("48. Modelo HorarioClase (PBI 1.4.1)");
+var lunes18 = new HorarioClase(DiaSemana.Lunes, Hora(18), Hora(19));
+Comprobar(lunes18.Dia == DiaSemana.Lunes && lunes18.HoraInicio == Hora(18) && lunes18.HoraFin == Hora(19) &&
+          lunes18.DuracionMinutos == 60, "Un horario válido conserva sus datos y calcula su duración");
+Comprobar(HorarioClase.ObtenerErrorValidacion(DiaSemana.Lunes, Hora(18), Hora(19)) == null,
+    "ObtenerErrorValidacion devuelve null para un horario válido");
+DebeFallar(() => new HorarioClase((DiaSemana)0, Hora(18), Hora(19)), "día del horario no es válido", "Día no definido");
+DebeFallar(() => new HorarioClase(DiaSemana.Lunes, Hora(18), Hora(18)), "posterior", "Inicio igual al fin");
+DebeFallar(() => new HorarioClase(DiaSemana.Lunes, Hora(23), Hora(1)), "posterior", "Horario que cruza la medianoche");
+DebeFallar(() => new HorarioClase(DiaSemana.Lunes, new TimeOnly(18, 0, 30), Hora(19)), "sin segundos", "Segundos en la hora de inicio");
+DebeFallar(() => new HorarioClase(DiaSemana.Lunes, Hora(18), new TimeOnly(19, 0, 0, 1)), "sin segundos", "Milisegundos en la hora de fin");
+DebeFallar(() => new HorarioClase(DiaSemana.Lunes, Hora(18), Hora(18, 14)), "entre 15 y 240", "Duración de 14 minutos");
+DebeFallar(() => new HorarioClase(DiaSemana.Lunes, Hora(8), Hora(12, 1)), "entre 15 y 240", "Duración de 241 minutos");
+Comprobar(new HorarioClase(DiaSemana.Lunes, Hora(18), Hora(18, 15)).DuracionMinutos == HorarioClase.DuracionMinimaMinutos &&
+          new HorarioClase(DiaSemana.Lunes, Hora(8), Hora(12)).DuracionMinutos == HorarioClase.DuracionMaximaMinutos,
+    "Se aceptan las duraciones límite de 15 y 240 minutos");
+var lunes1830 = new HorarioClase(DiaSemana.Lunes, Hora(18, 30), Hora(19, 30));
+Comprobar(lunes18.SeSuperponeCon(lunes1830) && lunes1830.SeSuperponeCon(lunes18),
+    "Se superponen si comparten parte del intervalo, en ambos sentidos");
+Comprobar(new HorarioClase(DiaSemana.Lunes, Hora(17), Hora(20)).SeSuperponeCon(lunes18), "Un horario que contiene a otro se superpone");
+Comprobar(!lunes18.SeSuperponeCon(new HorarioClase(DiaSemana.Lunes, Hora(19), Hora(20))) &&
+          !new HorarioClase(DiaSemana.Lunes, Hora(17), Hora(18)).SeSuperponeCon(lunes18),
+    "Los horarios consecutivos no se superponen");
+Comprobar(!lunes18.SeSuperponeCon(new HorarioClase(DiaSemana.Martes, Hora(18), Hora(19))),
+    "La misma hora en días distintos no se superpone");
+DebeFallar(() => lunes18.SeSuperponeCon(null!), "otro", "SeSuperponeCon rechaza null");
+
+Console.WriteLine("49. Modelo ClaseGimnasio");
+var horariosDesordenados = new List<HorarioClase> {
+    new(DiaSemana.Miercoles, Hora(7), Hora(8)), new(DiaSemana.Lunes, Hora(18), Hora(19)), new(DiaSemana.Lunes, Hora(7), Hora(8)) };
+var modelo9 = ClaseModelo(nombre: "  Pilates  ", descripcion: "  Control postural.  ", horarios: horariosDesordenados, capacidad: 15);
+Comprobar(modelo9.Nombre == "Pilates" && modelo9.Descripcion == "Control postural." && modelo9.CapacidadMaxima == 15 &&
+          modelo9.Estado == EstadoClase.Activa && modelo9.FechaCreacion == fechaModelo,
+    "Una clase válida conserva sus datos y recorta los espacios");
+Comprobar(modelo9.Horarios.Select(h => (h.Dia, h.HoraInicio)).SequenceEqual(new[] {
+        (DiaSemana.Lunes, Hora(7)), (DiaSemana.Lunes, Hora(18)), (DiaSemana.Miercoles, Hora(7)) }),
+    "Los horarios se ordenan por día y hora de inicio");
+horariosDesordenados.Clear();
+Comprobar(modelo9.Horarios.Count == 3 && modelo9.Horarios is System.Collections.ObjectModel.ReadOnlyCollection<HorarioClase>,
+    "Los horarios son de solo lectura y no dependen de la lista original");
+DebeFallar(() => ClaseModelo(id: 0), "id", "Identificador cero");
+DebeFallar(() => ClaseModelo(nombre: "  "), "nombre de la clase es obligatorio", "Nombre vacío");
+DebeFallar(() => ClaseModelo(nombre: new string('N', ClaseGimnasio.LongitudMaximaNombre + 1)), "no puede superar 100",
+    "Nombre de 101 caracteres");
+DebeFallar(() => ClaseModelo(descripcion: ""), "descripción de la clase es obligatoria", "Descripción vacía");
+DebeFallar(() => ClaseModelo(descripcion: new string('D', ClaseGimnasio.LongitudMaximaDescripcion + 1)), "no puede superar 500",
+    "Descripción de 501 caracteres");
+Comprobar(ClaseModelo(nombre: new string('N', 100), descripcion: new string('D', 500)).Nombre.Length == 100,
+    "Se aceptan el nombre de 100 y la descripción de 500 caracteres");
+DebeFallar(() => new ClaseGimnasio(1, "M", "D", null!, 10, fechaModelo, EstadoClase.Activa), "al menos un horario", "Horarios null");
+DebeFallar(() => ClaseModelo(horarios: new List<HorarioClase>()), "al menos un horario", "Sin horarios");
+DebeFallar(() => ClaseModelo(horarios: new List<HorarioClase> { lunes18, null! }), "al menos un horario", "Horario null en la lista");
+DebeFallar(() => ClaseModelo(horarios: new List<HorarioClase> { lunes18, lunes1830 }), "no pueden superponerse", "Horarios superpuestos");
+DebeFallar(() => ClaseModelo(capacidad: 0), "entre 1 y 100", "Capacidad 0");
+DebeFallar(() => ClaseModelo(capacidad: 101), "entre 1 y 100", "Capacidad 101");
+DebeFallar(() => ClaseModelo(fecha: default(DateTime)), "fecha de creación", "Fecha de creación sin definir");
+DebeFallar(() => ClaseModelo(estado: (EstadoClase)7), "estado de la clase", "Estado no definido");
+Comprobar(ClaseModelo(estado: EstadoClase.Inactiva).Estado == EstadoClase.Inactiva, "Se acepta el estado Inactiva");
+
+Console.WriteLine("50. Registro válido (RegistrarClase)");
+DateTime antesRegistro9 = DateTime.Now;
+ClaseGimnasio cl1 = Registrar9("  Spinning   intermedio  ", new List<DatosHorario> {
+        Horario(DiaSemana.Miercoles, Hora(18), Hora(19)), Horario(DiaSemana.Lunes, Hora(18), Hora(19)),
+        Horario(DiaSemana.Lunes, Hora(7), Hora(8)) },
+    capacidad: 20, descripcion: "  Ciclismo en interiores.  ");
+DateTime despuesRegistro9 = DateTime.Now;
+Comprobar(cl1.Id == 1 && cl1.Nombre == "Spinning intermedio" && cl1.Descripcion == "Ciclismo en interiores.",
+    "Se registra con ID 1 y con el nombre y la descripción normalizados");
+Comprobar(cl1.Estado == EstadoClase.Activa && cl1.FechaCreacion >= antesRegistro9 && cl1.FechaCreacion <= despuesRegistro9,
+    "Se registra activa y con la fecha de creación actual");
+Comprobar(cl1.Horarios.Count == 3 && cl1.Horarios[0].Dia == DiaSemana.Lunes && cl1.Horarios[0].HoraInicio == Hora(7) &&
+          cl1.Horarios[1].HoraInicio == Hora(18) && cl1.Horarios[2].Dia == DiaSemana.Miercoles,
+    "Se registran varios horarios, también el mismo día a distintas horas, ordenados");
+Comprobar(cl1.CapacidadMaxima == 20, "La capacidad es por sesión y no se multiplica por los horarios");
+ClaseGimnasio cl2 = Registrar9("Funcional", new List<DatosHorario> {
+    Horario(DiaSemana.Martes, Hora(7), Hora(8)), Horario(DiaSemana.Martes, Hora(8), Hora(9)) });
+Comprobar(cl2.Id == 2 && cl2.Horarios.Count == 2, "Se aceptan horarios consecutivos y los IDs son consecutivos");
+ClaseGimnasio cl3 = Registrar9("Zumba", UnHorario());
+Comprobar(cl3.Id == 3 && cl3.Horarios[0].SeSuperponeCon(cl1.Horarios[1]),
+    "No se bloquean horarios coincidentes entre clases diferentes");
+Comprobar(clases9.ObtenerClasePorId(cl1.Id) == cl1 && clases9.ObtenerClasePorId(99) == null,
+    "ObtenerClasePorId devuelve la clase o null si no existe");
+Comprobar(File.Exists(rutaClases9) && new ClaseRepository(carpeta9).CargarClases().Count == 3,
+    "Las clases se guardan en clases_gimnasio.json de la carpeta temporal");
+
+Console.WriteLine("51. Nombre y descripción obligatorios");
+DebeFallar(() => Registrar9(null!), "Debe ingresar el nombre de la clase", "Nombre null");
+DebeFallar(() => Registrar9(""), "Debe ingresar el nombre de la clase", "Nombre vacío");
+DebeFallar(() => Registrar9("   "), "Debe ingresar el nombre de la clase", "Nombre solo con espacios");
+DebeFallar(() => Registrar9(new string('N', 101)), "no puede superar 100", "Nombre de 101 caracteres");
+Comprobar(Registrar9("  " + new string('L', 100) + "  ").Nombre.Length == 100,
+    "Se acepta un nombre de 100 caracteres con espacios externos");
+Comprobar(Registrar9("Baile" + new string(' ', 120) + "latino").Nombre == "Baile latino",
+    "La longitud se valida después de normalizar los espacios");
+DebeFallar(() => Registrar9("Sin descripción", descripcion: null!), "Debe ingresar la descripción", "Descripción null");
+DebeFallar(() => Registrar9("Sin descripción", descripcion: "  "), "Debe ingresar la descripción", "Descripción solo con espacios");
+DebeFallar(() => Registrar9("Descripción larga", descripcion: new string('D', 501)), "no puede superar 500",
+    "Descripción de 501 caracteres");
+Comprobar(Registrar9("Descripción máxima", descripcion: new string('D', 500)).Descripcion.Length == 500,
+    "Se acepta una descripción de 500 caracteres");
+
+Console.WriteLine("52. Validación de horarios");
+DebeFallar(() => clases9.RegistrarClase("H", "D", null!, 10), "Debe agregar al menos un horario", "Lista de horarios null");
+DebeFallar(() => Registrar9("H", new List<DatosHorario>()), "Debe agregar al menos un horario", "Lista de horarios vacía");
+DebeFallar(() => Registrar9("H", new() { Horario(DiaSemana.Lunes, Hora(7), Hora(8)), null! }),
+    "Faltan los datos del horario (horario 2)", "Horario null en la lista");
+DebeFallar(() => Registrar9("H", new() { Horario(null, Hora(7), Hora(8)) }), "Debe seleccionar el día (horario 1)", "Día sin seleccionar");
+DebeFallar(() => Registrar9("H", new() { Horario(DiaSemana.Lunes, null, Hora(8)) }), "hora de inicio (horario 1)",
+    "Hora de inicio sin indicar");
+DebeFallar(() => Registrar9("H", new() { Horario(DiaSemana.Lunes, Hora(7), null) }), "hora de finalización (horario 1)",
+    "Hora de finalización sin indicar");
+DebeFallar(() => Registrar9("H", new() { Horario((DiaSemana)8, Hora(7), Hora(8)) }), "no es válido (horario 1)", "Día no definido");
+DebeFallar(() => Registrar9("H", UnHorario(Hora(18), Hora(18))), "posterior a la hora de inicio (horario 1)", "Fin igual al inicio");
+DebeFallar(() => Registrar9("H", UnHorario(Hora(23), Hora(1))), "posterior a la hora de inicio", "Horario que cruza la medianoche");
+DebeFallar(() => Registrar9("H", UnHorario(Hora(18), Hora(18, 14))), "entre 15 y 240 minutos (horario 1)", "Duración de 14 minutos");
+DebeFallar(() => Registrar9("H", UnHorario(Hora(8), Hora(12, 1))), "entre 15 y 240 minutos", "Duración de 241 minutos");
+Comprobar(Registrar9("Clase corta", UnHorario(Hora(6), Hora(6, 15))).Horarios[0].DuracionMinutos == 15 &&
+          Registrar9("Clase larga", UnHorario(Hora(8), Hora(12))).Horarios[0].DuracionMinutos == 240,
+    "Se registran clases con duraciones de 15 y 240 minutos");
+DebeFallar(() => Registrar9("H", UnHorario(new TimeOnly(18, 0, 30), Hora(19))), "sin segundos (horario 1)", "Segundos en la hora de inicio");
+DebeFallar(() => Registrar9("H", UnHorario(Hora(18), new TimeOnly(19, 0, 0, 500))), "sin segundos", "Milisegundos en la hora de fin");
+DebeFallar(() => Registrar9("H", UnHorario(Hora(18), Hora(19).Add(TimeSpan.FromTicks(1)))), "sin segundos",
+    "La fracción de segundo más pequeña también se rechaza");
+DebeFallar(() => Registrar9("H", new() { Horario(DiaSemana.Lunes, Hora(7), Hora(8)), Horario(DiaSemana.Martes, Hora(7), Hora(8)),
+        Horario(DiaSemana.Lunes, Hora(7, 30), Hora(8, 30)) }),
+    "Los horarios 1 y 3 se superponen", "La superposición indica los números de los horarios");
+DebeFallar(() => Registrar9("H", new() { Horario(DiaSemana.Viernes, Hora(9), Hora(10)), Horario(DiaSemana.Viernes, Hora(9), Hora(10)) }),
+    "Los horarios 1 y 2 se superponen", "Horario repetido");
+DebeFallar(() => Registrar9("H", new() { Horario(DiaSemana.Lunes, Hora(7), Hora(8)), Horario(DiaSemana.Martes, Hora(7), Hora(8)),
+        Horario(DiaSemana.Jueves, Hora(7), Hora(7, 10)) }),
+    "(horario 3)", "El mensaje indica el número del horario con error");
+
+Console.WriteLine("53. Capacidad máxima por sesión");
+DebeFallar(() => Registrar9("C", capacidad: 0), "entre 1 y 100 personas", "Capacidad 0");
+DebeFallar(() => Registrar9("C", capacidad: -1), "entre 1 y 100 personas", "Capacidad negativa");
+DebeFallar(() => Registrar9("C", capacidad: 101), "entre 1 y 100 personas", "Capacidad 101");
+Comprobar(Registrar9("Capacidad mínima", capacidad: 1).CapacidadMaxima == ClaseGimnasio.CapacidadMinimaPermitida &&
+          Registrar9("Capacidad máxima", capacidad: 100).CapacidadMaxima == ClaseGimnasio.CapacidadMaximaPermitida,
+    "Se aceptan las capacidades límite de 1 y 100");
+
+Console.WriteLine("54. Nombres duplicados");
+ClaseGimnasio clYoga = Registrar9("Yoga básico");
+string huellaAntesDuplicado9 = Huella(rutaClases9);
+DebeFallar(() => Registrar9("Yoga básico"), "Ya existe una clase registrada con el nombre \"Yoga básico\"", "Mismo nombre");
+DebeFallar(() => Registrar9("YOGA BÁSICO"), "Ya existe", "Mismo nombre con mayúsculas");
+DebeFallar(() => Registrar9("  yoga    básico  "), "Ya existe", "Mismo nombre con espacios extra");
+DebeFallar(() => Registrar9("Yoga\tbásico"), "Ya existe", "Mismo nombre con tabulación entre palabras");
+DebeFallar(() => Registrar9("Yoga básico", new() { Horario(DiaSemana.Sabado, Hora(9), Hora(10)) }, capacidad: 5), "Ya existe",
+    "Mismo nombre con otros horarios y otra capacidad");
+Comprobar(Huella(rutaClases9) == huellaAntesDuplicado9, "Los registros rechazados no modifican el archivo");
+ClaseGimnasio clSinTilde = Registrar9("Yoga basico");
+Comprobar(clSinTilde.Id == clYoga.Id + 1, "Se distinguen las tildes y los rechazos no consumen identificadores");
+var clases9Reiniciada = new ClaseController(new ClaseRepository(carpeta9));
+DebeFallar(() => Registrar9("yoga BÁSICO", c: clases9Reiniciada), "Ya existe", "Después de reiniciar se detecta el duplicado");
+DebeFallar(() => Registrar9("YOGA   BASICO", c: clases9Reiniciada), "Ya existe",
+    "Después de reiniciar se detecta el duplicado sin tilde");
+string carpetaNombreJson9 = Path.Combine(carpeta9, "nombre-json");
+new ClaseRepository(carpetaNombreJson9).GuardarClases(new List<ClaseGimnasio> { ClaseModelo(nombre: "Pilates   suave") });
+DebeFallar(() => Registrar9("pilates suave", c: new ClaseController(new ClaseRepository(carpetaNombreJson9))), "Ya existe",
+    "Un nombre del JSON con espacios repetidos también se normaliza al comparar");
+
+Console.WriteLine("55. Persistencia, respaldos y errores de guardado");
+var DescribirHorarios = (ClaseGimnasio c) => c.Horarios.Select(h => (h.Dia, h.HoraInicio, h.HoraFin));
+ClaseGimnasio cl1Recargada = clases9Reiniciada.ObtenerClasePorId(cl1.Id)!;
+Comprobar(cl1Recargada.Nombre == cl1.Nombre && cl1Recargada.Descripcion == cl1.Descripcion &&
+          cl1Recargada.CapacidadMaxima == cl1.CapacidadMaxima && cl1Recargada.FechaCreacion == cl1.FechaCreacion &&
+          cl1Recargada.Estado == cl1.Estado && DescribirHorarios(cl1Recargada).SequenceEqual(DescribirHorarios(cl1)),
+    "Después de reiniciar se conservan todos los datos, incluidas las horas");
+string json9 = File.ReadAllText(rutaClases9);
+Comprobar(json9.Contains("\"HoraInicio\": \"07:00:00\"") && json9.Contains("\"Dia\": \"Lunes\"") &&
+          json9.Contains("\"Estado\": \"Activa\"") && !json9.Contains("DuracionMinutos"),
+    "El JSON guarda las horas como HH:mm:ss, los enums como texto y no guarda la duración");
+ClaseGimnasio clTrasReinicio = Registrar9("Tras reinicio", c: clases9Reiniciada);
+Comprobar(clTrasReinicio.Id == clSinTilde.Id + 1, "Después de reiniciar el siguiente ID continúa sin reutilizar");
+string jsonAntesFallo9 = File.ReadAllText(rutaClases9);
+int idEsperado9 = clTrasReinicio.Id + 1;
+File.SetAttributes(rutaClases9, FileAttributes.ReadOnly);
+try
+{
+    Registrar9("Pilates", c: clases9Reiniciada);
+    Comprobar(false, "Se esperaba un error de escritura");
+}
+catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+{
+    Comprobar(clases9Reiniciada.ObtenerClasePorId(idEsperado9) == null && File.ReadAllText(rutaClases9) == jsonAntesFallo9,
+        "Si falla el guardado, la clase no queda en memoria y el JSON no cambia");
+}
+finally
+{
+    File.SetAttributes(rutaClases9, FileAttributes.Normal);
+}
+ClaseGimnasio clReintento = Registrar9("Pilates", c: clases9Reiniciada);
+Comprobar(clReintento.Id == idEsperado9 &&
+          new ClaseController(new ClaseRepository(carpeta9)).ObtenerClasePorId(idEsperado9)?.Nombre == "Pilates",
+    "El error no consume el ID ni el nombre: el reintento usa el mismo ID y persiste");
+string carpetaVacia9 = Path.Combine(carpeta9, "vacia");
+Comprobar(new ClaseController(new ClaseRepository(carpetaVacia9)).ObtenerClasePorId(1) == null &&
+          !File.Exists(Path.Combine(carpetaVacia9, "clases_gimnasio.json")),
+    "Sin archivo se inicia sin clases y el JSON no se crea hasta registrar una");
+File.WriteAllText(rutaClases9, "[ dañado");
+var repoRespaldo9 = new ClaseRepository(carpeta9);
+var clasesRespaldo9 = new ClaseController(repoRespaldo9);
+Comprobar(repoRespaldo9.DatosRecuperadosDelRespaldo && clasesRespaldo9.ObtenerClasePorId(cl1.Id)?.Nombre == cl1.Nombre,
+    "Si el archivo principal está dañado, las clases se recuperan del respaldo");
+try
+{
+    Registrar9("Bloqueada", c: clasesRespaldo9);
+    Comprobar(false, "Se esperaba bloqueo de guardado con datos del respaldo");
+}
+catch (InvalidOperationException)
+{
+    Comprobar(clasesRespaldo9.ObtenerClasePorId(idEsperado9) == null && File.ReadAllText(rutaClases9) == "[ dañado",
+        "Con datos del respaldo el registro se bloquea y no queda en memoria ni en el archivo");
+}
+File.WriteAllText(rutaClases9 + ".bak", "[ dañado");
+try
+{
+    new ClaseController(new ClaseRepository(carpeta9));
+    Comprobar(false, "Se esperaba un error con el archivo y el respaldo dañados");
+}
+catch (InvalidOperationException ex)
+{
+    Comprobar(ex.Message.Contains("clases del gimnasio"), $"Archivo y respaldo dañados -> \"{ex.Message}\"");
+}
+string carpetaJson9 = Path.Combine(carpeta9, "json-invalido");
+string rutaJson9 = Path.Combine(carpetaJson9, "clases_gimnasio.json");
+var clasesValidas9 = new List<ClaseGimnasio> {
+    ClaseModelo(nombre: "Funcional", horarios: new List<HorarioClase> { lunes18 }, capacidad: 20) };
+new ClaseRepository(carpetaJson9).GuardarClases(clasesValidas9);
+new ClaseRepository(carpetaJson9).GuardarClases(clasesValidas9);
+string jsonValido9 = File.ReadAllText(rutaJson9);
+foreach ((string original, string invalido, string caso) in new[] {
+    ("\"18:00:00\"", "\"18:00:30\"", "una hora con segundos"),
+    ("\"18:00:00\"", "\"18:00:00.5000000\"", "una hora con fracción de segundo"),
+    ("\"19:00:00\"", "\"23:00:00\"", "una duración mayor que 240 minutos"),
+    ("\"19:00:00\"", "\"17:00:00\"", "una hora de fin anterior a la de inicio"),
+    ("\"CapacidadMaxima\": 20", "\"CapacidadMaxima\": 150", "una capacidad mayor que 100"),
+    ("\"Funcional\"", "\"" + new string('N', 101) + "\"", "un nombre de 101 caracteres") })
+{
+    File.WriteAllText(rutaJson9, jsonValido9.Replace(original, invalido));
+    var repoInvalido9 = new ClaseRepository(carpetaJson9);
+    var clasesInvalidas9 = new ClaseController(repoInvalido9);
+    Comprobar(jsonValido9.Contains(original) && repoInvalido9.DatosRecuperadosDelRespaldo &&
+              clasesInvalidas9.ObtenerClasePorId(1)?.CapacidadMaxima == 20,
+        $"Un JSON con {caso} se rechaza y se recupera el respaldo");
+}
+Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
+    "Las pruebas no crean ni modifican clases_gimnasio.json en la carpeta real");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
