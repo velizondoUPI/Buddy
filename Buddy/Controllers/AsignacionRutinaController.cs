@@ -13,7 +13,7 @@ namespace Buddy.Controllers
     /// Valida los datos de las asignaciones, evita conflictos
     /// de fechas y permite consultar las asignaciones registradas.
     /// </summary>
-    public class AsignacionRutinaController
+    public class AsignacionRutinaController : IAsignacionesRutina
     {
 
         /// <summary>
@@ -368,6 +368,28 @@ namespace Buddy.Controllers
         {
             return asignaciones
                 .Where(a => a.IdEntrenador == idEntrenador)
+                .OrderByDescending(a => a.FechaInicio)
+                .ThenByDescending(a => a.Id)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Obtiene las asignaciones de una rutina específica, en cualquier
+        /// estado, ordenadas desde la fecha de inicio más reciente
+        /// hasta la más antigua. En caso de fechas iguales,
+        /// ordena por identificador descendente.
+        /// </summary>
+        /// <param name="idRutina">
+        /// Identificador de la rutina cuyas asignaciones se desean consultar.
+        /// </param>
+        /// <returns>
+        /// Lista de asignaciones de la rutina, o una lista vacía
+        /// si no existen coincidencias.
+        /// </returns>
+        public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina)
+        {
+            return asignaciones
+                .Where(a => a.IdRutina == idRutina)
                 .OrderByDescending(a => a.FechaInicio)
                 .ThenByDescending(a => a.Id)
                 .ToList();

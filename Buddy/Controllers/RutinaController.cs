@@ -35,6 +35,18 @@ namespace Buddy.Controllers
 
         private int siguienteId;
 
+        // Consulta de asignaciones; se configura después de crear ambos controladores.
+        private IAsignacionesRutina? asignaciones;
+
+        // Datos generales de una rutina ya validados y normalizados.
+        private sealed record DatosGeneralesRutina(
+            string Nombre,
+            ObjetivoRutina Objetivo,
+            NivelDificultad Dificultad,
+            string Descripcion,
+            int DuracionMinutos,
+            List<DiaSemana> Dias);
+
 
         /// <summary>
         /// Inicializa el controlador de rutinas utilizando
@@ -153,136 +165,236 @@ namespace Buddy.Controllers
             IEnumerable<DiaSemana> diasEntrenamiento,
             IReadOnlyList<DatosEjercicio> ejercicios)
         {
-            
-            if (idEntrenadorCreador == null)
-                throw new ArgumentException("Debe seleccionar el entrenador creador.");
+            Entrenador creador = ValidarEntrenador(idEntrenadorCreador, "creador", "crear");
+            DatosGeneralesRutina datos = ValidarDatosGenerales(
+                nombre, objetivo, dificultad, descripcion, duracionMinutos, diasEntrenamiento);
+            ValidarEjercicios(ejercicios, datos.Dias);
+            ValidarIdsEjercicios(ejercicios, rutinaActual: null);
 
-            Entrenador creador = entrenadorController.ObtenerEntrenadorPorId(idEntrenadorCreador.Value)
-                ?? throw new ArgumentException("El entrenador creador seleccionado no existe.");
-
-            if (creador.Tipo != TipoEntrenador.EntrenadorPersonal)
-                throw new ArgumentException(
-                    "Solo un entrenador personal puede crear rutinas de ejercicio.");
-
-            if (creador.Estado != EstadoCuenta.Activo)
-                throw new ArgumentException("El entrenador creador no tiene la cuenta activa.");
-
-            
-            if (string.IsNullOrWhiteSpace(nombre))
-                throw new ArgumentException("Debe ingresar el nombre de la rutina.");
-
-            if (nombre.Trim().Length > LongitudMaximaNombre)
-                throw new ArgumentException(
-                    $"El nombre de la rutina no puede superar {LongitudMaximaNombre} caracteres.");
-
-            if (objetivo == null || !Enum.IsDefined(objetivo.Value))
-                throw new ArgumentException("Debe seleccionar el objetivo de la rutina.");
-
-            if (dificultad == null || !Enum.IsDefined(dificultad.Value))
-                throw new ArgumentException("Debe seleccionar el nivel de dificultad.");
-
-            if (string.IsNullOrWhiteSpace(descripcion))
-                throw new ArgumentException("Debe ingresar la descripción de la rutina.");
-
-            if (descripcion.Trim().Length > LongitudMaximaDescripcion)
-                throw new ArgumentException(
-                    $"La descripción de la rutina no puede superar {LongitudMaximaDescripcion} caracteres.");
-
-            if (duracionMinutos <= 0)
-                throw new ArgumentException(
-                    "La duración estimada debe ser un número entero de minutos mayor que cero.");
-
-            
-            List<DiaSemana> dias = (diasEntrenamiento ?? Enumerable.Empty<DiaSemana>())
-                .Distinct()
-                .OrderBy(d => d)
-                .ToList();
-
-            if (dias.Count == 0)
-                throw new ArgumentException("Debe seleccionar al menos un día de entrenamiento.");
-
-            if (dias.Any(d => !Enum.IsDefined(d)))
-                throw new ArgumentException("Los días de entrenamiento seleccionados no son válidos.");
-
-            
-            if (ejercicios == null || ejercicios.Count == 0)
-                throw new ArgumentException("La rutina debe contener al menos un ejercicio.");
-
-            for (int i = 0; i < ejercicios.Count; i++)
-                ValidarEjercicio(i, ejercicios[i], dias);
-
-            
-            var ordenRepetido = ejercicios
-                .Select((e, indice) => new { e, indice })
-                .GroupBy(x => new { x.e.Dia, x.e.Orden })
-                .FirstOrDefault(g => g.Count() > 1);
-
-            if (ordenRepetido != null)
-            {
-                var segundo = ordenRepetido.Skip(1).First();
-                throw new ValidacionEjercicioException(
-                    segundo.indice,
-                    $"{DescribirEjercicio(segundo.indice, segundo.e)}: ya existe otro ejercicio " +
-                    $"con el orden {segundo.e.Orden} en ese día.");
-            }
-
-            
-            DiaSemana? diaSinEjercicios = dias
-                .Cast<DiaSemana?>()
-                .FirstOrDefault(d => ejercicios.All(e => e.Dia != d));
-
-            if (diaSinEjercicios != null)
-                throw new ArgumentException(
-                    $"El día {NombreDia(diaSinEjercicios.Value)} no tiene ejercicios. " +
-                    "Agregue al menos un ejercicio o desmárquelo.");
-
-            
-            List<EjercicioRutina> ejerciciosRutina = ejercicios
-                .OrderBy(e => e.Dia)
-                .ThenBy(e => e.Orden)
-                .Select((e, indice) => new EjercicioRutina(
-                    indice + 1,
-                    e.Nombre,
-                    e.Descripcion,
-                    e.Dia!.Value,
-                    e.Orden,
-                    e.Series,
-                    e.Repeticiones,
-                    e.DescansoSegundos,
-                    e.PesoRecomendadoKg,
-                    e.Indicaciones))
-                .ToList();
+            // En una rutina nueva los ejercicios se numeran desde 1.
+            List<EjercicioRutina> ejerciciosRutina = ConstruirEjercicios(ejercicios, primerIdNuevo: 1);
 
             Rutina nuevaRutina = new Rutina(
                 siguienteId,
-                nombre,
-                objetivo.Value,
-                dificultad.Value,
-                descripcion,
-                duracionMinutos,
-                dias,
+                datos.Nombre,
+                datos.Objetivo,
+                datos.Dificultad,
+                datos.Descripcion,
+                datos.DuracionMinutos,
+                datos.Dias,
                 ejerciciosRutina,
                 creador.Id,
                 DateTime.Now,
-                EstadoRutina.Activa);
+                EstadoRutina.Activa,
+                fechaModificacion: null,
+                siguienteIdEjercicio: ejerciciosRutina.Count + 1);
 
             rutinas.Add(nuevaRutina);
 
             try
             {
-                
                 repositorio.GuardarRutinas(rutinas);
             }
             catch
             {
-                
+                // Si no se pudo guardar, la rutina no queda en memoria.
                 rutinas.Remove(nuevaRutina);
                 throw;
             }
 
             siguienteId++;
-
             return nuevaRutina;
+        }
+
+        /// <summary>
+        /// Modifica una rutina de entrenamiento existente.
+        /// Aplica las mismas validaciones que la creación, conserva
+        /// el identificador, el entrenador creador, la fecha de creación
+        /// y el estado, y registra la fecha de modificación.
+        /// Los ejercicios que indican su identificador se conservan;
+        /// los ejercicios sin identificador se agregan con uno nuevo
+        /// y los que no se envían se eliminan sin reutilizar su identificador.
+        /// No guarda versiones históricas de los ejercicios modificados o eliminados.
+        /// La modificación se permite aunque la rutina tenga asignaciones;
+        /// antes de llamarla se puede consultar ObtenerAdvertenciaModificacion.
+        /// </summary>
+        /// <param name="idRutina">
+        /// Identificador de la rutina que se desea modificar.
+        /// </param>
+        /// <param name="idEntrenadorResponsable">
+        /// Identificador del entrenador que realiza la modificación.
+        /// Debe ser un entrenador personal con la cuenta activa.
+        /// No se guarda ni reemplaza al entrenador creador.
+        /// </param>
+        /// <param name="nombre">
+        /// Nuevo nombre de la rutina, sujeto a la longitud máxima permitida.
+        /// </param>
+        /// <param name="objetivo">
+        /// Nuevo objetivo principal de entrenamiento.
+        /// </param>
+        /// <param name="dificultad">
+        /// Nuevo nivel de dificultad.
+        /// </param>
+        /// <param name="descripcion">
+        /// Nueva descripción de la rutina, sujeta a la longitud máxima permitida.
+        /// </param>
+        /// <param name="duracionMinutos">
+        /// Nueva duración estimada en minutos. Debe ser mayor que cero.
+        /// </param>
+        /// <param name="diasEntrenamiento">
+        /// Nuevos días de entrenamiento. Los días repetidos se eliminan.
+        /// </param>
+        /// <param name="ejercicios">
+        /// Lista completa de ejercicios que tendrá la rutina después del cambio.
+        /// </param>
+        /// <returns>
+        /// La rutina modificada y guardada correctamente.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la rutina no existe o está eliminada,
+        /// el entrenador responsable no cumple los requisitos
+        /// o los datos generales no son válidos.
+        /// </exception>
+        /// <exception cref="ValidacionEjercicioException">
+        /// Se produce cuando algún ejercicio contiene datos inválidos,
+        /// un orden repetido en el mismo día o un identificador
+        /// que no pertenece a la rutina o está repetido.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando los datos fueron recuperados desde el respaldo
+        /// y el guardado está bloqueado.
+        /// </exception>
+        public Rutina ModificarRutina(
+            int idRutina,
+            int? idEntrenadorResponsable,
+            string nombre,
+            ObjetivoRutina? objetivo,
+            NivelDificultad? dificultad,
+            string descripcion,
+            int duracionMinutos,
+            IEnumerable<DiaSemana> diasEntrenamiento,
+            IReadOnlyList<DatosEjercicio> ejercicios)
+        {
+            Rutina actual = ObtenerRutinaPorId(idRutina)
+                ?? throw new ArgumentException("La rutina seleccionada no existe.");
+
+            if (actual.Estado == EstadoRutina.Eliminada)
+                throw new ArgumentException("No se puede modificar una rutina eliminada.");
+
+            ValidarEntrenador(idEntrenadorResponsable, "responsable", "modificar");
+            DatosGeneralesRutina datos = ValidarDatosGenerales(
+                nombre, objetivo, dificultad, descripcion, duracionMinutos, diasEntrenamiento);
+            ValidarEjercicios(ejercicios, datos.Dias);
+            ValidarIdsEjercicios(ejercicios, actual);
+
+            // Los ejercicios nuevos continúan desde el contador guardado en la rutina.
+            List<EjercicioRutina> ejerciciosRutina =
+                ConstruirEjercicios(ejercicios, actual.SiguienteIdEjercicio);
+            int nuevos = ejercicios.Count(e => e.Id == null);
+
+            Rutina modificada = new Rutina(
+                actual.Id,
+                datos.Nombre,
+                datos.Objetivo,
+                datos.Dificultad,
+                datos.Descripcion,
+                datos.DuracionMinutos,
+                datos.Dias,
+                ejerciciosRutina,
+                actual.IdEntrenadorCreador,
+                actual.FechaCreacion,
+                actual.Estado,
+                DateTime.Now,
+                actual.SiguienteIdEjercicio + nuevos);
+
+            ReemplazarYGuardar(modificada);
+            return modificada;
+        }
+
+        /// <summary>
+        /// Genera una advertencia sobre las asignaciones que se verían
+        /// afectadas al modificar una rutina: las activas o programadas,
+        /// las finalizadas, cuyo historial mostrará la versión modificada,
+        /// y las vigentes cuya frecuencia semanal no coincidiría
+        /// con los nuevos días de entrenamiento.
+        /// </summary>
+        /// <param name="idRutina">
+        /// Identificador de la rutina que se desea modificar.
+        /// </param>
+        /// <param name="diasEntrenamiento">
+        /// Nuevos días de entrenamiento, opcionales. Si es null,
+        /// se comparan los días actuales de la rutina.
+        /// </param>
+        /// <returns>
+        /// Texto de la advertencia, o null únicamente cuando se verificó
+        /// que la rutina no tiene asignaciones.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la rutina no existe.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando no se configuró la consulta de asignaciones,
+        /// para que esa situación no se interprete como ausencia de asignaciones.
+        /// </exception>
+        public string? ObtenerAdvertenciaModificacion(
+            int idRutina,
+            IEnumerable<DiaSemana>? diasEntrenamiento = null)
+        {
+            Rutina rutina = ObtenerRutinaPorId(idRutina)
+                ?? throw new ArgumentException("La rutina seleccionada no existe.");
+
+            if (asignaciones == null)
+                throw new InvalidOperationException(
+                    "No es posible verificar las asignaciones de la rutina " +
+                    "porque la consulta de asignaciones no está configurada.");
+
+            List<AsignacionRutina> deLaRutina = asignaciones.ObtenerAsignacionesPorRutina(idRutina);
+
+            if (deLaRutina.Count == 0)
+                return null;
+
+            List<AsignacionRutina> vigentes = deLaRutina
+                .Where(a => a.Estado != EstadoAsignacion.Finalizada)
+                .ToList();
+            int finalizadas = deLaRutina.Count - vigentes.Count;
+            int dias = diasEntrenamiento?.Distinct().Count() ?? rutina.DiasEntrenamiento.Count;
+            int frecuenciaDistinta = vigentes.Count(a => a.FrecuenciaSemanal != dias);
+            List<string> avisos = new();
+
+            if (vigentes.Count > 0)
+                avisos.Add(
+                    $"La rutina \"{rutina.Nombre}\" tiene " +
+                    $"{Cantidad(vigentes.Count, "asignación activa o programada", "asignaciones activas o programadas")}. " +
+                    "Los cambios se aplicarán a esos usuarios.");
+
+            if (finalizadas > 0)
+                avisos.Add(
+                    $"La rutina \"{rutina.Nombre}\" tiene " +
+                    $"{Cantidad(finalizadas, "asignación finalizada", "asignaciones finalizadas")}. " +
+                    "Su historial mostrará la versión modificada de la rutina.");
+
+            if (frecuenciaDistinta > 0)
+                avisos.Add(
+                    $"{Cantidad(frecuenciaDistinta, "asignación vigente tiene", "asignaciones vigentes tienen")} " +
+                    $"una frecuencia semanal distinta de {Cantidad(dias, "día", "días")} de entrenamiento.");
+
+            return string.Join("\n", avisos);
+        }
+
+        /// <summary>
+        /// Configura el componente que permite consultar las asignaciones
+        /// de las rutinas, necesario para advertir sobre los cambios.
+        /// </summary>
+        /// <param name="asignaciones">
+        /// Componente que implementa la interfaz IAsignacionesRutina.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el componente recibido es nulo.
+        /// </exception>
+        public void ConfigurarAsignaciones(IAsignacionesRutina asignaciones)
+        {
+            this.asignaciones = asignaciones
+                ?? throw new ArgumentNullException(nameof(asignaciones));
         }
 
 
@@ -400,6 +512,188 @@ namespace Buddy.Controllers
                 .ThenBy(r => r.Id)
                 .ToList();
         }
+
+        // Valida que el entrenador exista, sea personal y tenga la cuenta activa.
+        // El rol y la acción completan los mensajes: "creador"/"crear" o "responsable"/"modificar".
+        private Entrenador ValidarEntrenador(int? idEntrenador, string rol, string accion)
+        {
+            if (idEntrenador == null)
+                throw new ArgumentException($"Debe seleccionar el entrenador {rol}.");
+
+            Entrenador entrenador = entrenadorController.ObtenerEntrenadorPorId(idEntrenador.Value)
+                ?? throw new ArgumentException($"El entrenador {rol} seleccionado no existe.");
+
+            if (entrenador.Tipo != TipoEntrenador.EntrenadorPersonal)
+                throw new ArgumentException(
+                    $"Solo un entrenador personal puede {accion} rutinas de ejercicio.");
+
+            if (entrenador.Estado != EstadoCuenta.Activo)
+                throw new ArgumentException($"El entrenador {rol} no tiene la cuenta activa.");
+
+            return entrenador;
+        }
+
+        // Valida los datos generales y devuelve los días ordenados y sin repetir.
+        private static DatosGeneralesRutina ValidarDatosGenerales(
+            string nombre,
+            ObjetivoRutina? objetivo,
+            NivelDificultad? dificultad,
+            string descripcion,
+            int duracionMinutos,
+            IEnumerable<DiaSemana> diasEntrenamiento)
+        {
+            if (string.IsNullOrWhiteSpace(nombre))
+                throw new ArgumentException("Debe ingresar el nombre de la rutina.");
+
+            if (nombre.Trim().Length > LongitudMaximaNombre)
+                throw new ArgumentException(
+                    $"El nombre de la rutina no puede superar {LongitudMaximaNombre} caracteres.");
+
+            if (objetivo == null || !Enum.IsDefined(objetivo.Value))
+                throw new ArgumentException("Debe seleccionar el objetivo de la rutina.");
+
+            if (dificultad == null || !Enum.IsDefined(dificultad.Value))
+                throw new ArgumentException("Debe seleccionar el nivel de dificultad.");
+
+            if (string.IsNullOrWhiteSpace(descripcion))
+                throw new ArgumentException("Debe ingresar la descripción de la rutina.");
+
+            if (descripcion.Trim().Length > LongitudMaximaDescripcion)
+                throw new ArgumentException(
+                    $"La descripción de la rutina no puede superar {LongitudMaximaDescripcion} caracteres.");
+
+            if (duracionMinutos <= 0)
+                throw new ArgumentException(
+                    "La duración estimada debe ser un número entero de minutos mayor que cero.");
+
+            List<DiaSemana> dias = (diasEntrenamiento ?? Enumerable.Empty<DiaSemana>())
+                .Distinct()
+                .OrderBy(d => d)
+                .ToList();
+
+            if (dias.Count == 0)
+                throw new ArgumentException("Debe seleccionar al menos un día de entrenamiento.");
+
+            if (dias.Any(d => !Enum.IsDefined(d)))
+                throw new ArgumentException("Los días de entrenamiento seleccionados no son válidos.");
+
+            return new DatosGeneralesRutina(
+                nombre.Trim(), objetivo.Value, dificultad.Value, descripcion.Trim(), duracionMinutos, dias);
+        }
+
+        // Valida cada ejercicio, el orden dentro de cada día
+        // y que todos los días seleccionados tengan ejercicios.
+        private static void ValidarEjercicios(IReadOnlyList<DatosEjercicio> ejercicios, List<DiaSemana> dias)
+        {
+            if (ejercicios == null || ejercicios.Count == 0)
+                throw new ArgumentException("La rutina debe contener al menos un ejercicio.");
+
+            for (int i = 0; i < ejercicios.Count; i++)
+                ValidarEjercicio(i, ejercicios[i], dias);
+
+            var ordenRepetido = ejercicios
+                .Select((e, indice) => new { e, indice })
+                .GroupBy(x => new { x.e.Dia, x.e.Orden })
+                .FirstOrDefault(g => g.Count() > 1);
+
+            if (ordenRepetido != null)
+            {
+                var segundo = ordenRepetido.Skip(1).First();
+                throw new ValidacionEjercicioException(
+                    segundo.indice,
+                    $"{DescribirEjercicio(segundo.indice, segundo.e)}: ya existe otro ejercicio " +
+                    $"con el orden {segundo.e.Orden} en ese día.");
+            }
+
+            DiaSemana? diaSinEjercicios = dias
+                .Cast<DiaSemana?>()
+                .FirstOrDefault(d => ejercicios.All(e => e.Dia != d));
+
+            if (diaSinEjercicios != null)
+                throw new ArgumentException(
+                    $"El día {NombreDia(diaSinEjercicios.Value)} no tiene ejercicios. " +
+                    "Agregue al menos un ejercicio o desmárquelo.");
+        }
+
+        // Valida los identificadores de los ejercicios. En una rutina nueva
+        // ningún ejercicio puede traer identificador; al modificar, solo se
+        // aceptan identificadores que pertenecen hoy a la rutina y sin repetir.
+        // Así no se puede volver a usar el identificador de un ejercicio eliminado.
+        private static void ValidarIdsEjercicios(IReadOnlyList<DatosEjercicio> ejercicios, Rutina? rutinaActual)
+        {
+            HashSet<int> idsActuales = rutinaActual?.Ejercicios.Select(e => e.Id).ToHashSet() ?? new HashSet<int>();
+            HashSet<int> idsUsados = new();
+
+            for (int i = 0; i < ejercicios.Count; i++)
+            {
+                int? id = ejercicios[i].Id;
+
+                if (id == null)
+                    continue;
+
+                string descripcion = DescribirEjercicio(i, ejercicios[i]);
+
+                if (rutinaActual == null)
+                    throw new ValidacionEjercicioException(
+                        i, $"{descripcion}: un ejercicio nuevo no puede tener un identificador asignado.");
+
+                if (!idsActuales.Contains(id.Value))
+                    throw new ValidacionEjercicioException(
+                        i, $"{descripcion}: el ejercicio con identificador {id} no pertenece a esta rutina.");
+
+                if (!idsUsados.Add(id.Value))
+                    throw new ValidacionEjercicioException(
+                        i, $"{descripcion}: el identificador {id} está repetido.");
+            }
+        }
+
+        // Crea los ejercicios ordenados por día y orden. Los existentes conservan
+        // su identificador y los nuevos reciben identificadores consecutivos
+        // a partir de primerIdNuevo.
+        private static List<EjercicioRutina> ConstruirEjercicios(
+            IReadOnlyList<DatosEjercicio> ejercicios,
+            int primerIdNuevo)
+        {
+            List<EjercicioRutina> resultado = new();
+            int siguienteIdEjercicio = primerIdNuevo;
+
+            foreach (DatosEjercicio e in ejercicios.OrderBy(e => e.Dia).ThenBy(e => e.Orden))
+            {
+                int id = e.Id ?? siguienteIdEjercicio++;
+
+                resultado.Add(new EjercicioRutina(
+                    id,
+                    e.Nombre,
+                    e.Descripcion,
+                    e.Dia!.Value,
+                    e.Orden,
+                    e.Series,
+                    e.Repeticiones,
+                    e.DescansoSegundos,
+                    e.PesoRecomendadoKg,
+                    e.Indicaciones));
+            }
+
+            return resultado;
+        }
+
+        // Guarda primero una copia con la rutina reemplazada y solo después
+        // actualiza la memoria: si el guardado falla, la memoria no cambia.
+        private void ReemplazarYGuardar(Rutina actualizada)
+        {
+            List<Rutina> rutinasActualizadas = rutinas
+                .Select(r => r.Id == actualizada.Id ? actualizada : r)
+                .ToList();
+
+            repositorio.GuardarRutinas(rutinasActualizadas);
+
+            int indice = rutinas.FindIndex(r => r.Id == actualizada.Id);
+            rutinas[indice] = actualizada;
+        }
+
+        // Escribe una cantidad con su texto en singular o plural.
+        private static string Cantidad(int cantidad, string singular, string plural) =>
+            $"{cantidad} {(cantidad == 1 ? singular : plural)}";
 
         private static void ValidarEjercicio(
             int indice,

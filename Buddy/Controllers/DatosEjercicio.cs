@@ -38,6 +38,10 @@ namespace Buddy.Controllers
     /// <param name="Indicaciones">
     /// Indicaciones adicionales opcionales para realizar el ejercicio.
     /// </param>
+    /// <param name="Id">
+    /// Identificador de un ejercicio existente que se desea conservar
+    /// al modificar una rutina. Es null para los ejercicios nuevos.
+    /// </param>
     public sealed record DatosEjercicio(
         string Nombre,
         string Descripcion,
@@ -47,7 +51,8 @@ namespace Buddy.Controllers
         int Repeticiones,
         int DescansoSegundos,
         decimal? PesoRecomendadoKg,
-        string? Indicaciones);
+        string? Indicaciones,
+        int? Id = null);
 
 
     /// <summary>

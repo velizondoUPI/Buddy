@@ -11,7 +11,12 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 11–14 | 1.2.2 Consulta, actualización y cambio de contraseña | 42 |
 | 15–21 | 1.3.1 Creación de rutinas | 52 |
 | 22–30 | 1.2.3 Asignación de rutinas | 56 |
-| **Total** | | **212** |
+| 31–34 | 1.3.2 Consulta de rutinas | 29 |
+| 35–41 | 1.3.3 Modificación de rutinas | 58 |
+| **Total** | | **299** |
+
+La sección 35 incluye una comprobación que lee una copia temporal del
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 298.
 
 No hay comprobaciones de usuarios (PBI 1.1.x).
 

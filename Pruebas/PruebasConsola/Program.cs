@@ -752,11 +752,297 @@ var consultaReiniciada = new RutinaController(new RutinaRepository(carpetaConsul
 Comprobar(Ids(consultaReiniciada.BuscarRutinas("fuerza")).SequenceEqual(new[] { 6, 1 }),
     "Mismos resultados después de reiniciar");
 
+// ===================== PBI 1.3.3 =====================
+string carpeta7 = Path.Combine(carpeta, "pbi-1-3-3");
+string rutaRutinas7 = Path.Combine(carpeta7, "rutinas.json");
+var asignacionesPrueba = new AsignacionesFicticias();
+var rutinas7 = new RutinaController(new RutinaRepository(carpeta7), entrenadores5);
+rutinas7.ConfigurarAsignaciones(asignacionesPrueba);
+DatosEjercicio Conservar(EjercicioRutina e, int? series = null, int? reps = null, int? descanso = null,
+    decimal? peso = null, string? indicaciones = null, DiaSemana? dia = null) =>
+    new(e.Nombre, e.Descripcion, dia ?? e.Dia, e.Orden, series ?? e.Series, reps ?? e.Repeticiones,
+        descanso ?? e.DescansoSegundos, peso ?? e.PesoRecomendadoKg, indicaciones ?? e.Indicaciones, e.Id);
+List<DatosEjercicio> ConservarTodos(Rutina r) => r.Ejercicios.Select(e => Conservar(e)).ToList();
+Rutina Modificar(RutinaController c, int idRutina, IReadOnlyList<DatosEjercicio> ejercicios, int? responsable = 4,
+    string nombre = "Fuerza modificada", ObjetivoRutina? objetivo = ObjetivoRutina.AumentoMasaMuscular,
+    NivelDificultad? dificultad = NivelDificultad.Intermedio, string descripcion = "Descripción modificada",
+    int duracion = 50, IEnumerable<DiaSemana>? dias = null) =>
+    c.ModificarRutina(idRutina, responsable, nombre, objetivo, dificultad, descripcion, duracion,
+        dias ?? new[] { DiaSemana.Lunes, DiaSemana.Miercoles }, ejercicios);
+int[] IdsEjercicios(Rutina r) => r.Ejercicios.Select(e => e.Id).OrderBy(id => id).ToArray();
+
+Console.WriteLine("35. Modelo y compatibilidad con JSON anteriores (PBI 1.3.3)");
+Rutina m1 = Crear(rutinas7);
+Comprobar(m1.SiguienteIdEjercicio == 4 && m1.FechaModificacion == null,
+    "Rutina nueva: contador de ejercicios n + 1 y sin fecha de modificación");
+string jsonM1 = File.ReadAllText(rutaRutinas7);
+Comprobar(jsonM1.Contains("\"SiguienteIdEjercicio\": 4") && jsonM1.Contains("\"FechaModificacion\": null"),
+    "rutinas.json guarda los campos nuevos");
+string carpetaAntigua = Path.Combine(carpeta7, "json-anterior");
+Directory.CreateDirectory(carpetaAntigua);
+string jsonAntiguo = System.Text.RegularExpressions.Regex.Replace(
+    jsonM1, ",\\s*\"FechaModificacion\": null,\\s*\"SiguienteIdEjercicio\": \\d+", "");
+File.WriteAllText(Path.Combine(carpetaAntigua, "rutinas.json"), jsonAntiguo);
+var repoAntiguo = new RutinaRepository(carpetaAntigua);
+Rutina? antigua = new RutinaController(repoAntiguo, entrenadores5).ObtenerRutinaPorId(1);
+Comprobar(!jsonAntiguo.Contains("SiguienteIdEjercicio") && !repoAntiguo.DatosRecuperadosDelRespaldo &&
+          antigua?.FechaModificacion == null && antigua?.SiguienteIdEjercicio == 4,
+    "Un JSON sin los campos nuevos se lee: fecha null y contador = ID más alto + 1");
+string rutaRutinasReal = Path.Combine(rutaReal, "rutinas.json");
+if (File.Exists(rutaRutinasReal))
+{
+    string hashRealAntes = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(rutaRutinasReal)));
+    string carpetaCopiaReal = Path.Combine(carpeta7, "copia-real");
+    Directory.CreateDirectory(carpetaCopiaReal);
+    File.Copy(rutaRutinasReal, Path.Combine(carpetaCopiaReal, "rutinas.json"));
+    var repoCopiaReal = new RutinaRepository(carpetaCopiaReal);
+    List<Rutina> copiaReal = new RutinaController(repoCopiaReal, entrenadores5).ObtenerRutinas();
+    string hashRealDespues = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(rutaRutinasReal)));
+    Comprobar(copiaReal.Count > 0 && !repoCopiaReal.DatosRecuperadosDelRespaldo &&
+              copiaReal.All(r => r.SiguienteIdEjercicio == r.Ejercicios.Max(e => e.Id) + 1) &&
+              hashRealAntes == hashRealDespues,
+        $"Una copia temporal del rutinas.json real se lee sin cambios ({copiaReal.Count} rutinas); el original no se modifica");
+}
+List<EjercicioRutina> unEjercicio = new() { EjModelo(1, DiaSemana.Lunes) };
+DebeFallar(() => new Rutina(1, "R", ObjetivoRutina.PerdidaGrasa, NivelDificultad.Principiante, "D", 30,
+    new[] { DiaSemana.Lunes }, unEjercicio, 1, DateTime.Now, EstadoRutina.Activa, null, -1),
+    "negativo", "Contador de ejercicios negativo");
+DebeFallar(() => new Rutina(1, "R", ObjetivoRutina.PerdidaGrasa, NivelDificultad.Principiante, "D", 30,
+    new[] { DiaSemana.Lunes }, unEjercicio, 1, DateTime.Now, EstadoRutina.Activa, null, 1),
+    "mayor", "Contador igual al ID de un ejercicio existente");
+DebeFallar(() => new Rutina(1, "R", ObjetivoRutina.PerdidaGrasa, NivelDificultad.Principiante, "D", 30,
+    new[] { DiaSemana.Lunes }, unEjercicio, 1, DateTime.Now, EstadoRutina.Activa, DateTime.Now.AddDays(-1), 2),
+    "anterior a la fecha de creación", "Fecha de modificación anterior a la creación");
+string carpetaIncoherente = Path.Combine(carpeta7, "contador-incoherente");
+var repoIncoherente = new RutinaRepository(carpetaIncoherente);
+repoIncoherente.GuardarRutinas(new List<Rutina> { m1 });
+repoIncoherente.GuardarRutinas(new List<Rutina> { m1 });
+string rutaIncoherente = Path.Combine(carpetaIncoherente, "rutinas.json");
+File.WriteAllText(rutaIncoherente, File.ReadAllText(rutaIncoherente).Replace("\"SiguienteIdEjercicio\": 4", "\"SiguienteIdEjercicio\": 2"));
+var repoIncoherenteCarga = new RutinaRepository(carpetaIncoherente);
+var rutinasIncoherentes = new RutinaController(repoIncoherenteCarga, entrenadores5);
+Comprobar(repoIncoherenteCarga.DatosRecuperadosDelRespaldo && rutinasIncoherentes.ObtenerRutinaPorId(1)?.SiguienteIdEjercicio == 4,
+    "Un contador incoherente en el archivo se trata como dañado y se recupera el respaldo");
+
+Console.WriteLine("36. Modificación válida");
+DateTime antesModificar = DateTime.Now;
+Rutina m2 = Modificar(rutinas7, m1.Id, ConservarTodos(m1));
+Comprobar(m2.Id == m1.Id && m2.IdEntrenadorCreador == 1 && m2.FechaCreacion == m1.FechaCreacion && m2.Estado == EstadoRutina.Activa,
+    "Se conservan ID, entrenador creador (no el responsable), fecha de creación y estado");
+Comprobar(m2.Nombre == "Fuerza modificada" && m2.Objetivo == ObjetivoRutina.AumentoMasaMuscular &&
+          m2.Dificultad == NivelDificultad.Intermedio && m2.Descripcion == "Descripción modificada" && m2.DuracionMinutos == 50,
+    "Se modifican nombre, objetivo, dificultad, descripción y duración");
+Comprobar(m2.FechaModificacion >= antesModificar && m2.FechaModificacion <= DateTime.Now, "Se registra la fecha de modificación");
+Comprobar(rutinas7.ObtenerRutinaPorId(m1.Id) == m2 && rutinas7.ObtenerRutinas().Count == 1,
+    "La rutina modificada reemplaza a la anterior sin duplicarla");
+Comprobar(IdsEjercicios(m2).SequenceEqual(new[] { 1, 2, 3 }) && m2.SiguienteIdEjercicio == 4,
+    "Conservar los ejercicios mantiene sus ID y el contador");
+Rutina m3 = Modificar(rutinas7, m1.Id, ConservarTodos(m2));
+Comprobar(m3.FechaModificacion >= m2.FechaModificacion && rutinas7.ObtenerRutinaPorId(m1.Id) == m3,
+    "Se permite guardar sin cambios y se actualiza la fecha de modificación");
+
+Console.WriteLine("37. Agregar, modificar y quitar ejercicios");
+EjercicioRutina sentadilla1 = m3.Ejercicios.First(e => e.Id == 1);
+EjercicioRutina plancha3 = m3.Ejercicios.First(e => e.Id == 3);
+Rutina m4 = Modificar(rutinas7, m1.Id, new List<DatosEjercicio>
+{
+    Conservar(sentadilla1, series: 5, reps: 6, descanso: 120, peso: 70m, indicaciones: "Bajar lento"),
+    Conservar(plancha3, dia: DiaSemana.Viernes),
+    Ej(DiaSemana.Lunes, 2, nombre: "Zancadas", descripcion: "Paso largo", series: 3, reps: 12, descanso: 60)
+}, dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes });
+EjercicioRutina sentadillaMod = m4.Ejercicios.First(e => e.Id == 1);
+Comprobar(sentadillaMod.Series == 5 && sentadillaMod.Repeticiones == 6 && sentadillaMod.DescansoSegundos == 120 &&
+          sentadillaMod.PesoRecomendadoKg == 70m && sentadillaMod.Indicaciones == "Bajar lento",
+    "Se actualizan series, repeticiones, descanso, peso e indicaciones conservando el ID");
+Comprobar(m4.Ejercicios.First(e => e.Nombre == "Zancadas").Id == 4 && m4.SiguienteIdEjercicio == 5,
+    "Un ejercicio nuevo recibe el siguiente ID (4) y el contador avanza");
+Comprobar(IdsEjercicios(m4).SequenceEqual(new[] { 1, 3, 4 }), "El ejercicio no enviado (ID 2) se elimina");
+Comprobar(m4.Ejercicios.First(e => e.Id == 3).Dia == DiaSemana.Viernes &&
+          m4.DiasEntrenamiento.SequenceEqual(new[] { DiaSemana.Lunes, DiaSemana.Viernes }),
+    "Se cambian los días de entrenamiento y el día de un ejercicio");
+
+Console.WriteLine("38. Los ID de ejercicios eliminados no se reutilizan");
+Rutina m5 = Modificar(rutinas7, m1.Id, new List<DatosEjercicio>
+{
+    Conservar(m4.Ejercicios.First(e => e.Id == 1)),
+    Conservar(m4.Ejercicios.First(e => e.Id == 3)),
+    Ej(DiaSemana.Lunes, 2, nombre: "Remo", descripcion: "Espalda recta")
+}, dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes });
+Comprobar(m5.Ejercicios.First(e => e.Nombre == "Remo").Id == 5 && !m5.Ejercicios.Any(e => e.Id == 4) && m5.SiguienteIdEjercicio == 6,
+    "Al quitar el ID más alto (4) y agregar otro, el nuevo recibe el 5");
+var rutinas7Reiniciada = new RutinaController(new RutinaRepository(carpeta7), entrenadores5);
+Rutina m5Recargada = rutinas7Reiniciada.ObtenerRutinaPorId(m1.Id)!;
+Rutina m6 = Modificar(rutinas7Reiniciada, m1.Id, new List<DatosEjercicio>
+{
+    Conservar(m5Recargada.Ejercicios.First(e => e.Id == 1)),
+    Conservar(m5Recargada.Ejercicios.First(e => e.Id == 3)),
+    Ej(DiaSemana.Lunes, 2, nombre: "Puente", descripcion: "Glúteo activo")
+}, dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes });
+Comprobar(m5Recargada.SiguienteIdEjercicio == 6 && m6.Ejercicios.First(e => e.Nombre == "Puente").Id == 6,
+    "Después de reiniciar, el contador se recupera y el nuevo ejercicio recibe el 6 (no el 5)");
+List<DatosEjercicio> ConIdAjeno(int id) => new()
+{
+    Conservar(m6.Ejercicios.First(e => e.Id == 1)),
+    Conservar(m6.Ejercicios.First(e => e.Id == 3)) with { Id = id }
+};
+FallaEjercicio(() => Modificar(rutinas7Reiniciada, m1.Id, ConIdAjeno(5), dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes }),
+    1, "no pertenece a esta rutina", "Un ID eliminado (5) no puede volver a usarse");
+FallaEjercicio(() => Modificar(rutinas7Reiniciada, m1.Id, ConIdAjeno(99), dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes }),
+    1, "no pertenece a esta rutina", "Un ID que nunca existió (99) se rechaza");
+FallaEjercicio(() => Modificar(rutinas7Reiniciada, m1.Id, ConIdAjeno(1), dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes }),
+    1, "está repetido", "Un ID repetido se rechaza");
+FallaEjercicio(() => Crear(rutinas7Reiniciada, ejercicios: new List<DatosEjercicio>
+    {
+        Ej(DiaSemana.Lunes, 1),
+        Ej(DiaSemana.Miercoles, 1) with { Id = 7 }
+    }),
+    1, "no puede tener un identificador", "Al crear, un ejercicio con ID se rechaza");
+Comprobar(rutinas7Reiniciada.ObtenerRutinas().Count == 1, "Las creaciones rechazadas no agregan rutinas");
+File.WriteAllText(rutaRutinas7, "[ dañado");
+var repoRespaldo7 = new RutinaRepository(carpeta7);
+var rutinasRespaldo7 = new RutinaController(repoRespaldo7, entrenadores5);
+Rutina enRespaldo = rutinasRespaldo7.ObtenerRutinaPorId(m1.Id)!;
+Comprobar(repoRespaldo7.DatosRecuperadosDelRespaldo && enRespaldo.SiguienteIdEjercicio == 6 && enRespaldo.Ejercicios.Any(e => e.Id == 5),
+    "El respaldo contiene una versión anterior: contador 6 y todavía el ejercicio 5");
+try
+{
+    Modificar(rutinasRespaldo7, m1.Id, new List<DatosEjercicio>
+    {
+        Conservar(enRespaldo.Ejercicios.First(e => e.Id == 1)),
+        Conservar(enRespaldo.Ejercicios.First(e => e.Id == 3)),
+        Ej(DiaSemana.Lunes, 2, nombre: "Nuevo", descripcion: "Reutilizaría el 6")
+    }, dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes });
+    Comprobar(false, "Se esperaba bloqueo de guardado con datos del respaldo");
+}
+catch (InvalidOperationException)
+{
+    Comprobar(rutinasRespaldo7.ObtenerRutinaPorId(m1.Id) == enRespaldo,
+        "Con datos del respaldo la modificación se bloquea: no se puede reutilizar el ID 6 ya usado");
+}
+// Se restaura el archivo principal con la versión más reciente para continuar.
+new RutinaRepository(Path.Combine(carpeta7, "restaurar")).GuardarRutinas(rutinas7Reiniciada.ObtenerRutinas());
+File.Copy(Path.Combine(carpeta7, "restaurar", "rutinas.json"), rutaRutinas7, overwrite: true);
+
+Console.WriteLine("39. Validaciones de la modificación");
+var rutinas7b = new RutinaController(new RutinaRepository(carpeta7), entrenadores5);
+rutinas7b.ConfigurarAsignaciones(asignacionesPrueba);
+Rutina base7 = rutinas7b.ObtenerRutinaPorId(m1.Id)!;
+List<DatosEjercicio> ejerciciosBase7 = ConservarTodos(base7);
+DiaSemana[] diasBase7 = { DiaSemana.Lunes, DiaSemana.Viernes };
+string jsonAntesValidar = File.ReadAllText(rutaRutinas7);
+DebeFallar(() => Modificar(rutinas7b, 999, ejerciciosBase7, dias: diasBase7), "no existe", "Rutina inexistente");
+string carpetaEliminada = Path.Combine(carpeta7, "eliminada");
+new RutinaRepository(carpetaEliminada).GuardarRutinas(new List<Rutina> { RutinaModelo(1, "Retirada", EstadoRutina.Eliminada, DiaSemana.Lunes) });
+var rutinasEliminadas = new RutinaController(new RutinaRepository(carpetaEliminada), entrenadores5);
+DebeFallar(() => Modificar(rutinasEliminadas, 1, ConservarTodos(rutinasEliminadas.ObtenerRutinaPorId(1)!), dias: new[] { DiaSemana.Lunes }),
+    "rutina eliminada", "Rutina eliminada");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, responsable: null, dias: diasBase7), "entrenador responsable", "Sin entrenador responsable");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, responsable: 99, dias: diasBase7), "responsable seleccionado no existe", "Responsable inexistente");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, responsable: 2, dias: diasBase7), "Solo un entrenador personal puede modificar", "Responsable de clases grupales");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, responsable: 3, dias: diasBase7), "responsable no tiene la cuenta activa", "Responsable inactivo");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, nombre: " ", dias: diasBase7), "nombre de la rutina", "Nombre vacío");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, nombre: new string('x', 101), dias: diasBase7), "100 caracteres", "Nombre demasiado largo");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, objetivo: null, dias: diasBase7), "objetivo", "Sin objetivo");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, descripcion: "", dias: diasBase7), "descripción", "Descripción vacía");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, duracion: 0, dias: diasBase7), "duración", "Duración cero");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, dias: Array.Empty<DiaSemana>()), "al menos un día", "Sin días");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, ejerciciosBase7, dias: new[] { DiaSemana.Lunes, DiaSemana.Viernes, DiaSemana.Domingo }),
+    "domingo no tiene ejercicios", "Día sin ejercicios");
+DebeFallar(() => Modificar(rutinas7b, base7.Id, new List<DatosEjercicio>(), dias: diasBase7), "al menos un ejercicio", "Sin ejercicios");
+List<DatosEjercicio> conSerieCero = ConservarTodos(base7);
+conSerieCero[2] = conSerieCero[2] with { Series = 0 };
+FallaEjercicio(() => Modificar(rutinas7b, base7.Id, conSerieCero, dias: diasBase7), 2, "series", "Ejercicio inválido indica su posición");
+List<DatosEjercicio> conOrdenRepetido = ConservarTodos(base7);
+conOrdenRepetido.Add(Ej(DiaSemana.Viernes, 1, nombre: "Otro", descripcion: "Mismo orden"));
+FallaEjercicio(() => Modificar(rutinas7b, base7.Id, conOrdenRepetido, dias: diasBase7), 3, "orden 1", "Orden repetido en un mismo día");
+Comprobar(rutinas7b.ObtenerRutinaPorId(base7.Id) == base7 && File.ReadAllText(rutaRutinas7) == jsonAntesValidar,
+    "Las modificaciones rechazadas no cambian la memoria ni el JSON");
+
+Console.WriteLine("40. Advertencias por asignaciones");
+Comprobar(rutinas7b.ObtenerAdvertenciaModificacion(base7.Id) == null, "Sin asignaciones (verificado): no hay advertencia");
+DebeFallar(() => rutinas7b.ObtenerAdvertenciaModificacion(999), "no existe", "Advertencia de una rutina inexistente");
+try
+{
+    rutinas7Reiniciada.ObtenerAdvertenciaModificacion(base7.Id);
+    Comprobar(false, "Se esperaba un error sin la consulta de asignaciones configurada");
+}
+catch (InvalidOperationException ex)
+{
+    Comprobar(ex.Message.Contains("no está configurada"), "Sin configurar las asignaciones no se interpreta como ausencia de asignaciones");
+}
+asignacionesPrueba.Asignaciones.Add(new AsignacionRutina(1, 1, 1, base7.Id, hoy.AddDays(-40), hoy.AddDays(-10), 5, null, DateTime.Now.AddDays(-41)));
+string? soloFinalizada = rutinas7b.ObtenerAdvertenciaModificacion(base7.Id);
+Comprobar(soloFinalizada != null && soloFinalizada.Contains("1 asignación finalizada") && soloFinalizada.Contains("historial") &&
+          !soloFinalizada.Contains("activa") && !soloFinalizada.Contains("frecuencia"),
+    $"Solo asignaciones finalizadas: advierte sobre el historial -> \"{soloFinalizada}\"");
+asignacionesPrueba.Asignaciones.Add(new AsignacionRutina(2, 1, 1, base7.Id, hoy.AddDays(-2), hoy.AddDays(20), 3, null, DateTime.Now.AddDays(-3)));
+asignacionesPrueba.Asignaciones.Add(new AsignacionRutina(3, 2, 4, base7.Id, hoy.AddDays(5), hoy.AddDays(30), 2, null, DateTime.Now));
+string? conVigentes = rutinas7b.ObtenerAdvertenciaModificacion(base7.Id);
+Comprobar(conVigentes != null && conVigentes.Contains("2 asignaciones activas o programadas") && conVigentes.Contains("1 asignación finalizada"),
+    $"Activas, programadas y finalizadas -> \"{conVigentes?.Replace("\n", " | ")}\"");
+Comprobar(conVigentes!.Contains("1 asignación vigente tiene una frecuencia semanal distinta de 2 días"),
+    "Sin días nuevos compara los días actuales (2) y no cuenta la finalizada");
+string? conDiasNuevos = rutinas7b.ObtenerAdvertenciaModificacion(base7.Id,
+    new[] { DiaSemana.Lunes, DiaSemana.Miercoles, DiaSemana.Viernes });
+Comprobar(conDiasNuevos != null && conDiasNuevos.Contains("1 asignación vigente tiene una frecuencia semanal distinta de 3 días"),
+    "Con los nuevos días (3) solo difiere la programada (frecuencia 2); la activa (frecuencia 3) ya coincide");
+string? conDiasRepetidos = rutinas7b.ObtenerAdvertenciaModificacion(base7.Id,
+    new[] { DiaSemana.Lunes, DiaSemana.Lunes, DiaSemana.Viernes });
+Comprobar(conDiasRepetidos != null && conDiasRepetidos.Contains("distinta de 2 días"), "Los días repetidos se cuentan una sola vez");
+Rutina conAsignaciones = Modificar(rutinas7b, base7.Id, ConservarTodos(base7), nombre: "Fuerza con asignaciones", dias: diasBase7);
+AsignacionRutina vigente = asignacionesPrueba.Asignaciones[1];
+Comprobar(conAsignaciones.Nombre == "Fuerza con asignaciones" && vigente.FechaInicio == hoy.AddDays(-2) &&
+          vigente.FrecuenciaSemanal == 3 && vigente.IdRutina == base7.Id,
+    "La modificación se permite con asignaciones y estas conservan sus datos");
+var deRutina2 = asigRecargado.ObtenerAsignacionesPorRutina(2);
+Comprobar(deRutina2.Count == asigRecargado.ObtenerAsignaciones().Count(a => a.IdRutina == 2) && deRutina2.All(a => a.IdRutina == 2) &&
+          deRutina2.Select(a => a.FechaInicio).SequenceEqual(deRutina2.Select(a => a.FechaInicio).OrderByDescending(f => f)),
+    $"AsignacionRutinaController.ObtenerAsignacionesPorRutina ({deRutina2.Count}), ordenadas por fecha");
+rutinas5.ConfigurarAsignaciones(asigRecargado);
+string? advertenciaReal = rutinas5.ObtenerAdvertenciaModificacion(1);
+Comprobar(advertenciaReal != null && advertenciaReal.Contains("activas o programadas"),
+    "Conectado al controlador de asignaciones, advierte sobre las asignaciones reales de la prueba");
+
+Console.WriteLine("41. Persistencia y errores de guardado");
+var rutinas7c = new RutinaController(new RutinaRepository(carpeta7), entrenadores5);
+Rutina persistida = rutinas7c.ObtenerRutinaPorId(base7.Id)!;
+Comprobar(persistida.Nombre == "Fuerza con asignaciones" && persistida.FechaModificacion == conAsignaciones.FechaModificacion &&
+          persistida.SiguienteIdEjercicio == conAsignaciones.SiguienteIdEjercicio &&
+          IdsEjercicios(persistida).SequenceEqual(IdsEjercicios(conAsignaciones)) && persistida.FechaCreacion == m1.FechaCreacion,
+    "Después de reiniciar se recuperan los cambios, la fecha de modificación, el contador y los ID");
+string jsonAntesFallo = File.ReadAllText(rutaRutinas7);
+File.SetAttributes(rutaRutinas7, FileAttributes.ReadOnly);
+try
+{
+    Modificar(rutinas7c, base7.Id, ConservarTodos(persistida), nombre: "No se guarda", dias: diasBase7);
+    Comprobar(false, "Se esperaba un error de escritura");
+}
+catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+{
+    Comprobar(rutinas7c.ObtenerRutinaPorId(base7.Id) == persistida && File.ReadAllText(rutaRutinas7) == jsonAntesFallo,
+        "Si falla el guardado, la rutina en memoria y el JSON no cambian");
+}
+finally
+{
+    File.SetAttributes(rutaRutinas7, FileAttributes.Normal);
+}
+Rutina reintento = Modificar(rutinas7c, base7.Id, ConservarTodos(persistida), nombre: "Guardada al reintentar", dias: diasBase7);
+Comprobar(reintento.Nombre == "Guardada al reintentar" &&
+          new RutinaController(new RutinaRepository(carpeta7), entrenadores5).ObtenerRutinaPorId(base7.Id)!.Nombre == "Guardada al reintentar",
+    "Después del error se puede reintentar y el cambio persiste");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
 Console.WriteLine($"Resultado: {aprobadas} aprobadas, {fallidas} fallidas.");
 return fallidas == 0 ? 0 : 1;
+
+sealed class AsignacionesFicticias : IAsignacionesRutina
+{
+    public List<AsignacionRutina> Asignaciones { get; } = new();
+    public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) =>
+        Asignaciones.Where(a => a.IdRutina == idRutina).ToList();
+}
 
 sealed class UsuariosFicticios : ICuentasRegistradas
 {

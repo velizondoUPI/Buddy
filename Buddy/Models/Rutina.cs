@@ -39,6 +39,21 @@ namespace Buddy.Models
 
         public EstadoRutina Estado { get; private set; }
 
+        /// <summary>
+        /// Obtiene la fecha y hora de la última modificación de la rutina.
+        /// Es null si la rutina nunca se ha modificado.
+        /// </summary>
+        public DateTime? FechaModificacion { get; private set; }
+
+        /// <summary>
+        /// Obtiene el identificador que recibirá el próximo ejercicio nuevo.
+        /// Solo aumenta: los identificadores de ejercicios eliminados
+        /// no se vuelven a utilizar, ni siquiera después de reiniciar.
+        /// No conserva versiones históricas de los ejercicios
+        /// modificados o eliminados.
+        /// </summary>
+        public int SiguienteIdEjercicio { get; private set; }
+
 
 
         /// <summary>
@@ -86,17 +101,30 @@ namespace Buddy.Models
         /// <param name="estado">
         /// Estado registrado de la rutina.
         /// </param>
+        /// <param name="fechaModificacion">
+        /// Fecha y hora de la última modificación, o null si la rutina
+        /// nunca se ha modificado. No puede ser anterior a la fecha de creación.
+        /// </param>
+        /// <param name="siguienteIdEjercicio">
+        /// Identificador que recibirá el próximo ejercicio nuevo.
+        /// Si es cero, por ejemplo en archivos JSON anteriores a este dato,
+        /// se calcula como el identificador de ejercicio más alto más uno.
+        /// </param>
         /// <exception cref="ArgumentOutOfRangeException">
         /// Se produce cuando el identificador de la rutina
-        /// es menor o igual a cero.
+        /// es menor o igual a cero, o cuando el siguiente
+        /// identificador de ejercicio es negativo.
         /// </exception>
         /// <exception cref="ArgumentException">
         /// Se produce cuando algún dato obligatorio es inválido,
         /// la duración no es positiva, los días o ejercicios
         /// no cumplen con las restricciones establecidas,
         /// el entrenador creador no es válido,
-        /// la fecha de creación no está definida
-        /// o el estado de la rutina no es válido.
+        /// la fecha de creación no está definida,
+        /// el estado de la rutina no es válido,
+        /// la fecha de modificación es anterior a la de creación
+        /// o el siguiente identificador de ejercicio no es mayor
+        /// que los identificadores existentes.
         /// </exception>
         [JsonConstructor]
         public Rutina(
@@ -110,7 +138,9 @@ namespace Buddy.Models
             IReadOnlyList<EjercicioRutina> ejercicios,
             int idEntrenadorCreador,
             DateTime fechaCreacion,
-            EstadoRutina estado)
+            EstadoRutina estado,
+            DateTime? fechaModificacion = null,
+            int siguienteIdEjercicio = 0)
         {
             if (id <= 0)
                 throw new ArgumentOutOfRangeException(nameof(id));
@@ -181,6 +211,24 @@ namespace Buddy.Models
                 throw new ArgumentException(
                     "El estado de la rutina no es válido.", nameof(estado));
 
+            if (fechaModificacion != null && fechaModificacion < fechaCreacion)
+                throw new ArgumentException(
+                    "La fecha de modificación no puede ser anterior a la fecha de creación.",
+                    nameof(fechaModificacion));
+
+            if (siguienteIdEjercicio < 0)
+                throw new ArgumentOutOfRangeException(
+                    nameof(siguienteIdEjercicio),
+                    "El siguiente identificador de ejercicio no puede ser negativo.");
+
+            int idMaximoEjercicio = ejercicios.Max(e => e.Id);
+
+            if (siguienteIdEjercicio > 0 && siguienteIdEjercicio <= idMaximoEjercicio)
+                throw new ArgumentException(
+                    "El siguiente identificador de ejercicio debe ser mayor " +
+                    "que los identificadores de los ejercicios existentes.",
+                    nameof(siguienteIdEjercicio));
+
             Id = id;
             Nombre = nombre.Trim();
             Objetivo = objetivo;
@@ -196,6 +244,10 @@ namespace Buddy.Models
             IdEntrenadorCreador = idEntrenadorCreador;
             FechaCreacion = fechaCreacion;
             Estado = estado;
+            FechaModificacion = fechaModificacion;
+            SiguienteIdEjercicio = siguienteIdEjercicio == 0
+                ? idMaximoEjercicio + 1
+                : siguienteIdEjercicio;
         }
 
 

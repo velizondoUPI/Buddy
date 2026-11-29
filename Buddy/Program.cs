@@ -36,6 +36,9 @@ namespace Buddy
                 // Asignaciones de rutinas a usuarios.
                 asignacionController = new AsignacionRutinaController(
                     usuarioController, entrenadorController, rutinaController);
+
+                // Las rutinas consultan sus asignaciones antes de modificarse.
+                rutinaController.ConfigurarAsignaciones(asignacionController);
             }
             catch (Exception ex) when (
                 ex is InvalidOperationException ||
