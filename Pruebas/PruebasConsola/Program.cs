@@ -1031,6 +1031,230 @@ Comprobar(reintento.Nombre == "Guardada al reintentar" &&
           new RutinaController(new RutinaRepository(carpeta7), entrenadores5).ObtenerRutinaPorId(base7.Id)!.Nombre == "Guardada al reintentar",
     "Después del error se puede reintentar y el cambio persiste");
 
+// ===================== PBI 1.3.4 =====================
+string carpeta8 = Path.Combine(carpeta, "pbi-1-3-4");
+string rutaRutinas8 = Path.Combine(carpeta8, "rutinas.json");
+string rutaAsignaciones8 = Path.Combine(carpeta8, "asignaciones_rutinas.json");
+string Huella(string ruta) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(ruta)));
+var rutinas8 = new RutinaController(new RutinaRepository(carpeta8), entrenadores5);
+Rutina rt1Original = Crear(rutinas8, nombre: "Sin asignaciones");
+Rutina rt1 = Modificar(rutinas8, rt1Original.Id, ConservarTodos(rt1Original), nombre: "Sin asignaciones");
+Rutina rt2 = Crear(rutinas8, nombre: "Solo finalizadas");
+Rutina rt3 = Crear(rutinas8, nombre: "Con activa");
+Rutina rt4 = Crear(rutinas8, nombre: "Con programada");
+Rutina rt5 = Crear(rutinas8, nombre: "Termina hoy");
+Rutina rt6 = Crear(rutinas8, nombre: "Para validar");
+Rutina rt7 = Crear(rutinas8, nombre: "Error de guardado");
+Rutina rt8 = Crear(rutinas8, nombre: "Respaldo");
+new AsignacionRutinaRepository(carpeta8).GuardarAsignaciones(new List<AsignacionRutina>
+{
+    new(1, 1, 1, rt2.Id, hoy.AddDays(-60), hoy.AddDays(-30), 2, null, DateTime.Now.AddDays(-61)),
+    new(2, 2, 1, rt2.Id, hoy.AddDays(-20), hoy.AddDays(-1), 2, null, DateTime.Now.AddDays(-21)),
+    new(3, 1, 1, rt3.Id, hoy.AddDays(-5), hoy.AddDays(10), 2, null, DateTime.Now.AddDays(-6)),
+    new(4, 2, 1, rt3.Id, hoy.AddDays(-90), hoy.AddDays(-60), 2, null, DateTime.Now.AddDays(-91)),
+    new(5, 1, 1, rt4.Id, hoy.AddDays(3), hoy.AddDays(20), 2, null, DateTime.Now),
+    new(6, 2, 4, rt5.Id, hoy.AddDays(-7), hoy, 2, null, DateTime.Now.AddDays(-8))
+});
+var asig8 = new AsignacionRutinaController(new AsignacionRutinaRepository(carpeta8),
+    id => usuariosPrueba.GetValueOrDefault(id), entrenadores5, rutinas8);
+rutinas8.ConfigurarAsignaciones(asig8);
+
+Console.WriteLine("42. Modelo y compatibilidad (PBI 1.3.4)");
+string json8 = File.ReadAllText(rutaRutinas8);
+Comprobar(rt1.FechaEliminacion == null && json8.Contains("\"FechaEliminacion\": null"),
+    "Rutina activa: FechaEliminacion es null y se guarda en el JSON");
+string carpetaSinFechaEliminacion = Path.Combine(carpeta8, "json-anterior");
+Directory.CreateDirectory(carpetaSinFechaEliminacion);
+string jsonSinFechaEliminacion = System.Text.RegularExpressions.Regex.Replace(json8, ",\\s*\"FechaEliminacion\": null", "");
+File.WriteAllText(Path.Combine(carpetaSinFechaEliminacion, "rutinas.json"), jsonSinFechaEliminacion);
+var repoSinFechaEliminacion = new RutinaRepository(carpetaSinFechaEliminacion);
+List<Rutina> sinFechaEliminacion = new RutinaController(repoSinFechaEliminacion, entrenadores5).ObtenerRutinas();
+Comprobar(!jsonSinFechaEliminacion.Contains("FechaEliminacion") && !repoSinFechaEliminacion.DatosRecuperadosDelRespaldo &&
+          sinFechaEliminacion.Count == 8 && sinFechaEliminacion.All(r => r.FechaEliminacion == null),
+    "Un JSON anterior sin FechaEliminacion se lee correctamente");
+DateTime creacionModelo = DateTime.Now.AddDays(-10);
+Rutina NuevaConFechas(EstadoRutina estado, DateTime? modificacion, DateTime? eliminacion) =>
+    new(1, "R", ObjetivoRutina.PerdidaGrasa, NivelDificultad.Principiante, "D", 30, new[] { DiaSemana.Lunes },
+        new List<EjercicioRutina> { EjModelo(1, DiaSemana.Lunes) }, 1, creacionModelo, estado, modificacion, 0, eliminacion);
+DebeFallar(() => NuevaConFechas(EstadoRutina.Activa, null, DateTime.Now), "Solo una rutina eliminada",
+    "FechaEliminacion en una rutina activa");
+DebeFallar(() => NuevaConFechas(EstadoRutina.Eliminada, null, creacionModelo.AddDays(-1)), "anterior a la fecha de creación",
+    "FechaEliminacion anterior a la creación");
+DebeFallar(() => NuevaConFechas(EstadoRutina.Eliminada, creacionModelo.AddDays(5), creacionModelo.AddDays(4)), "de modificación",
+    "FechaEliminacion anterior a la modificación");
+Comprobar(NuevaConFechas(EstadoRutina.Eliminada, null, null).FechaEliminacion == null &&
+          NuevaConFechas(EstadoRutina.Eliminada, creacionModelo.AddDays(5), creacionModelo.AddDays(5)).Estado == EstadoRutina.Eliminada,
+    "Se aceptan rutinas eliminadas sin fecha (datos anteriores) y con fecha válida");
+
+Console.WriteLine("43. Evaluación previa (EvaluarEliminacion)");
+string huellaRutinasAntes = Huella(rutaRutinas8);
+string huellaAsignacionesAntes = Huella(rutaAsignaciones8);
+EvaluacionEliminacion evSin = rutinas8.EvaluarEliminacion(rt1.Id);
+Comprobar(evSin.SePuedeEliminar && evSin.AsignacionesVigentes == 0 && evSin.AsignacionesFinalizadas == 0 &&
+          evSin.Mensaje.Contains("dejará de estar disponible") && !evSin.Mensaje.Contains("historial"),
+    $"Sin asignaciones: se permite -> \"{evSin.Mensaje}\"");
+EvaluacionEliminacion evFinalizadas = rutinas8.EvaluarEliminacion(rt2.Id);
+Comprobar(evFinalizadas.SePuedeEliminar && evFinalizadas.AsignacionesFinalizadas == 2 &&
+          evFinalizadas.Mensaje.Contains("Sus 2 asignaciones finalizadas conservarán el historial"),
+    $"Solo finalizadas: se permite y conserva el historial -> \"{evFinalizadas.Mensaje}\"");
+EvaluacionEliminacion evActiva = rutinas8.EvaluarEliminacion(rt3.Id);
+Comprobar(!evActiva.SePuedeEliminar && evActiva.AsignacionesVigentes == 1 && evActiva.AsignacionesFinalizadas == 1 &&
+          evActiva.Mensaje.Contains("1 asignación activa o programada") && evActiva.Mensaje.Contains($"{hoy.AddDays(10):dd/MM/yyyy}"),
+    $"Asignación activa: se bloquea -> \"{evActiva.Mensaje}\"");
+EvaluacionEliminacion evProgramada = rutinas8.EvaluarEliminacion(rt4.Id);
+Comprobar(!evProgramada.SePuedeEliminar && evProgramada.AsignacionesVigentes == 1 &&
+          evProgramada.Mensaje.Contains($"{hoy.AddDays(20):dd/MM/yyyy}"),
+    "Asignación programada: se bloquea e indica su fecha de finalización");
+EvaluacionEliminacion evHoy = rutinas8.EvaluarEliminacion(rt5.Id);
+Comprobar(asig8.ObtenerAsignacionPorId(6)!.Estado == EstadoAsignacion.Activa && !evHoy.SePuedeEliminar &&
+          evHoy.Mensaje.Contains($"{hoy:dd/MM/yyyy}"),
+    "Una asignación que finaliza hoy sigue activa y bloquea la eliminación");
+DebeFallar(() => rutinas8.EvaluarEliminacion(999), "no existe", "Evaluar una rutina inexistente");
+Comprobar(Huella(rutaRutinas8) == huellaRutinasAntes && Huella(rutaAsignaciones8) == huellaAsignacionesAntes &&
+          rutinas8.ObtenerRutinaPorId(rt1.Id) == rt1 && rutinas8.ObtenerRutinasDisponibles().Count == 8,
+    "Evaluar no modifica la memoria ni los archivos");
+void DebeBloquearVerificacion(Action accion, string fragmento, string descripcion)
+{
+    try
+    {
+        accion();
+        Comprobar(false, $"{descripcion} (no lanzó excepción)");
+    }
+    catch (InvalidOperationException ex)
+    {
+        Comprobar(ex.Message.Contains(fragmento), $"{descripcion} -> \"{ex.Message}\"");
+    }
+}
+var rutinasSinConfigurar = new RutinaController(new RutinaRepository(carpeta8), entrenadores5);
+var rutinasConError = new RutinaController(new RutinaRepository(carpeta8), entrenadores5);
+rutinasConError.ConfigurarAsignaciones(new AsignacionesConError());
+var rutinasSinResultado = new RutinaController(new RutinaRepository(carpeta8), entrenadores5);
+rutinasSinResultado.ConfigurarAsignaciones(new AsignacionesSinResultado());
+DebeBloquearVerificacion(() => rutinasSinConfigurar.EvaluarEliminacion(rt1.Id), "no está configurada",
+    "Evaluar sin la consulta de asignaciones configurada");
+DebeBloquearVerificacion(() => rutinasConError.EvaluarEliminacion(rt1.Id), "no está disponible",
+    "Evaluar cuando la consulta de asignaciones falla");
+DebeBloquearVerificacion(() => rutinasSinResultado.EvaluarEliminacion(rt1.Id), "no devolvió resultados",
+    "Evaluar cuando la consulta no devuelve una lista");
+
+Console.WriteLine("44. Eliminación lógica válida");
+DateTime antesEliminar = DateTime.Now;
+Rutina rt1Eliminada = rutinas8.EliminarRutina(rt1.Id, 4);
+Comprobar(rt1Eliminada.Estado == EstadoRutina.Eliminada && rt1Eliminada.FechaEliminacion >= antesEliminar &&
+          rt1Eliminada.FechaEliminacion <= DateTime.Now, "Estado Eliminada y fecha de eliminación registrada");
+Comprobar(rt1Eliminada.Id == rt1.Id && rt1Eliminada.IdEntrenadorCreador == 1 && rt1Eliminada.FechaCreacion == rt1.FechaCreacion &&
+          rt1Eliminada.Nombre == rt1.Nombre && rt1Eliminada.Objetivo == rt1.Objetivo && rt1Eliminada.Dificultad == rt1.Dificultad &&
+          rt1Eliminada.Descripcion == rt1.Descripcion && rt1Eliminada.DuracionMinutos == rt1.DuracionMinutos &&
+          rt1Eliminada.DiasEntrenamiento.SequenceEqual(rt1.DiasEntrenamiento),
+    "Se conservan ID, creador (no el responsable), fecha de creación y datos generales");
+Comprobar(rt1.FechaModificacion != null && rt1Eliminada.FechaModificacion == rt1.FechaModificacion &&
+          rt1Eliminada.SiguienteIdEjercicio == rt1.SiguienteIdEjercicio,
+    "Se conservan FechaModificacion (no se actualiza) y SiguienteIdEjercicio");
+var DescribirEjercicios = (Rutina r) => r.Ejercicios.Select(e =>
+    (e.Id, e.Nombre, e.Descripcion, e.Dia, e.Orden, e.Series, e.Repeticiones, e.DescansoSegundos, e.PesoRecomendadoKg, e.Indicaciones));
+Comprobar(DescribirEjercicios(rt1Eliminada).SequenceEqual(DescribirEjercicios(rt1)), "Se conservan todos los ejercicios con sus datos e ID");
+Rutina? rt1EnArchivo = new RutinaRepository(carpeta8).CargarRutinas().FirstOrDefault(r => r.Id == rt1.Id);
+Comprobar(rt1EnArchivo != null && rt1EnArchivo.Estado == EstadoRutina.Eliminada && rt1EnArchivo.Ejercicios.Count == rt1.Ejercicios.Count &&
+          new RutinaRepository(carpeta8).CargarRutinas().Count == 8,
+    "La rutina y sus ejercicios siguen en el JSON (no hay borrado físico)");
+List<AsignacionRutina> finalizadasAntes = asig8.ObtenerAsignacionesPorRutina(rt2.Id);
+Rutina rt2Eliminada = rutinas8.EliminarRutina(rt2.Id, 1);
+List<AsignacionRutina> finalizadasDespues = asig8.ObtenerAsignacionesPorRutina(rt2.Id);
+Comprobar(rt2Eliminada.Estado == EstadoRutina.Eliminada && finalizadasDespues.Count == 2 &&
+          finalizadasDespues.Select(a => (a.Id, a.FechaInicio, a.FechaFin, a.FrecuenciaSemanal))
+              .SequenceEqual(finalizadasAntes.Select(a => (a.Id, a.FechaInicio, a.FechaFin, a.FrecuenciaSemanal))) &&
+          Huella(rutaAsignaciones8) == huellaAsignacionesAntes,
+    "Con solo asignaciones finalizadas se elimina y las asignaciones no cambian");
+
+Console.WriteLine("45. Efectos en consultas, asignaciones e historial");
+Comprobar(!rutinas8.ObtenerRutinasDisponibles().Any(r => r.Id == rt1.Id || r.Id == rt2.Id) &&
+          rutinas8.ObtenerRutinasDisponibles().Count == 6, "Las eliminadas no aparecen en las rutinas disponibles");
+Comprobar(!rutinas8.BuscarRutinas().Any(r => r.Estado == EstadoRutina.Eliminada) &&
+          rutinas8.BuscarRutinas("asignaciones").Count == 0 &&
+          rutinas8.BuscarRutinas("asignaciones", incluirEliminadas: true).Select(r => r.Id).SequenceEqual(new[] { rt1.Id }),
+    "BuscarRutinas las excluye por defecto y las incluye si se piden");
+Comprobar(rutinas8.ObtenerRutinaPorId(rt1.Id) == rt1Eliminada && rutinas8.ObtenerRutinaPorId(rt2.Id)?.Nombre == "Solo finalizadas",
+    "Siguen disponibles por ID para el historial de asignaciones");
+DebeFallar(() => asig8.AsignarRutina(1, 1, rt1.Id, hoy.AddDays(100), hoy.AddDays(110), 2, null),
+    "no está disponible para asignación", "No se puede asignar una rutina eliminada");
+DebeFallar(() => Modificar(rutinas8, rt1.Id, ConservarTodos(rt1Eliminada)), "rutina eliminada", "No se puede modificar una rutina eliminada");
+DebeFallar(() => rutinas8.EvaluarEliminacion(rt1.Id), "ya fue eliminada", "Evaluar una rutina ya eliminada");
+string carpetaUnica = Path.Combine(carpeta8, "unica");
+var rutinasUnica = new RutinaController(new RutinaRepository(carpetaUnica), entrenadores5);
+rutinasUnica.ConfigurarAsignaciones(new AsignacionesFicticias());
+Rutina unica = Crear(rutinasUnica, nombre: "Única");
+rutinasUnica.EliminarRutina(unica.Id, 1);
+Comprobar(!rutinasUnica.HayRutinasRegistradas() && rutinasUnica.HayRutinasRegistradas(incluirEliminadas: true),
+    "Si se eliminan todas, HayRutinasRegistradas es false por defecto");
+
+Console.WriteLine("46. Eliminaciones rechazadas");
+string huellaAntesRechazos = Huella(rutaRutinas8);
+DebeFallar(() => rutinas8.EliminarRutina(999, 4), "no existe", "Rutina inexistente");
+DebeFallar(() => rutinas8.EliminarRutina(rt1.Id, 4), "ya fue eliminada", "Rutina ya eliminada");
+DebeFallar(() => rutinas8.EliminarRutina(rt3.Id, 4), "1 asignación activa o programada", "Rutina con una asignación activa");
+DebeFallar(() => rutinas8.EliminarRutina(rt4.Id, 4), "1 asignación activa o programada", "Rutina con una asignación programada");
+DebeFallar(() => rutinas8.EliminarRutina(rt5.Id, 4), $"{hoy:dd/MM/yyyy}", "Rutina con una asignación que finaliza hoy");
+DebeFallar(() => rutinas8.EliminarRutina(rt6.Id, null), "entrenador responsable", "Sin entrenador responsable");
+DebeFallar(() => rutinas8.EliminarRutina(rt6.Id, 99), "responsable seleccionado no existe", "Responsable inexistente");
+DebeFallar(() => rutinas8.EliminarRutina(rt6.Id, 2), "Solo un entrenador personal puede eliminar", "Responsable de clases grupales");
+DebeFallar(() => rutinas8.EliminarRutina(rt6.Id, 3), "responsable no tiene la cuenta activa", "Responsable inactivo");
+DebeBloquearVerificacion(() => rutinasSinConfigurar.EliminarRutina(rt6.Id, 4), "no está configurada",
+    "Eliminar sin la consulta de asignaciones configurada");
+DebeBloquearVerificacion(() => rutinasConError.EliminarRutina(rt6.Id, 4), "no está disponible",
+    "Eliminar cuando la consulta de asignaciones falla");
+Comprobar(Huella(rutaRutinas8) == huellaAntesRechazos &&
+          new[] { rt3.Id, rt4.Id, rt5.Id, rt6.Id }.All(id => rutinas8.ObtenerRutinaPorId(id)!.Estado == EstadoRutina.Activa) &&
+          rutinasSinConfigurar.ObtenerRutinaPorId(rt6.Id)!.Estado == EstadoRutina.Activa,
+    "Los rechazos no cambian la memoria ni el JSON");
+Comprobar(rutinas8.EvaluarEliminacion(rt6.Id).SePuedeEliminar, "La rutina 'Para validar' se puede eliminar al evaluarla");
+asig8.AsignarRutina(2, 4, rt6.Id, hoy, hoy.AddDays(5), 2, null);
+DebeFallar(() => rutinas8.EliminarRutina(rt6.Id, 4), "activa o programada",
+    "Si se asigna después de la evaluación, EliminarRutina vuelve a verificar y bloquea");
+
+Console.WriteLine("47. Persistencia y errores de guardado");
+var rutinas8Reiniciada = new RutinaController(new RutinaRepository(carpeta8), entrenadores5);
+Rutina rt1Recargada = rutinas8Reiniciada.ObtenerRutinaPorId(rt1.Id)!;
+Comprobar(rt1Recargada.Estado == EstadoRutina.Eliminada && rt1Recargada.FechaEliminacion == rt1Eliminada.FechaEliminacion &&
+          rt1Recargada.FechaModificacion == rt1.FechaModificacion && rt1Recargada.SiguienteIdEjercicio == rt1.SiguienteIdEjercicio &&
+          DescribirEjercicios(rt1Recargada).SequenceEqual(DescribirEjercicios(rt1)) &&
+          rutinas8Reiniciada.ObtenerRutinaPorId(rt2.Id)!.Estado == EstadoRutina.Eliminada,
+    "Después de reiniciar se conservan el estado, las fechas, el contador y los ejercicios");
+string jsonAntesFallo8 = File.ReadAllText(rutaRutinas8);
+File.SetAttributes(rutaRutinas8, FileAttributes.ReadOnly);
+try
+{
+    rutinas8.EliminarRutina(rt7.Id, 4);
+    Comprobar(false, "Se esperaba un error de escritura");
+}
+catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+{
+    Comprobar(rutinas8.ObtenerRutinaPorId(rt7.Id) == rt7 && File.ReadAllText(rutaRutinas8) == jsonAntesFallo8,
+        "Si falla el guardado, la rutina sigue activa en memoria y el JSON no cambia");
+}
+finally
+{
+    File.SetAttributes(rutaRutinas8, FileAttributes.Normal);
+}
+rutinas8.EliminarRutina(rt7.Id, 4);
+Comprobar(new RutinaController(new RutinaRepository(carpeta8), entrenadores5).ObtenerRutinaPorId(rt7.Id)!.Estado == EstadoRutina.Eliminada,
+    "Después del error se puede reintentar y la eliminación persiste");
+File.WriteAllText(rutaRutinas8, "[ dañado");
+var repoRespaldo8 = new RutinaRepository(carpeta8);
+var rutinasRespaldo8 = new RutinaController(repoRespaldo8, entrenadores5);
+rutinasRespaldo8.ConfigurarAsignaciones(asig8);
+Rutina rt8EnRespaldo = rutinasRespaldo8.ObtenerRutinaPorId(rt8.Id)!;
+try
+{
+    rutinasRespaldo8.EliminarRutina(rt8.Id, 4);
+    Comprobar(false, "Se esperaba bloqueo de guardado con datos del respaldo");
+}
+catch (InvalidOperationException)
+{
+    Comprobar(repoRespaldo8.DatosRecuperadosDelRespaldo && rutinasRespaldo8.ObtenerRutinaPorId(rt8.Id) == rt8EnRespaldo &&
+              rt8EnRespaldo.Estado == EstadoRutina.Activa,
+        "Con datos del respaldo la eliminación se bloquea y la rutina no cambia");
+}
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
@@ -1042,6 +1266,17 @@ sealed class AsignacionesFicticias : IAsignacionesRutina
     public List<AsignacionRutina> Asignaciones { get; } = new();
     public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) =>
         Asignaciones.Where(a => a.IdRutina == idRutina).ToList();
+}
+
+sealed class AsignacionesConError : IAsignacionesRutina
+{
+    public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) =>
+        throw new IOException("El archivo de asignaciones no está disponible.");
+}
+
+sealed class AsignacionesSinResultado : IAsignacionesRutina
+{
+    public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) => null!;
 }
 
 sealed class UsuariosFicticios : ICuentasRegistradas

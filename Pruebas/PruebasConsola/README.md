@@ -13,10 +13,18 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 22–30 | 1.2.3 Asignación de rutinas | 56 |
 | 31–34 | 1.3.2 Consulta de rutinas | 29 |
 | 35–41 | 1.3.3 Modificación de rutinas | 58 |
-| **Total** | | **299** |
+| 42–47 | 1.3.4 Eliminación de rutinas | 47 |
+| **Total** | | **346** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 298.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 345.
+
+## Pendientes conocidos
+
+- La concurrencia entre asignaciones y eliminaciones de rutinas
+  (varias sesiones a la vez) deberá revisarse durante la migración a Blazor.
+  Hoy `EliminarRutina` vuelve a verificar las asignaciones justo antes de guardar,
+  pero no hay bloqueo entre sesiones simultáneas.
 
 No hay comprobaciones de usuarios (PBI 1.1.x).
 

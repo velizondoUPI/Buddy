@@ -54,6 +54,14 @@ namespace Buddy.Models
         /// </summary>
         public int SiguienteIdEjercicio { get; private set; }
 
+        /// <summary>
+        /// Obtiene la fecha y hora en que la rutina se eliminó de forma lógica.
+        /// Es null si la rutina está activa o si se eliminó antes de existir
+        /// este dato. Es independiente de FechaModificacion, que solo indica
+        /// cambios en el contenido de la rutina.
+        /// </summary>
+        public DateTime? FechaEliminacion { get; private set; }
+
 
 
         /// <summary>
@@ -110,6 +118,11 @@ namespace Buddy.Models
         /// Si es cero, por ejemplo en archivos JSON anteriores a este dato,
         /// se calcula como el identificador de ejercicio más alto más uno.
         /// </param>
+        /// <param name="fechaEliminacion">
+        /// Fecha y hora de la eliminación lógica, o null. Solo se permite
+        /// en rutinas eliminadas y no puede ser anterior a la fecha
+        /// de creación ni a la fecha de modificación.
+        /// </param>
         /// <exception cref="ArgumentOutOfRangeException">
         /// Se produce cuando el identificador de la rutina
         /// es menor o igual a cero, o cuando el siguiente
@@ -123,8 +136,10 @@ namespace Buddy.Models
         /// la fecha de creación no está definida,
         /// el estado de la rutina no es válido,
         /// la fecha de modificación es anterior a la de creación
-        /// o el siguiente identificador de ejercicio no es mayor
-        /// que los identificadores existentes.
+        /// el siguiente identificador de ejercicio no es mayor
+        /// que los identificadores existentes, o la fecha de eliminación
+        /// se indica en una rutina no eliminada o es anterior
+        /// a la fecha de creación o de modificación.
         /// </exception>
         [JsonConstructor]
         public Rutina(
@@ -140,7 +155,8 @@ namespace Buddy.Models
             DateTime fechaCreacion,
             EstadoRutina estado,
             DateTime? fechaModificacion = null,
-            int siguienteIdEjercicio = 0)
+            int siguienteIdEjercicio = 0,
+            DateTime? fechaEliminacion = null)
         {
             if (id <= 0)
                 throw new ArgumentOutOfRangeException(nameof(id));
@@ -229,6 +245,17 @@ namespace Buddy.Models
                     "que los identificadores de los ejercicios existentes.",
                     nameof(siguienteIdEjercicio));
 
+            if (fechaEliminacion != null && estado != EstadoRutina.Eliminada)
+                throw new ArgumentException(
+                    "Solo una rutina eliminada puede tener fecha de eliminación.",
+                    nameof(fechaEliminacion));
+
+            if (fechaEliminacion != null &&
+                (fechaEliminacion < fechaCreacion || fechaEliminacion < fechaModificacion))
+                throw new ArgumentException(
+                    "La fecha de eliminación no puede ser anterior a la fecha de creación ni a la de modificación.",
+                    nameof(fechaEliminacion));
+
             Id = id;
             Nombre = nombre.Trim();
             Objetivo = objetivo;
@@ -248,6 +275,7 @@ namespace Buddy.Models
             SiguienteIdEjercicio = siguienteIdEjercicio == 0
                 ? idMaximoEjercicio + 1
                 : siguienteIdEjercicio;
+            FechaEliminacion = fechaEliminacion;
         }
 
 

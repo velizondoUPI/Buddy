@@ -275,12 +275,7 @@ namespace Buddy.Controllers
             IEnumerable<DiaSemana> diasEntrenamiento,
             IReadOnlyList<DatosEjercicio> ejercicios)
         {
-            Rutina actual = ObtenerRutinaPorId(idRutina)
-                ?? throw new ArgumentException("La rutina seleccionada no existe.");
-
-            if (actual.Estado == EstadoRutina.Eliminada)
-                throw new ArgumentException("No se puede modificar una rutina eliminada.");
-
+            Rutina actual = ObtenerRutinaNoEliminada(idRutina, "No se puede modificar una rutina eliminada.");
             ValidarEntrenador(idEntrenadorResponsable, "responsable", "modificar");
             DatosGeneralesRutina datos = ValidarDatosGenerales(
                 nombre, objetivo, dificultad, descripcion, duracionMinutos, diasEntrenamiento);
@@ -333,8 +328,9 @@ namespace Buddy.Controllers
         /// Se produce cuando la rutina no existe.
         /// </exception>
         /// <exception cref="InvalidOperationException">
-        /// Se produce cuando no se configuró la consulta de asignaciones,
-        /// para que esa situación no se interprete como ausencia de asignaciones.
+        /// Se produce cuando no se configuró la consulta de asignaciones
+        /// o la consulta falla, para que esa situación no se interprete
+        /// como ausencia de asignaciones.
         /// </exception>
         public string? ObtenerAdvertenciaModificacion(
             int idRutina,
@@ -342,13 +338,7 @@ namespace Buddy.Controllers
         {
             Rutina rutina = ObtenerRutinaPorId(idRutina)
                 ?? throw new ArgumentException("La rutina seleccionada no existe.");
-
-            if (asignaciones == null)
-                throw new InvalidOperationException(
-                    "No es posible verificar las asignaciones de la rutina " +
-                    "porque la consulta de asignaciones no está configurada.");
-
-            List<AsignacionRutina> deLaRutina = asignaciones.ObtenerAsignacionesPorRutina(idRutina);
+            List<AsignacionRutina> deLaRutina = ObtenerAsignacionesVerificadas(idRutina);
 
             if (deLaRutina.Count == 0)
                 return null;
@@ -383,7 +373,8 @@ namespace Buddy.Controllers
 
         /// <summary>
         /// Configura el componente que permite consultar las asignaciones
-        /// de las rutinas, necesario para advertir sobre los cambios.
+        /// de las rutinas, necesario para advertir sobre los cambios
+        /// y para verificar las eliminaciones.
         /// </summary>
         /// <param name="asignaciones">
         /// Componente que implementa la interfaz IAsignacionesRutina.
@@ -395,6 +386,121 @@ namespace Buddy.Controllers
         {
             this.asignaciones = asignaciones
                 ?? throw new ArgumentNullException(nameof(asignaciones));
+        }
+
+        /// <summary>
+        /// Evalúa si una rutina se puede eliminar, sin modificar ningún dato.
+        /// Permite que la interfaz muestre la información y solicite
+        /// confirmación antes de llamar a EliminarRutina.
+        /// La eliminación se bloquea si la rutina tiene asignaciones
+        /// activas o programadas; se permite si no tiene asignaciones
+        /// o si todas están finalizadas.
+        /// </summary>
+        /// <param name="idRutina">
+        /// Identificador de la rutina que se desea eliminar.
+        /// </param>
+        /// <returns>
+        /// Resultado con la indicación de si se puede eliminar, el mensaje
+        /// para mostrar y la cantidad de asignaciones vigentes y finalizadas.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la rutina no existe o ya fue eliminada.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando no se configuró la consulta de asignaciones
+        /// o la consulta falla. En ese caso la eliminación no debe realizarse.
+        /// </exception>
+        public EvaluacionEliminacion EvaluarEliminacion(int idRutina)
+        {
+            Rutina rutina = ObtenerRutinaNoEliminada(idRutina, "La rutina ya fue eliminada.");
+            List<AsignacionRutina> deLaRutina = ObtenerAsignacionesVerificadas(idRutina);
+            List<AsignacionRutina> vigentes = deLaRutina
+                .Where(a => a.Estado != EstadoAsignacion.Finalizada)
+                .ToList();
+            int finalizadas = deLaRutina.Count - vigentes.Count;
+
+            if (vigentes.Count > 0)
+                return new EvaluacionEliminacion(
+                    false,
+                    $"No se puede eliminar la rutina \"{rutina.Nombre}\" porque tiene " +
+                    $"{Cantidad(vigentes.Count, "asignación activa o programada", "asignaciones activas o programadas")}. " +
+                    $"La última finaliza el {vigentes.Max(a => a.FechaFin):dd/MM/yyyy}.",
+                    vigentes.Count,
+                    finalizadas);
+
+            string mensaje =
+                $"La rutina \"{rutina.Nombre}\" dejará de estar disponible para consultas y nuevas asignaciones.";
+
+            if (finalizadas > 0)
+                mensaje += finalizadas == 1
+                    ? " Su asignación finalizada conservará el historial."
+                    : $" Sus {finalizadas} asignaciones finalizadas conservarán el historial.";
+
+            return new EvaluacionEliminacion(true, mensaje, 0, finalizadas);
+        }
+
+        /// <summary>
+        /// Elimina una rutina de forma lógica: cambia su estado a Eliminada
+        /// y registra la fecha de eliminación, sin borrarla del archivo JSON.
+        /// Conserva el identificador, el entrenador creador, la fecha de creación,
+        /// los días, los ejercicios, la fecha de modificación y el siguiente
+        /// identificador de ejercicio, para mantener las consultas históricas.
+        /// Vuelve a verificar las asignaciones antes de guardar, aunque
+        /// se haya llamado antes a EvaluarEliminacion.
+        /// </summary>
+        /// <remarks>
+        /// La verificación y el guardado no están protegidos contra el uso
+        /// simultáneo desde varias sesiones. La concurrencia entre asignaciones
+        /// y eliminaciones deberá revisarse durante la migración a Blazor.
+        /// </remarks>
+        /// <param name="idRutina">
+        /// Identificador de la rutina que se desea eliminar.
+        /// </param>
+        /// <param name="idEntrenadorResponsable">
+        /// Identificador del entrenador que realiza la eliminación.
+        /// Debe ser un entrenador personal con la cuenta activa.
+        /// No se guarda ni reemplaza al entrenador creador.
+        /// </param>
+        /// <returns>
+        /// La rutina con estado Eliminada, guardada correctamente.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la rutina no existe o ya fue eliminada,
+        /// el entrenador responsable no cumple los requisitos
+        /// o la rutina tiene asignaciones activas o programadas.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando no es posible verificar las asignaciones
+        /// o cuando los datos fueron recuperados desde el respaldo
+        /// y el guardado está bloqueado.
+        /// </exception>
+        public Rutina EliminarRutina(int idRutina, int? idEntrenadorResponsable)
+        {
+            Rutina actual = ObtenerRutinaNoEliminada(idRutina, "La rutina ya fue eliminada.");
+            ValidarEntrenador(idEntrenadorResponsable, "responsable", "eliminar");
+            EvaluacionEliminacion evaluacion = EvaluarEliminacion(idRutina);
+
+            if (!evaluacion.SePuedeEliminar)
+                throw new ArgumentException(evaluacion.Mensaje);
+
+            Rutina eliminada = new Rutina(
+                actual.Id,
+                actual.Nombre,
+                actual.Objetivo,
+                actual.Dificultad,
+                actual.Descripcion,
+                actual.DuracionMinutos,
+                actual.DiasEntrenamiento,
+                actual.Ejercicios,
+                actual.IdEntrenadorCreador,
+                actual.FechaCreacion,
+                EstadoRutina.Eliminada,
+                actual.FechaModificacion,
+                actual.SiguienteIdEjercicio,
+                DateTime.Now);
+
+            ReemplazarYGuardar(eliminada);
+            return eliminada;
         }
 
 
@@ -511,6 +617,42 @@ namespace Buddy.Controllers
                 .OrderBy(r => r.Nombre, StringComparer.CurrentCultureIgnoreCase)
                 .ThenBy(r => r.Id)
                 .ToList();
+        }
+
+        // Obtiene una rutina que exista y no esté eliminada.
+        private Rutina ObtenerRutinaNoEliminada(int idRutina, string mensajeSiEliminada)
+        {
+            Rutina rutina = ObtenerRutinaPorId(idRutina)
+                ?? throw new ArgumentException("La rutina seleccionada no existe.");
+
+            if (rutina.Estado == EstadoRutina.Eliminada)
+                throw new ArgumentException(mensajeSiEliminada);
+
+            return rutina;
+        }
+
+        // Obtiene las asignaciones de la rutina solo si se pueden verificar.
+        // Si la consulta no está configurada o falla, lanza una excepción
+        // para que nunca se interprete como ausencia de asignaciones.
+        private List<AsignacionRutina> ObtenerAsignacionesVerificadas(int idRutina)
+        {
+            if (asignaciones == null)
+                throw new InvalidOperationException(
+                    "No es posible verificar las asignaciones de la rutina " +
+                    "porque la consulta de asignaciones no está configurada.");
+
+            try
+            {
+                return asignaciones.ObtenerAsignacionesPorRutina(idRutina)
+                    ?? throw new InvalidOperationException(
+                        "No es posible verificar las asignaciones de la rutina " +
+                        "porque la consulta no devolvió resultados.");
+            }
+            catch (Exception ex) when (ex is not InvalidOperationException)
+            {
+                throw new InvalidOperationException(
+                    "No es posible verificar las asignaciones de la rutina. " + ex.Message, ex);
+            }
         }
 
         // Valida que el entrenador exista, sea personal y tenga la cuenta activa.
