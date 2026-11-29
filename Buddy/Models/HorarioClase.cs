@@ -107,6 +107,13 @@ namespace Buddy.Models
             return Dia == otro.Dia && HoraInicio < otro.HoraFin && otro.HoraInicio < HoraFin;
         }
 
-        private static bool EsMinutoExacto(TimeOnly hora) => hora.Ticks % TimeSpan.TicksPerMinute == 0;
+        /// <summary>
+        /// Indica si una hora está expresada en horas y minutos exactos,
+        /// sin segundos ni fracciones de segundo. Se utiliza al registrar
+        /// horarios y al validar los filtros de búsqueda de clases.
+        /// </summary>
+        /// <param name="hora">Hora que se desea comprobar.</param>
+        /// <returns>true si la hora no tiene segundos ni fracciones de segundo.</returns>
+        public static bool EsMinutoExacto(TimeOnly hora) => hora.Ticks % TimeSpan.TicksPerMinute == 0;
     }
 }

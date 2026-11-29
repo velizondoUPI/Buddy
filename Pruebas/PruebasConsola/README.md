@@ -15,10 +15,11 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 35–41 | 1.3.3 Modificación de rutinas | 58 |
 | 42–47 | 1.3.4 Eliminación de rutinas | 47 |
 | 48–55 | 1.4.1 Registro de clases del gimnasio | 99 |
-| **Total** | | **445** |
+| 56–62 | 1.4.2 Consulta de clases disponibles | 53 |
+| **Total** | | **498** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 444.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 497.
 
 ## Pendientes conocidos
 
@@ -29,6 +30,10 @@ La sección 35 incluye una comprobación que lee una copia temporal del
 - Lo mismo ocurre con el registro de clases: los nombres duplicados y el siguiente
   identificador se calculan con los datos en memoria de cada sesión, por lo que dos
   sesiones simultáneas podrían registrar el mismo nombre o el mismo ID.
+- Las consultas de clases trabajan con los datos cargados al crear el controlador,
+  por lo que no reflejan cambios hechos por otra sesión.
+- El orden de las consultas de rutinas y clases usa la cultura del equipo
+  (`CurrentCultureIgnoreCase`); las pruebas usan nombres cuyo orden no depende de ella.
 
 No hay comprobaciones de usuarios (PBI 1.1.x).
 

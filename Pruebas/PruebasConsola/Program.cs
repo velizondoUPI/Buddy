@@ -1525,6 +1525,173 @@ foreach ((string original, string invalido, string caso) in new[] {
 Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
     "Las pruebas no crean ni modifican clases_gimnasio.json en la carpeta real");
 
+// ===================== PBI 1.4.2 =====================
+string carpeta10 = Path.Combine(carpeta, "pbi-1-4-2");
+string rutaClases10 = Path.Combine(carpeta10, "clases_gimnasio.json");
+List<HorarioClase> Sesiones(params (DiaSemana Dia, int Inicio, int Fin)[] sesiones) =>
+    sesiones.Select(s => new HorarioClase(s.Dia, Hora(s.Inicio), Hora(s.Fin))).ToList();
+// El ID 7 se guarda antes que el 6 para comprobar el orden secundario por ID.
+var clasesFicticias10 = new List<ClaseGimnasio> {
+    ClaseModelo(1, "Yoga básico", horarios: Sesiones((DiaSemana.Lunes, 7, 8), (DiaSemana.Miercoles, 7, 8))),
+    ClaseModelo(2, "Spinning", horarios: Sesiones((DiaSemana.Lunes, 18, 19), (DiaSemana.Lunes, 19, 20))),
+    ClaseModelo(3, "Zumba", horarios: Sesiones((DiaSemana.Martes, 18, 19))),
+    ClaseModelo(4, "Pilates", horarios: Sesiones((DiaSemana.Lunes, 18, 19)), estado: EstadoClase.Inactiva),
+    ClaseModelo(5, "Funcional mixto", horarios: Sesiones((DiaSemana.Lunes, 7, 8), (DiaSemana.Martes, 18, 19))),
+    ClaseModelo(7, "Aeróbicos", horarios: Sesiones((DiaSemana.Viernes, 10, 11))),
+    ClaseModelo(6, "AERÓBICOS", horarios: Sesiones((DiaSemana.Viernes, 9, 10))),
+    ClaseModelo(8, "Baile latino", horarios: Sesiones((DiaSemana.Sabado, 10, 11)), estado: EstadoClase.Inactiva) };
+new ClaseRepository(carpeta10).GuardarClases(clasesFicticias10);
+var clases10 = new ClaseController(new ClaseRepository(carpeta10));
+string huellaAntesConsultas10 = Huella(rutaClases10);
+string[] archivosAntes10 = Directory.GetFiles(carpeta10);
+ClaseGimnasio yoga10 = clases10.ObtenerClasePorId(1)!;
+bool SonIds(IEnumerable<ClaseGimnasio> lista, params int[] ids) => lista.Select(c => c.Id).SequenceEqual(ids);
+
+Console.WriteLine("56. Consultas básicas (PBI 1.4.2)");
+string carpetaVacia10 = Path.Combine(carpeta10, "vacia");
+var clasesVacias10 = new ClaseController(new ClaseRepository(carpetaVacia10));
+Comprobar(!clasesVacias10.HayClasesRegistradas() && !clasesVacias10.HayClasesRegistradas(incluirInactivas: true) &&
+          clasesVacias10.ObtenerClasesDisponibles().Count == 0 && clasesVacias10.BuscarClases(incluirInactivas: true).Count == 0,
+    "Sin clases registradas las consultas devuelven listas vacías");
+DebeFallar(() => clasesVacias10.BuscarClases(dia: (DiaSemana)9), "día seleccionado no es válido",
+    "El día se valida aunque no haya clases");
+DebeFallar(() => clasesVacias10.BuscarClases(desde: Hora(10), hasta: Hora(9)), "anterior a la hora final",
+    "El rango horario se valida aunque no haya clases");
+Comprobar(!Directory.EnumerateFileSystemEntries(carpetaVacia10).Any(),
+    "Las consultas no crean archivos cuando el almacenamiento está vacío");
+string carpetaInactivas10 = Path.Combine(carpeta10, "solo-inactivas");
+new ClaseRepository(carpetaInactivas10).GuardarClases(new List<ClaseGimnasio> {
+    ClaseModelo(1, "Pilates", estado: EstadoClase.Inactiva) });
+var clasesInactivas10 = new ClaseController(new ClaseRepository(carpetaInactivas10));
+Comprobar(!clasesInactivas10.HayClasesRegistradas() && clasesInactivas10.HayClasesRegistradas(incluirInactivas: true) &&
+          clasesInactivas10.ObtenerClasesDisponibles().Count == 0 && SonIds(clasesInactivas10.BuscarClases(incluirInactivas: true), 1),
+    "Con solo clases inactivas no hay disponibles, pero sí registradas");
+Comprobar(clases10.HayClasesRegistradas() && clases10.HayClasesRegistradas(incluirInactivas: true),
+    "Con clases activas ambas variantes de HayClasesRegistradas devuelven true");
+Comprobar(SonIds(clases10.ObtenerClasesDisponibles(), 6, 7, 5, 2, 1, 3),
+    "ObtenerClasesDisponibles excluye las inactivas y ordena por nombre y luego por ID");
+Comprobar(SonIds(clases10.BuscarClases(incluirInactivas: true), 6, 7, 8, 5, 4, 2, 1, 3),
+    "Con incluirInactivas se devuelven todas las clases con el mismo orden");
+Comprobar(SonIds(clases10.BuscarClases(), 6, 7, 5, 2, 1, 3), "BuscarClases sin filtros equivale a ObtenerClasesDisponibles");
+List<ClaseGimnasio> copia10 = clases10.ObtenerClasesDisponibles();
+copia10.Clear();
+Comprobar(clases10.ObtenerClasesDisponibles().Count == 6 && !ReferenceEquals(clases10.BuscarClases(), clases10.BuscarClases()),
+    "Las listas devueltas son copias: modificarlas no cambia la colección interna");
+Comprobar(clases10.ObtenerClasePorId(4)?.Estado == EstadoClase.Inactiva,
+    "ObtenerClasePorId también devuelve clases inactivas para consultar su detalle");
+
+Console.WriteLine("57. Mensajes sin resultados");
+Comprobar(clasesVacias10.ObtenerMensajeSinResultados() == "No hay clases registradas." &&
+          clasesVacias10.ObtenerMensajeSinResultados(incluirInactivas: true) == "No hay clases registradas.",
+    "Sin clases: \"No hay clases registradas.\"");
+Comprobar(clasesInactivas10.ObtenerMensajeSinResultados() == "No hay clases disponibles en este momento.",
+    "Solo con inactivas: \"No hay clases disponibles en este momento.\"");
+Comprobar(clasesInactivas10.BuscarClases("yoga", incluirInactivas: true).Count == 0 &&
+          clasesInactivas10.ObtenerMensajeSinResultados(incluirInactivas: true) == "No se encontraron clases con los criterios indicados.",
+    "Incluyendo inactivas y sin coincidencias: \"No se encontraron clases con los criterios indicados.\"");
+Comprobar(clases10.BuscarClases("natación").Count == 0 &&
+          clases10.ObtenerMensajeSinResultados() == "No se encontraron clases con los criterios indicados.",
+    "Con clases activas y sin coincidencias se informa que no hubo resultados");
+
+Console.WriteLine("58. Búsqueda por nombre");
+Comprobar(SonIds(clases10.BuscarClases("yoga"), 1), "Coincidencia parcial al inicio del nombre");
+Comprobar(SonIds(clases10.BuscarClases("mix"), 5), "Coincidencia parcial dentro del nombre");
+Comprobar(SonIds(clases10.BuscarClases("YOGA BÁS"), 1) && SonIds(clases10.BuscarClases("aeró"), 6, 7),
+    "No distingue mayúsculas, también en letras con tilde");
+Comprobar(clases10.BuscarClases("basico").Count == 0 && clases10.BuscarClases("aerobicos").Count == 0,
+    "Distingue tildes, igual que la consulta de rutinas");
+Comprobar(SonIds(clases10.BuscarClases("  yoga    básico  "), 1) && SonIds(clases10.BuscarClases("yoga\tbásico"), 1),
+    "Normaliza los espacios internos y externos del texto de búsqueda");
+Comprobar(SonIds(clases10.BuscarClases(null), 6, 7, 5, 2, 1, 3) && SonIds(clases10.BuscarClases(""), 6, 7, 5, 2, 1, 3) &&
+          SonIds(clases10.BuscarClases("   "), 6, 7, 5, 2, 1, 3),
+    "Un texto null, vacío o solo con espacios no filtra");
+Comprobar(clases10.BuscarClases("natación").Count == 0, "Un texto sin coincidencias devuelve una lista vacía");
+Comprobar(clases10.BuscarClases("pila").Count == 0 && SonIds(clases10.BuscarClases("pila", incluirInactivas: true), 4),
+    "Las clases inactivas solo aparecen con incluirInactivas");
+Comprobar(new ClaseController(new ClaseRepository(carpetaNombreJson9)).BuscarClases("pilates suave").Count == 1,
+    "Un nombre del JSON con espacios repetidos también se normaliza al buscar");
+
+Console.WriteLine("59. Filtro por día");
+Comprobar(SonIds(clases10.BuscarClases(dia: DiaSemana.Lunes), 5, 2, 1), "Devuelve las clases con alguna sesión ese día, ordenadas");
+Comprobar(clases10.BuscarClases(dia: DiaSemana.Lunes).Count(c => c.Id == 2) == 1,
+    "Una clase con dos sesiones el mismo día aparece una sola vez");
+Comprobar(SonIds(clases10.BuscarClases(dia: DiaSemana.Martes), 5, 3) && clases10.BuscarClases(dia: DiaSemana.Domingo).Count == 0,
+    "Otro día con clases y un día sin clases");
+Comprobar(SonIds(clases10.BuscarClases(dia: DiaSemana.Lunes, incluirInactivas: true), 5, 4, 2, 1),
+    "Con incluirInactivas también aparecen las inactivas de ese día");
+DebeFallar(() => clases10.BuscarClases(dia: (DiaSemana)0), "día seleccionado no es válido", "Día no definido");
+
+Console.WriteLine("60. Filtro por rango horario");
+Comprobar(SonIds(clases10.BuscarClases(desde: Hora(18)), 5, 2, 3),
+    "Solo desde: sesiones que empiezan a partir de esa hora, incluida");
+Comprobar(SonIds(clases10.BuscarClases(hasta: Hora(8)), 5, 1),
+    "Solo hasta: sesiones que terminan a más tardar a esa hora, incluida");
+Comprobar(SonIds(clases10.BuscarClases(desde: Hora(18), hasta: Hora(19)), 5, 2, 3),
+    "Una sesión igual al intervalo se incluye (extremos incluidos)");
+Comprobar(SonIds(clases10.BuscarClases(desde: Hora(18, 30), hasta: Hora(20)), 2), "Una sesión contenida en el intervalo se incluye");
+Comprobar(clases10.BuscarClases(desde: Hora(18, 30), hasta: Hora(19, 30)).Count == 0,
+    "Las sesiones que solo coinciden en parte con el intervalo se excluyen");
+Comprobar(clases10.BuscarClases(desde: Hora(7), hasta: Hora(7, 59)).Count == 0,
+    "Una sesión que termina un minuto después del intervalo se excluye");
+DebeFallar(() => clases10.BuscarClases(desde: Hora(18), hasta: Hora(18)), "anterior a la hora final", "Desde igual a hasta");
+DebeFallar(() => clases10.BuscarClases(desde: Hora(19), hasta: Hora(18)), "anterior a la hora final", "Desde posterior a hasta");
+DebeFallar(() => clases10.BuscarClases(desde: new TimeOnly(18, 0, 30)), "sin segundos", "Segundos en la hora desde");
+DebeFallar(() => clases10.BuscarClases(hasta: Hora(19).Add(TimeSpan.FromTicks(1))), "sin segundos",
+    "Fracción de segundo en la hora hasta");
+
+Console.WriteLine("61. Filtros combinados");
+Comprobar(SonIds(clases10.BuscarClases(dia: DiaSemana.Lunes, desde: Hora(18)), 2),
+    "El día y la hora deben cumplirse en una misma sesión");
+Comprobar(clases10.BuscarClases(dia: DiaSemana.Martes, hasta: Hora(8)).Count == 0,
+    "No coincide una clase combinando el día de una sesión con la hora de otra");
+Comprobar(SonIds(clases10.BuscarClases("funcional", DiaSemana.Martes, Hora(18), Hora(19)), 5),
+    "Nombre, día y rango horario combinados");
+Comprobar(SonIds(clases10.BuscarClases("spin", DiaSemana.Lunes, Hora(18), Hora(20)), 2),
+    "Sin duplicados cuando varias sesiones cumplen los filtros");
+Comprobar(SonIds(clases10.BuscarClases(dia: DiaSemana.Lunes, desde: Hora(18), hasta: Hora(19), incluirInactivas: true), 4, 2),
+    "Filtros combinados con incluirInactivas");
+Comprobar(clases10.BuscarClases("yoga", dia: DiaSemana.Martes).Count == 0 &&
+          SonIds(clases10.BuscarClases("yoga", dia: DiaSemana.Miercoles), 1),
+    "Nombre y día combinados");
+
+Console.WriteLine("62. Las consultas no modifican los datos");
+Comprobar(Huella(rutaClases10) == huellaAntesConsultas10 && Directory.GetFiles(carpeta10).SequenceEqual(archivosAntes10),
+    "Después de todas las consultas el JSON no cambia y no se crean archivos");
+Comprobar(ReferenceEquals(clases10.ObtenerClasePorId(1), yoga10) && yoga10.Nombre == "Yoga básico" && yoga10.Horarios.Count == 2,
+    "La memoria conserva los mismos objetos y datos");
+try
+{
+    ((IList<HorarioClase>)clases10.BuscarClases("yoga")[0].Horarios).Add(lunes18);
+    Comprobar(false, "Se esperaba que los horarios fueran de solo lectura");
+}
+catch (NotSupportedException)
+{
+    Comprobar(clases10.ObtenerClasePorId(1)!.Horarios.Count == 2, "Los horarios de una clase consultada no se pueden modificar");
+}
+Comprobar(clases10.ObtenerClasePorId(2)!.CapacidadMaxima == 10,
+    "La capacidad consultada es por sesión: no se suma por horarios ni se descuentan cupos");
+var clases10Reiniciada = new ClaseController(new ClaseRepository(carpeta10));
+Comprobar(SonIds(clases10Reiniciada.ObtenerClasesDisponibles(), 6, 7, 5, 2, 1, 3) &&
+          SonIds(clases10Reiniciada.BuscarClases(dia: DiaSemana.Lunes, desde: Hora(18), hasta: Hora(19), incluirInactivas: true), 4, 2) &&
+          clases10Reiniciada.ObtenerMensajeSinResultados() == "No se encontraron clases con los criterios indicados.",
+    "Después de reiniciar las consultas devuelven los mismos resultados");
+string carpetaRespaldo10 = Path.Combine(carpeta10, "respaldo");
+string rutaRespaldo10 = Path.Combine(carpetaRespaldo10, "clases_gimnasio.json");
+new ClaseRepository(carpetaRespaldo10).GuardarClases(clasesFicticias10);
+new ClaseRepository(carpetaRespaldo10).GuardarClases(clasesFicticias10);
+File.WriteAllText(rutaRespaldo10, "[ dañado");
+string huellaBak10 = Huella(rutaRespaldo10 + ".bak");
+var repoRespaldo10 = new ClaseRepository(carpetaRespaldo10);
+var clasesRespaldo10 = new ClaseController(repoRespaldo10);
+Comprobar(repoRespaldo10.DatosRecuperadosDelRespaldo && SonIds(clasesRespaldo10.ObtenerClasesDisponibles(), 6, 7, 5, 2, 1, 3) &&
+          SonIds(clasesRespaldo10.BuscarClases("yoga", DiaSemana.Lunes), 1),
+    "Con datos recuperados del respaldo las consultas funcionan");
+Comprobar(File.ReadAllText(rutaRespaldo10) == "[ dañado" && Huella(rutaRespaldo10 + ".bak") == huellaBak10 &&
+          Directory.GetFiles(carpetaRespaldo10).Length == 2,
+    "Consultar datos del respaldo no intenta guardar ni crea archivos");
+Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
+    "Las consultas no crean ni modifican clases_gimnasio.json en la carpeta real");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
