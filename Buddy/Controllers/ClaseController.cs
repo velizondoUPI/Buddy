@@ -7,47 +7,64 @@ using Buddy.Models;
 namespace Buddy.Controllers
 {
     /// <summary>
-    /// Gestiona el registro y la consulta de las clases del gimnasio: valida
-    /// los datos ingresados, impide nombres duplicados, guarda las clases
-    /// mediante <see cref="ClaseRepository"/> y permite buscarlas sin modificarlas.
+    /// Gestiona el registro, la consulta y la asignación de instructores de las
+    /// clases del gimnasio: valida los datos ingresados, impide nombres duplicados
+    /// y horarios superpuestos de un mismo instructor, guarda las clases mediante
+    /// <see cref="ClaseRepository"/> y permite buscarlas sin modificarlas.
     /// Los límites de longitud, duración y capacidad se definen en
     /// <see cref="ClaseGimnasio"/> y <see cref="HorarioClase"/>.
     /// </summary>
     /// <remarks>
     /// Las clases se cargan una vez al crear el controlador y las consultas
-    /// trabajan con esos datos en memoria, por lo que no reflejan cambios hechos
-    /// por otra sesión. Esta limitación de concurrencia debe revisarse
+    /// trabajan con esos datos en memoria, al igual que los entrenadores consultados
+    /// mediante <see cref="EntrenadorController"/>, por lo que no reflejan cambios
+    /// hechos por otra sesión. Esta limitación de concurrencia debe revisarse
     /// durante la migración a Blazor.
     /// </remarks>
     public class ClaseController
     {
         private readonly List<ClaseGimnasio> clases;
         private readonly ClaseRepository repositorio;
+        // Solo se utiliza para consultar entrenadores; nunca los modifica.
+        private readonly EntrenadorController entrenadorController;
         private int siguienteId;
 
         /// <summary>
         /// Inicializa el controlador de clases con el repositorio predeterminado.
         /// </summary>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar los entrenadores que imparten las clases.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el controlador de entrenadores es null.
+        /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Se produce cuando no es posible recuperar las clases almacenadas.
         /// </exception>
-        public ClaseController()
-            : this(new ClaseRepository())
+        public ClaseController(EntrenadorController entrenadorController)
+            : this(new ClaseRepository(), entrenadorController)
         {
         }
 
         /// <summary>
-        /// Inicializa el controlador de clases con el repositorio indicado,
+        /// Inicializa el controlador de clases con las dependencias indicadas,
         /// carga las clases almacenadas y determina el siguiente identificador.
         /// </summary>
         /// <param name="repositorio">Repositorio utilizado para cargar y guardar las clases.</param>
-        /// <exception cref="ArgumentNullException">Se produce cuando el repositorio es null.</exception>
+        /// <param name="entrenadorController">
+        /// Controlador utilizado para consultar los entrenadores que imparten las clases.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el repositorio o el controlador de entrenadores es null.
+        /// </exception>
         /// <exception cref="InvalidOperationException">
         /// Se produce cuando no es posible recuperar las clases almacenadas.
         /// </exception>
-        public ClaseController(ClaseRepository repositorio)
+        public ClaseController(ClaseRepository repositorio, EntrenadorController entrenadorController)
         {
             this.repositorio = repositorio ?? throw new ArgumentNullException(nameof(repositorio));
+            this.entrenadorController = entrenadorController
+                ?? throw new ArgumentNullException(nameof(entrenadorController));
             clases = repositorio.CargarClases();
             siguienteId = clases.Count > 0 ? clases.Max(c => c.Id) + 1 : 1;
         }
@@ -164,13 +181,18 @@ namespace Buddy.Controllers
         /// <param name="incluirInactivas">
         /// Si es true, también se buscan las clases inactivas; por defecto solo las activas.
         /// </param>
+        /// <param name="idInstructor">
+        /// Identificador del instructor asignado a la clase, o null para no filtrar.
+        /// No es necesario que el instructor exista: si no tiene clases, no hay resultados.
+        /// </param>
         /// <returns>
         /// Nueva lista con las clases que cumplen los filtros, ordenadas por nombre
         /// y luego por identificador, o una lista vacía si no hay coincidencias.
         /// </returns>
         /// <exception cref="ArgumentException">
         /// Se produce cuando el día no es válido, alguna hora tiene segundos
-        /// o fracciones de segundo, o la hora inicial no es anterior a la final.
+        /// o fracciones de segundo, la hora inicial no es anterior a la final
+        /// o el identificador del instructor no es mayor que cero.
         /// Los filtros se validan aunque no existan clases registradas.
         /// </exception>
         public List<ClaseGimnasio> BuscarClases(
@@ -178,12 +200,16 @@ namespace Buddy.Controllers
             DiaSemana? dia = null,
             TimeOnly? desde = null,
             TimeOnly? hasta = null,
-            bool incluirInactivas = false)
+            bool incluirInactivas = false,
+            int? idInstructor = null)
         {
             ValidarFiltrosHorario(dia, desde, hasta);
+            if (idInstructor != null && idInstructor <= 0)
+                throw new ArgumentException("El instructor seleccionado no es válido.");
             string busqueda = string.IsNullOrWhiteSpace(texto) ? string.Empty : NormalizarNombre(texto);
             return clases
                 .Where(c => incluirInactivas || c.Estado == EstadoClase.Activa)
+                .Where(c => idInstructor == null || c.IdInstructor == idInstructor)
                 .Where(c => busqueda.Length == 0 ||
                             NormalizarNombre(c.Nombre).Contains(busqueda, StringComparison.OrdinalIgnoreCase))
                 .Where(c => c.Horarios.Any(h => CoincideConHorario(h, dia, desde, hasta)))
@@ -211,6 +237,134 @@ namespace Buddy.Controllers
             if (!incluirInactivas && !HayClasesRegistradas())
                 return "No hay clases disponibles en este momento.";
             return "No se encontraron clases con los criterios indicados.";
+        }
+
+        /// <summary>
+        /// Asigna un instructor responsable de todos los horarios de una clase activa,
+        /// o lo reemplaza si la clase ya tenía uno. Verifica que el instructor exista,
+        /// sea instructor de clases grupales, tenga la cuenta activa y no imparta otra
+        /// clase activa en un horario que se superponga con alguno de esta clase.
+        /// Conserva los demás datos de la clase y registra la fecha de asignación.
+        /// Si el guardado falla, la clase conserva el instructor y la fecha anteriores.
+        /// </summary>
+        /// <param name="idClase">Identificador de la clase.</param>
+        /// <param name="idInstructor">Identificador del entrenador seleccionado como instructor.</param>
+        /// <returns>La clase con el instructor asignado.</returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la clase no existe o no está activa, no se seleccionó
+        /// un instructor, el instructor no existe, no cumple los requisitos,
+        /// ya está asignado a esta clase o tiene un conflicto de horario.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando los datos se recuperaron desde el respaldo
+        /// y el guardado está bloqueado.
+        /// </exception>
+        /// <remarks>
+        /// Las clases inactivas no se consideran al buscar conflictos, por lo que una
+        /// futura reactivación de clases deberá validar nuevamente la disponibilidad
+        /// del instructor. Al reasignar no se conserva un historial de instructores
+        /// anteriores. Los conflictos se verifican con los datos en memoria y no
+        /// contemplan varias sesiones simultáneas; debe revisarse en la migración a Blazor.
+        /// </remarks>
+        public ClaseGimnasio AsignarInstructor(int idClase, int? idInstructor)
+        {
+            ClaseGimnasio actual = ObtenerClaseActiva(idClase);
+            if (idInstructor == null)
+                throw new ArgumentException("Debe seleccionar un instructor.");
+            Entrenador instructor = entrenadorController.ObtenerEntrenadorPorId(idInstructor.Value)
+                ?? throw new ArgumentException("El instructor seleccionado no existe.");
+            string? motivo = ObtenerMotivoNoHabilitado(instructor);
+            if (motivo != null)
+                throw new ArgumentException(motivo);
+            if (actual.IdInstructor == instructor.Id)
+                throw new ArgumentException("La clase ya tiene asignado a este instructor.");
+            ClaseGimnasio? conflicto = BuscarConflicto(actual, instructor.Id);
+            if (conflicto != null)
+                throw new ArgumentException(
+                    $"El instructor ya imparte la clase \"{conflicto.Nombre}\" " +
+                    "en un horario que se superpone con esta clase.");
+            ClaseGimnasio actualizada = CopiarConInstructor(actual, instructor.Id, DateTime.Now);
+            ReemplazarYGuardar(actualizada);
+            return actualizada;
+        }
+
+        /// <summary>
+        /// Retira el instructor de una clase activa, que queda sin instructor asignado
+        /// y libera sus horarios para otras asignaciones. Conserva los demás datos.
+        /// Si el guardado falla, la clase conserva el instructor y la fecha anteriores.
+        /// </summary>
+        /// <param name="idClase">Identificador de la clase.</param>
+        /// <returns>La clase sin instructor asignado.</returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la clase no existe, no está activa o no tiene instructor asignado.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando los datos se recuperaron desde el respaldo
+        /// y el guardado está bloqueado.
+        /// </exception>
+        public ClaseGimnasio RetirarInstructor(int idClase)
+        {
+            ClaseGimnasio actual = ObtenerClaseActiva(idClase);
+            if (actual.IdInstructor == null)
+                throw new ArgumentException("La clase no tiene un instructor asignado.");
+            ClaseGimnasio actualizada = CopiarConInstructor(actual, idInstructor: null, fechaAsignacion: null);
+            ReemplazarYGuardar(actualizada);
+            return actualizada;
+        }
+
+        /// <summary>
+        /// Consulta el instructor asignado a una clase, activa o inactiva, e indica
+        /// su situación actual sin modificar la asignación. Devuelve solo datos
+        /// públicos del instructor, sin credenciales.
+        /// </summary>
+        /// <param name="idClase">Identificador de la clase.</param>
+        /// <returns>
+        /// El resultado con la situación: sin instructor, habilitado, que no cumple
+        /// los requisitos (cambió de tipo o su cuenta está inactiva) o no registrado.
+        /// </returns>
+        /// <exception cref="ArgumentException">Se produce cuando la clase no existe.</exception>
+        public InstructorAsignado ObtenerInstructorAsignado(int idClase)
+        {
+            ClaseGimnasio clase = ObtenerClasePorId(idClase)
+                ?? throw new ArgumentException("La clase seleccionada no existe.");
+            if (clase.IdInstructor == null)
+                return new InstructorAsignado(SituacionInstructor.SinInstructor, null, null, null);
+            Entrenador? instructor = entrenadorController.ObtenerEntrenadorPorId(clase.IdInstructor.Value);
+            if (instructor == null)
+                return new InstructorAsignado(
+                    SituacionInstructor.NoRegistrado, clase.IdInstructor, clase.FechaAsignacionInstructor, null);
+            SituacionInstructor situacion = ObtenerMotivoNoHabilitado(instructor) == null
+                ? SituacionInstructor.Habilitado
+                : SituacionInstructor.NoCumpleRequisitos;
+            return new InstructorAsignado(
+                situacion, clase.IdInstructor, clase.FechaAsignacionInstructor, DatosInstructor.Desde(instructor));
+        }
+
+        /// <summary>
+        /// Obtiene los instructores que se pueden asignar a una clase activa:
+        /// instructores de clases grupales con la cuenta activa que no imparten
+        /// otra clase activa en un horario superpuesto. Excluye al instructor actual.
+        /// Devuelve solo datos públicos, sin credenciales, y no modifica los datos.
+        /// </summary>
+        /// <param name="idClase">Identificador de la clase.</param>
+        /// <returns>
+        /// Nueva lista ordenada por nombre completo y luego por identificador,
+        /// o una lista vacía si no hay instructores disponibles.
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la clase no existe o no está activa.
+        /// </exception>
+        public List<DatosInstructor> ObtenerInstructoresDisponibles(int idClase)
+        {
+            ClaseGimnasio clase = ObtenerClaseActiva(idClase);
+            return entrenadorController.ObtenerEntrenadores()
+                .Where(e => ObtenerMotivoNoHabilitado(e) == null &&
+                            e.Id != clase.IdInstructor &&
+                            BuscarConflicto(clase, e.Id) == null)
+                .OrderBy(e => e.NombreCompleto, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(e => e.Id)
+                .Select(DatosInstructor.Desde)
+                .ToList();
         }
 
         // Elimina los espacios al inicio, al final y los repetidos entre palabras.
@@ -304,6 +458,57 @@ namespace Buddy.Controllers
             (dia == null || horario.Dia == dia.Value) &&
             (desde == null || horario.HoraInicio >= desde.Value) &&
             (hasta == null || horario.HoraFin <= hasta.Value);
+
+        private ClaseGimnasio ObtenerClaseActiva(int idClase)
+        {
+            ClaseGimnasio clase = ObtenerClasePorId(idClase)
+                ?? throw new ArgumentException("La clase seleccionada no existe.");
+            if (clase.Estado != EstadoClase.Activa)
+                throw new ArgumentException("La clase seleccionada no está activa.");
+            return clase;
+        }
+
+        // Devuelve null si el entrenador puede impartir clases, o el motivo por el que no puede.
+        private static string? ObtenerMotivoNoHabilitado(Entrenador entrenador)
+        {
+            if (entrenador.Tipo != TipoEntrenador.InstructorClasesGrupales)
+                return "Solo un instructor de clases grupales puede impartir clases.";
+            if (entrenador.Estado != EstadoCuenta.Activo)
+                return "El instructor seleccionado no tiene la cuenta activa.";
+            return null;
+        }
+
+        // Busca otra clase activa del instructor con algún horario superpuesto a los de la clase indicada.
+        private ClaseGimnasio? BuscarConflicto(ClaseGimnasio clase, int idInstructor) =>
+            clases.FirstOrDefault(c =>
+                c.Id != clase.Id &&
+                c.Estado == EstadoClase.Activa &&
+                c.IdInstructor == idInstructor &&
+                c.Horarios.Any(h => clase.Horarios.Any(h.SeSuperponeCon)));
+
+        // Crea una copia de la clase con otro instructor, conservando todos los demás datos.
+        private static ClaseGimnasio CopiarConInstructor(ClaseGimnasio clase, int? idInstructor, DateTime? fechaAsignacion) =>
+            new ClaseGimnasio(
+                clase.Id,
+                clase.Nombre,
+                clase.Descripcion,
+                clase.Horarios,
+                clase.CapacidadMaxima,
+                clase.FechaCreacion,
+                clase.Estado,
+                idInstructor,
+                fechaAsignacion);
+
+        // Guarda primero una copia de la lista; la memoria solo cambia si el guardado tuvo éxito.
+        private void ReemplazarYGuardar(ClaseGimnasio actualizada)
+        {
+            List<ClaseGimnasio> clasesActualizadas = clases
+                .Select(c => c.Id == actualizada.Id ? actualizada : c)
+                .ToList();
+            repositorio.GuardarClases(clasesActualizadas);
+            int indice = clases.FindIndex(c => c.Id == actualizada.Id);
+            clases[indice] = actualizada;
+        }
 
         // Agrega el número del horario al final del mensaje: "... (horario 2)."
         private static string ConNumeroHorario(string mensaje, int numero) =>

@@ -16,10 +16,15 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 42–47 | 1.3.4 Eliminación de rutinas | 47 |
 | 48–55 | 1.4.1 Registro de clases del gimnasio | 99 |
 | 56–62 | 1.4.2 Consulta de clases disponibles | 53 |
-| **Total** | | **498** |
+| 63–69 | 1.4.3 Asignación de instructores a clases | 71 |
+| **Total** | | **569** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 497.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 568.
+
+Desde el PBI 1.4.3, `ClaseController` recibe un `EntrenadorController`. Las secciones
+48–62 lo crean con `NuevoClaseController`, que usa un controlador de entrenadores vacío;
+sus comprobaciones y resultados esperados no cambiaron.
 
 ## Pendientes conocidos
 
@@ -32,6 +37,11 @@ La sección 35 incluye una comprobación que lee una copia temporal del
   sesiones simultáneas podrían registrar el mismo nombre o el mismo ID.
 - Las consultas de clases trabajan con los datos cargados al crear el controlador,
   por lo que no reflejan cambios hechos por otra sesión.
+- La asignación de instructores verifica los conflictos de horario con los datos en
+  memoria; dos sesiones simultáneas podrían asignar el mismo instructor a clases superpuestas.
+- Las clases inactivas no cuentan en los conflictos de horario: una futura reactivación
+  de clases deberá validar de nuevo la disponibilidad del instructor.
+- No se conserva un historial de instructores anteriores; solo el actual y su fecha.
 - El orden de las consultas de rutinas y clases usa la cultura del equipo
   (`CurrentCultureIgnoreCase`); las pruebas usan nombres cuyo orden no depende de ella.
 

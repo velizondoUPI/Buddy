@@ -1265,7 +1265,11 @@ TimeOnly Hora(int hora, int minuto = 0) => new TimeOnly(hora, minuto);
 DatosHorario Horario(DiaSemana? dia, TimeOnly? inicio, TimeOnly? fin) => new DatosHorario(dia, inicio, fin);
 List<DatosHorario> UnHorario(TimeOnly? inicio = null, TimeOnly? fin = null) =>
     new() { Horario(DiaSemana.Lunes, inicio ?? Hora(18), fin ?? Hora(19)) };
-var clases9 = new ClaseController(new ClaseRepository(carpeta9));
+// Desde el PBI 1.4.3 ClaseController requiere EntrenadorController; las pruebas anteriores no usan instructores.
+var entrenadoresClases = new EntrenadorController(
+    new EntrenadorRepository(Path.Combine(carpeta, "entrenadores-clases")), usuariosFicticios);
+ClaseController NuevoClaseController(ClaseRepository repositorio) => new ClaseController(repositorio, entrenadoresClases);
+var clases9 = NuevoClaseController(new ClaseRepository(carpeta9));
 ClaseGimnasio Registrar9(string nombre, List<DatosHorario>? horarios = null, int capacidad = 20,
     string descripcion = "Clase grupal de prueba.", ClaseController? c = null) =>
     (c ?? clases9).RegistrarClase(nombre, descripcion, horarios ?? UnHorario(), capacidad);
@@ -1428,13 +1432,13 @@ DebeFallar(() => Registrar9("Yoga básico", new() { Horario(DiaSemana.Sabado, Ho
 Comprobar(Huella(rutaClases9) == huellaAntesDuplicado9, "Los registros rechazados no modifican el archivo");
 ClaseGimnasio clSinTilde = Registrar9("Yoga basico");
 Comprobar(clSinTilde.Id == clYoga.Id + 1, "Se distinguen las tildes y los rechazos no consumen identificadores");
-var clases9Reiniciada = new ClaseController(new ClaseRepository(carpeta9));
+var clases9Reiniciada = NuevoClaseController(new ClaseRepository(carpeta9));
 DebeFallar(() => Registrar9("yoga BÁSICO", c: clases9Reiniciada), "Ya existe", "Después de reiniciar se detecta el duplicado");
 DebeFallar(() => Registrar9("YOGA   BASICO", c: clases9Reiniciada), "Ya existe",
     "Después de reiniciar se detecta el duplicado sin tilde");
 string carpetaNombreJson9 = Path.Combine(carpeta9, "nombre-json");
 new ClaseRepository(carpetaNombreJson9).GuardarClases(new List<ClaseGimnasio> { ClaseModelo(nombre: "Pilates   suave") });
-DebeFallar(() => Registrar9("pilates suave", c: new ClaseController(new ClaseRepository(carpetaNombreJson9))), "Ya existe",
+DebeFallar(() => Registrar9("pilates suave", c: NuevoClaseController(new ClaseRepository(carpetaNombreJson9))), "Ya existe",
     "Un nombre del JSON con espacios repetidos también se normaliza al comparar");
 
 Console.WriteLine("55. Persistencia, respaldos y errores de guardado");
@@ -1469,15 +1473,15 @@ finally
 }
 ClaseGimnasio clReintento = Registrar9("Pilates", c: clases9Reiniciada);
 Comprobar(clReintento.Id == idEsperado9 &&
-          new ClaseController(new ClaseRepository(carpeta9)).ObtenerClasePorId(idEsperado9)?.Nombre == "Pilates",
+          NuevoClaseController(new ClaseRepository(carpeta9)).ObtenerClasePorId(idEsperado9)?.Nombre == "Pilates",
     "El error no consume el ID ni el nombre: el reintento usa el mismo ID y persiste");
 string carpetaVacia9 = Path.Combine(carpeta9, "vacia");
-Comprobar(new ClaseController(new ClaseRepository(carpetaVacia9)).ObtenerClasePorId(1) == null &&
+Comprobar(NuevoClaseController(new ClaseRepository(carpetaVacia9)).ObtenerClasePorId(1) == null &&
           !File.Exists(Path.Combine(carpetaVacia9, "clases_gimnasio.json")),
     "Sin archivo se inicia sin clases y el JSON no se crea hasta registrar una");
 File.WriteAllText(rutaClases9, "[ dañado");
 var repoRespaldo9 = new ClaseRepository(carpeta9);
-var clasesRespaldo9 = new ClaseController(repoRespaldo9);
+var clasesRespaldo9 = NuevoClaseController(repoRespaldo9);
 Comprobar(repoRespaldo9.DatosRecuperadosDelRespaldo && clasesRespaldo9.ObtenerClasePorId(cl1.Id)?.Nombre == cl1.Nombre,
     "Si el archivo principal está dañado, las clases se recuperan del respaldo");
 try
@@ -1493,7 +1497,7 @@ catch (InvalidOperationException)
 File.WriteAllText(rutaClases9 + ".bak", "[ dañado");
 try
 {
-    new ClaseController(new ClaseRepository(carpeta9));
+    NuevoClaseController(new ClaseRepository(carpeta9));
     Comprobar(false, "Se esperaba un error con el archivo y el respaldo dañados");
 }
 catch (InvalidOperationException ex)
@@ -1517,7 +1521,7 @@ foreach ((string original, string invalido, string caso) in new[] {
 {
     File.WriteAllText(rutaJson9, jsonValido9.Replace(original, invalido));
     var repoInvalido9 = new ClaseRepository(carpetaJson9);
-    var clasesInvalidas9 = new ClaseController(repoInvalido9);
+    var clasesInvalidas9 = NuevoClaseController(repoInvalido9);
     Comprobar(jsonValido9.Contains(original) && repoInvalido9.DatosRecuperadosDelRespaldo &&
               clasesInvalidas9.ObtenerClasePorId(1)?.CapacidadMaxima == 20,
         $"Un JSON con {caso} se rechaza y se recupera el respaldo");
@@ -1541,7 +1545,7 @@ var clasesFicticias10 = new List<ClaseGimnasio> {
     ClaseModelo(6, "AERÓBICOS", horarios: Sesiones((DiaSemana.Viernes, 9, 10))),
     ClaseModelo(8, "Baile latino", horarios: Sesiones((DiaSemana.Sabado, 10, 11)), estado: EstadoClase.Inactiva) };
 new ClaseRepository(carpeta10).GuardarClases(clasesFicticias10);
-var clases10 = new ClaseController(new ClaseRepository(carpeta10));
+var clases10 = NuevoClaseController(new ClaseRepository(carpeta10));
 string huellaAntesConsultas10 = Huella(rutaClases10);
 string[] archivosAntes10 = Directory.GetFiles(carpeta10);
 ClaseGimnasio yoga10 = clases10.ObtenerClasePorId(1)!;
@@ -1549,7 +1553,7 @@ bool SonIds(IEnumerable<ClaseGimnasio> lista, params int[] ids) => lista.Select(
 
 Console.WriteLine("56. Consultas básicas (PBI 1.4.2)");
 string carpetaVacia10 = Path.Combine(carpeta10, "vacia");
-var clasesVacias10 = new ClaseController(new ClaseRepository(carpetaVacia10));
+var clasesVacias10 = NuevoClaseController(new ClaseRepository(carpetaVacia10));
 Comprobar(!clasesVacias10.HayClasesRegistradas() && !clasesVacias10.HayClasesRegistradas(incluirInactivas: true) &&
           clasesVacias10.ObtenerClasesDisponibles().Count == 0 && clasesVacias10.BuscarClases(incluirInactivas: true).Count == 0,
     "Sin clases registradas las consultas devuelven listas vacías");
@@ -1562,7 +1566,7 @@ Comprobar(!Directory.EnumerateFileSystemEntries(carpetaVacia10).Any(),
 string carpetaInactivas10 = Path.Combine(carpeta10, "solo-inactivas");
 new ClaseRepository(carpetaInactivas10).GuardarClases(new List<ClaseGimnasio> {
     ClaseModelo(1, "Pilates", estado: EstadoClase.Inactiva) });
-var clasesInactivas10 = new ClaseController(new ClaseRepository(carpetaInactivas10));
+var clasesInactivas10 = NuevoClaseController(new ClaseRepository(carpetaInactivas10));
 Comprobar(!clasesInactivas10.HayClasesRegistradas() && clasesInactivas10.HayClasesRegistradas(incluirInactivas: true) &&
           clasesInactivas10.ObtenerClasesDisponibles().Count == 0 && SonIds(clasesInactivas10.BuscarClases(incluirInactivas: true), 1),
     "Con solo clases inactivas no hay disponibles, pero sí registradas");
@@ -1608,7 +1612,7 @@ Comprobar(SonIds(clases10.BuscarClases(null), 6, 7, 5, 2, 1, 3) && SonIds(clases
 Comprobar(clases10.BuscarClases("natación").Count == 0, "Un texto sin coincidencias devuelve una lista vacía");
 Comprobar(clases10.BuscarClases("pila").Count == 0 && SonIds(clases10.BuscarClases("pila", incluirInactivas: true), 4),
     "Las clases inactivas solo aparecen con incluirInactivas");
-Comprobar(new ClaseController(new ClaseRepository(carpetaNombreJson9)).BuscarClases("pilates suave").Count == 1,
+Comprobar(NuevoClaseController(new ClaseRepository(carpetaNombreJson9)).BuscarClases("pilates suave").Count == 1,
     "Un nombre del JSON con espacios repetidos también se normaliza al buscar");
 
 Console.WriteLine("59. Filtro por día");
@@ -1670,7 +1674,7 @@ catch (NotSupportedException)
 }
 Comprobar(clases10.ObtenerClasePorId(2)!.CapacidadMaxima == 10,
     "La capacidad consultada es por sesión: no se suma por horarios ni se descuentan cupos");
-var clases10Reiniciada = new ClaseController(new ClaseRepository(carpeta10));
+var clases10Reiniciada = NuevoClaseController(new ClaseRepository(carpeta10));
 Comprobar(SonIds(clases10Reiniciada.ObtenerClasesDisponibles(), 6, 7, 5, 2, 1, 3) &&
           SonIds(clases10Reiniciada.BuscarClases(dia: DiaSemana.Lunes, desde: Hora(18), hasta: Hora(19), incluirInactivas: true), 4, 2) &&
           clases10Reiniciada.ObtenerMensajeSinResultados() == "No se encontraron clases con los criterios indicados.",
@@ -1682,7 +1686,7 @@ new ClaseRepository(carpetaRespaldo10).GuardarClases(clasesFicticias10);
 File.WriteAllText(rutaRespaldo10, "[ dañado");
 string huellaBak10 = Huella(rutaRespaldo10 + ".bak");
 var repoRespaldo10 = new ClaseRepository(carpetaRespaldo10);
-var clasesRespaldo10 = new ClaseController(repoRespaldo10);
+var clasesRespaldo10 = NuevoClaseController(repoRespaldo10);
 Comprobar(repoRespaldo10.DatosRecuperadosDelRespaldo && SonIds(clasesRespaldo10.ObtenerClasesDisponibles(), 6, 7, 5, 2, 1, 3) &&
           SonIds(clasesRespaldo10.BuscarClases("yoga", DiaSemana.Lunes), 1),
     "Con datos recuperados del respaldo las consultas funcionan");
@@ -1691,6 +1695,276 @@ Comprobar(File.ReadAllText(rutaRespaldo10) == "[ dañado" && Huella(rutaRespaldo
     "Consultar datos del respaldo no intenta guardar ni crea archivos");
 Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
     "Las consultas no crean ni modifican clases_gimnasio.json en la carpeta real");
+
+// ===================== PBI 1.4.3 =====================
+string carpeta11 = Path.Combine(carpeta, "pbi-1-4-3");
+string rutaClases11 = Path.Combine(carpeta11, "clases_gimnasio.json");
+DateTime fechaAsignacionModelo = fechaModelo.AddDays(1);
+List<HorarioClase> HorariosModelo() => Sesiones((DiaSemana.Lunes, 7, 8));
+// Entrenadores ficticios construidos directamente: el hash y la sal son textos de prueba.
+Entrenador EntrenadorFicticio(int id, string nombre, TipoEntrenador tipo = TipoEntrenador.InstructorClasesGrupales,
+    EstadoCuenta estado = EstadoCuenta.Activo) =>
+    new Entrenador(id, $"ID-{id}", nombre, "Prueba", null, new DateTime(1990, 1, 1), $"instructor{id}@buddy.com",
+        $"instructor{id}", "88881234", "hash-ficticio", "sal-ficticia", tipo, EspecialidadEntrenador.Yoga, null, 3,
+        Entrenador.RolEntrenador, estado, fechaModelo);
+ClaseGimnasio ClaseConInstructor(int id, string nombre, List<HorarioClase> horarios, int? idInstructor,
+    EstadoClase estado = EstadoClase.Activa) =>
+    new ClaseGimnasio(id, nombre, "Descripción", horarios, 10, fechaModelo, estado,
+        idInstructor, idInstructor == null ? null : fechaAsignacionModelo);
+// Bruno se guarda antes que Ana para comprobar el orden por nombre.
+new EntrenadorRepository(carpeta11).GuardarEntrenadores(new List<Entrenador> {
+    EntrenadorFicticio(2, "Bruno"), EntrenadorFicticio(1, "Ana"), EntrenadorFicticio(3, "Carla"),
+    EntrenadorFicticio(4, "Diego", TipoEntrenador.EntrenadorPersonal), EntrenadorFicticio(5, "Elena", estado: EstadoCuenta.Inactivo),
+    EntrenadorFicticio(6, "Fabián") });
+var entrenadores11 = new EntrenadorController(new EntrenadorRepository(carpeta11), usuariosFicticios);
+new ClaseRepository(carpeta11).GuardarClases(new List<ClaseGimnasio> {
+    ClaseConInstructor(1, "Spinning", Sesiones((DiaSemana.Lunes, 18, 19), (DiaSemana.Miercoles, 18, 19)), null),
+    ClaseConInstructor(2, "Zumba", new List<HorarioClase> { new(DiaSemana.Miercoles, Hora(18, 30), Hora(19, 30)) }, null),
+    ClaseConInstructor(3, "Yoga", Sesiones((DiaSemana.Lunes, 19, 20)), null),
+    ClaseConInstructor(4, "Pilates", Sesiones((DiaSemana.Lunes, 18, 19)), 1, EstadoClase.Inactiva),
+    ClaseConInstructor(5, "Funcional", Sesiones((DiaSemana.Lunes, 18, 19)), null),
+    ClaseConInstructor(6, "Crossfit", Sesiones((DiaSemana.Viernes, 7, 8)), null),
+    ClaseConInstructor(7, "Baile", Sesiones((DiaSemana.Martes, 10, 11)), 99),
+    ClaseConInstructor(8, "Estiramiento", Sesiones((DiaSemana.Jueves, 7, 8)), 5),
+    ClaseConInstructor(9, "Aeróbicos", new List<HorarioClase> {
+        new(DiaSemana.Martes, Hora(9), Hora(10)), new(DiaSemana.Viernes, Hora(7, 30), Hora(8, 30)) }, null),
+    ClaseConInstructor(10, "Box", Sesiones((DiaSemana.Sabado, 9, 10)), null) });
+var clases11 = new ClaseController(new ClaseRepository(carpeta11), entrenadores11);
+var DescribirClase = (ClaseGimnasio c) => (c.Id, c.Nombre, c.Descripcion, c.CapacidadMaxima, c.FechaCreacion, c.Estado,
+    string.Join(";", c.Horarios.Select(h => $"{h.Dia} {h.HoraInicio}-{h.HoraFin}")));
+
+Console.WriteLine("63. Modelo y compatibilidad (PBI 1.4.3)");
+Comprobar(ClaseModelo().IdInstructor == null && ClaseModelo().FechaAsignacionInstructor == null,
+    "Una clase sin instructor tiene ambos datos en null");
+var conInstructor11 = new ClaseGimnasio(1, "M", "D", HorariosModelo(), 10, fechaModelo, EstadoClase.Activa, 3, fechaAsignacionModelo);
+Comprobar(conInstructor11.IdInstructor == 3 && conInstructor11.FechaAsignacionInstructor == fechaAsignacionModelo,
+    "Una clase con instructor conserva el ID y la fecha de asignación");
+DebeFallar(() => new ClaseGimnasio(1, "M", "D", HorariosModelo(), 10, fechaModelo, EstadoClase.Activa, 0, fechaAsignacionModelo),
+    "instructor asignado no es válido", "ID de instructor 0");
+DebeFallar(() => new ClaseGimnasio(1, "M", "D", HorariosModelo(), 10, fechaModelo, EstadoClase.Activa, -1, fechaAsignacionModelo),
+    "instructor asignado no es válido", "ID de instructor negativo");
+DebeFallar(() => new ClaseGimnasio(1, "M", "D", HorariosModelo(), 10, fechaModelo, EstadoClase.Activa, 3, null),
+    "deben indicarse juntos", "Instructor sin fecha de asignación");
+DebeFallar(() => new ClaseGimnasio(1, "M", "D", HorariosModelo(), 10, fechaModelo, EstadoClase.Activa, null, fechaAsignacionModelo),
+    "deben indicarse juntos", "Fecha de asignación sin instructor");
+DebeFallar(() => new ClaseGimnasio(1, "M", "D", HorariosModelo(), 10, fechaModelo, EstadoClase.Activa, 3, fechaModelo.AddMinutes(-1)),
+    "no puede ser anterior a la fecha de creación", "Fecha de asignación anterior a la creación");
+Comprobar(new ClaseGimnasio(1, "M", "D", HorariosModelo(), 10, fechaModelo, EstadoClase.Activa, 3, fechaModelo).IdInstructor == 3,
+    "Se acepta una fecha de asignación igual a la de creación");
+DebeFallar(() => new ClaseController(new ClaseRepository(carpeta11), null!), "entrenadorController",
+    "El controlador de entrenadores es obligatorio");
+string carpetaJson11 = Path.Combine(carpeta11, "json");
+string rutaJson11 = Path.Combine(carpetaJson11, "clases_gimnasio.json");
+new ClaseRepository(carpetaJson11).GuardarClases(new List<ClaseGimnasio> { ClaseModelo(1, "Antigua") });
+string jsonSinInstructor11 = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(rutaJson11),
+    @",\s*""IdInstructor"": null,\s*""FechaAsignacionInstructor"": null", "");
+File.WriteAllText(rutaJson11, jsonSinInstructor11);
+var repoAntiguo11 = new ClaseRepository(carpetaJson11);
+ClaseGimnasio? antigua11 = repoAntiguo11.CargarClases().FirstOrDefault();
+Comprobar(!jsonSinInstructor11.Contains("Instructor") && !repoAntiguo11.DatosRecuperadosDelRespaldo &&
+          antigua11?.IdInstructor == null && antigua11?.FechaAsignacionInstructor == null && antigua11?.Nombre == "Antigua",
+    "Un JSON anterior, sin los datos del instructor, se lee con ambos en null");
+new ClaseRepository(carpetaJson11).GuardarClases(new List<ClaseGimnasio> { ClaseModelo(1, "Antigua") });
+new ClaseRepository(carpetaJson11).GuardarClases(new List<ClaseGimnasio> { ClaseModelo(1, "Antigua") });
+string jsonValido11 = File.ReadAllText(rutaJson11);
+foreach ((Func<string, string> alterar, string caso) in new (Func<string, string>, string)[] {
+    (j => j.Replace("\"IdInstructor\": null", "\"IdInstructor\": 3"), "un instructor sin fecha de asignación"),
+    (j => j.Replace("\"FechaAsignacionInstructor\": null", "\"FechaAsignacionInstructor\": \"2026-01-06T09:00:00\""),
+        "una fecha de asignación sin instructor"),
+    (j => j.Replace("\"IdInstructor\": null", "\"IdInstructor\": 0")
+           .Replace("\"FechaAsignacionInstructor\": null", "\"FechaAsignacionInstructor\": \"2026-01-06T09:00:00\""),
+        "un ID de instructor 0"),
+    (j => j.Replace("\"IdInstructor\": null", "\"IdInstructor\": 3")
+           .Replace("\"FechaAsignacionInstructor\": null", "\"FechaAsignacionInstructor\": \"2025-01-01T00:00:00\""),
+        "una fecha de asignación anterior a la creación") })
+{
+    string alterado = alterar(jsonValido11);
+    File.WriteAllText(rutaJson11, alterado);
+    var repoAlterado11 = new ClaseRepository(carpetaJson11);
+    Comprobar(alterado != jsonValido11 && repoAlterado11.CargarClases().Single().IdInstructor == null &&
+              repoAlterado11.DatosRecuperadosDelRespaldo,
+        $"Un JSON con {caso} se rechaza y se recupera el respaldo");
+}
+
+Console.WriteLine("64. Asignación válida");
+ClaseGimnasio spinningAntes11 = clases11.ObtenerClasePorId(1)!;
+DateTime antesAsignar11 = DateTime.Now;
+ClaseGimnasio spinningAna11 = clases11.AsignarInstructor(1, 1);
+DateTime despuesAsignar11 = DateTime.Now;
+Comprobar(spinningAna11.IdInstructor == 1 && spinningAna11.FechaAsignacionInstructor >= antesAsignar11 &&
+          spinningAna11.FechaAsignacionInstructor <= despuesAsignar11,
+    "Se asignan el instructor y la fecha actual");
+Comprobar(DescribirClase(spinningAna11) == DescribirClase(spinningAntes11),
+    "Se conservan el ID, nombre, descripción, capacidad, fecha de creación, estado y todos los horarios");
+Comprobar(clases11.ObtenerClasePorId(1) == spinningAna11, "La memoria contiene la clase actualizada");
+InstructorAsignado asignadoAna11 = clases11.ObtenerInstructorAsignado(1);
+Comprobar(asignadoAna11.Situacion == SituacionInstructor.Habilitado && asignadoAna11.IdInstructor == 1 &&
+          asignadoAna11.FechaAsignacion == spinningAna11.FechaAsignacionInstructor &&
+          asignadoAna11.Instructor?.NombreCompleto == "Ana Prueba" && asignadoAna11.Instructor.Tipo == TipoEntrenador.InstructorClasesGrupales,
+    "ObtenerInstructorAsignado devuelve el instructor habilitado con sus datos públicos");
+Comprobar(File.ReadAllText(rutaClases11).Contains("\"IdInstructor\": 1") &&
+          new ClaseRepository(carpeta11).CargarClases().First(c => c.Id == 1).IdInstructor == 1,
+    "La asignación se guarda en el JSON temporal");
+Comprobar(!typeof(DatosInstructor).GetProperties().Any(p => p.Name.Contains("Contrasena")) &&
+          !typeof(InstructorAsignado).GetProperties().Any(p => p.Name.Contains("Contrasena")),
+    "Los datos devueltos del instructor no incluyen el hash ni la sal de la contraseña");
+Comprobar(clases11.AsignarInstructor(5, 2).IdInstructor == 2,
+    "Se permite el mismo horario que otra clase cuando el instructor es diferente");
+Comprobar(clases11.AsignarInstructor(3, 1).IdInstructor == 1, "Se permiten horarios consecutivos del mismo instructor");
+Comprobar(clases11.ObtenerClasePorId(4)!.IdInstructor == 1 && clases11.ObtenerClasePorId(4)!.Estado == EstadoClase.Inactiva,
+    "Una clase inactiva del mismo instructor con el mismo horario no bloqueó la asignación");
+
+Console.WriteLine("65. Validaciones de la asignación");
+string huellaAntesRechazos11 = Huella(rutaClases11);
+DebeFallar(() => clases11.AsignarInstructor(999, 1), "La clase seleccionada no existe", "Clase inexistente");
+DebeFallar(() => clases11.AsignarInstructor(4, 2), "no está activa", "Clase inactiva");
+DebeFallar(() => clases11.AsignarInstructor(9, null), "Debe seleccionar un instructor", "Instructor sin seleccionar");
+DebeFallar(() => clases11.AsignarInstructor(9, 999), "El instructor seleccionado no existe", "Instructor inexistente");
+DebeFallar(() => clases11.AsignarInstructor(9, 4), "Solo un instructor de clases grupales", "Entrenador personal");
+DebeFallar(() => clases11.AsignarInstructor(9, 5), "no tiene la cuenta activa", "Instructor con la cuenta inactiva");
+DebeFallar(() => clases11.AsignarInstructor(1, 1), "ya tiene asignado a este instructor", "El mismo instructor otra vez");
+Comprobar(clases11.ObtenerClasePorId(1) == spinningAna11 && Huella(rutaClases11) == huellaAntesRechazos11,
+    "Los rechazos no cambian la memoria, el archivo ni la fecha de asignación");
+
+Console.WriteLine("66. Disponibilidad del instructor");
+DebeFallar(() => clases11.AsignarInstructor(2, 1), "imparte la clase \"Spinning\"",
+    "Se rechaza la superposición con el segundo horario de otra clase del instructor");
+Comprobar(clases11.AsignarInstructor(6, 3).IdInstructor == 3, "Se asigna un instructor sin conflictos");
+DebeFallar(() => clases11.AsignarInstructor(9, 3), "imparte la clase \"Crossfit\"",
+    "Se verifican todos los horarios: el conflicto está en el segundo horario de la clase");
+Comprobar(clases11.AsignarInstructor(2, 3).IdInstructor == 3,
+    "Una clase que coincide con la de otro instructor se asigna a un instructor libre");
+
+Console.WriteLine("67. Reasignación y retiro");
+string huellaAntesReasignar11 = Huella(rutaClases11);
+DebeFallar(() => clases11.AsignarInstructor(1, 2), "imparte la clase \"Funcional\"", "Reasignación con conflicto");
+Comprobar(clases11.ObtenerClasePorId(1) == spinningAna11 && clases11.ObtenerClasePorId(1)!.IdInstructor == 1 &&
+          Huella(rutaClases11) == huellaAntesReasignar11,
+    "Una reasignación rechazada conserva el instructor y la fecha anteriores");
+ClaseGimnasio funcionalAntes11 = clases11.ObtenerClasePorId(5)!;
+ClaseGimnasio funcionalSin11 = clases11.RetirarInstructor(5);
+Comprobar(funcionalSin11.IdInstructor == null && funcionalSin11.FechaAsignacionInstructor == null &&
+          DescribirClase(funcionalSin11) == DescribirClase(funcionalAntes11) &&
+          clases11.ObtenerInstructorAsignado(5).Situacion == SituacionInstructor.SinInstructor,
+    "Retirar deja la clase sin instructor y conserva los demás datos");
+ClaseGimnasio spinningBruno11 = clases11.AsignarInstructor(1, 2);
+Comprobar(spinningBruno11.IdInstructor == 2 && spinningBruno11.FechaAsignacionInstructor >= spinningAna11.FechaAsignacionInstructor &&
+          DescribirClase(spinningBruno11) == DescribirClase(spinningAntes11),
+    "Retirar libera los horarios y la reasignación cambia el instructor y la fecha, conservando lo demás");
+Comprobar(clases11.AsignarInstructor(5, 1).IdInstructor == 1,
+    "Al reasignar, el instructor anterior queda libre en esos horarios y se puede asignar después de retirar");
+DebeFallar(() => clases11.RetirarInstructor(9), "no tiene un instructor asignado", "Retirar de una clase sin instructor");
+DebeFallar(() => clases11.RetirarInstructor(4), "no está activa", "Retirar de una clase inactiva");
+DebeFallar(() => clases11.RetirarInstructor(999), "La clase seleccionada no existe", "Retirar de una clase inexistente");
+
+Console.WriteLine("68. Consultas de instructores");
+InstructorAsignado sinInstructor11 = clases11.ObtenerInstructorAsignado(9);
+Comprobar(sinInstructor11.Situacion == SituacionInstructor.SinInstructor && sinInstructor11.IdInstructor == null &&
+          sinInstructor11.FechaAsignacion == null && sinInstructor11.Instructor == null,
+    "Clase sin instructor: SinInstructor y datos en null");
+InstructorAsignado noRegistrado11 = clases11.ObtenerInstructorAsignado(7);
+Comprobar(noRegistrado11.Situacion == SituacionInstructor.NoRegistrado && noRegistrado11.IdInstructor == 99 &&
+          noRegistrado11.FechaAsignacion == fechaAsignacionModelo && noRegistrado11.Instructor == null,
+    "Clase con un instructor inexistente: NoRegistrado, con el ID guardado");
+InstructorAsignado inactivo11 = clases11.ObtenerInstructorAsignado(8);
+Comprobar(inactivo11.Situacion == SituacionInstructor.NoCumpleRequisitos && inactivo11.Instructor?.Estado == EstadoCuenta.Inactivo,
+    "Instructor asignado con la cuenta inactiva: NoCumpleRequisitos y se informa su estado");
+Comprobar(clases11.ObtenerInstructorAsignado(4).Situacion == SituacionInstructor.Habilitado,
+    "Se puede consultar el instructor de una clase inactiva");
+DebeFallar(() => clases11.ObtenerInstructorAsignado(999), "La clase seleccionada no existe", "Consultar una clase inexistente");
+clases11.AsignarInstructor(10, 6);
+entrenadores11.ActualizarEntrenador(6, "Fabián", "Prueba", null, new DateTime(1990, 1, 1), "instructor6@buddy.com", "instructor6",
+    "8888-1234", TipoEntrenador.EntrenadorPersonal, EspecialidadEntrenador.Yoga, null, 3);
+InstructorAsignado cambioTipo11 = clases11.ObtenerInstructorAsignado(10);
+Comprobar(cambioTipo11.Situacion == SituacionInstructor.NoCumpleRequisitos && cambioTipo11.IdInstructor == 6 &&
+          cambioTipo11.Instructor?.Tipo == TipoEntrenador.EntrenadorPersonal && clases11.ObtenerClasePorId(10)!.IdInstructor == 6,
+    "Si el instructor cambia de tipo, la asignación se conserva y se informa NoCumpleRequisitos");
+DebeFallar(() => clases11.AsignarInstructor(10, 6), "Solo un instructor de clases grupales",
+    "Un instructor que cambió de tipo no se puede volver a asignar");
+Comprobar(clases11.RetirarInstructor(10).IdInstructor == null, "Se puede retirar un instructor que ya no cumple los requisitos");
+string huellaAntesConsultas11 = Huella(rutaClases11);
+Comprobar(clases11.ObtenerInstructoresDisponibles(2).Select(i => i.NombreCompleto).SequenceEqual(new[] { "Ana Prueba" }),
+    "Disponibles excluye al actual, a quien tiene conflicto, al entrenador personal, al inactivo y al que cambió de tipo");
+Comprobar(clases11.ObtenerInstructoresDisponibles(9).Select(i => i.Id).SequenceEqual(new[] { 1, 2 }),
+    "Los instructores disponibles se ordenan por nombre completo");
+DebeFallar(() => clases11.ObtenerInstructoresDisponibles(4), "no está activa", "Disponibles de una clase inactiva");
+DebeFallar(() => clases11.ObtenerInstructoresDisponibles(999), "La clase seleccionada no existe", "Disponibles de una clase inexistente");
+Comprobar(SonIds(clases11.BuscarClases(idInstructor: 1), 5, 3) && SonIds(clases11.BuscarClases(incluirInactivas: true, idInstructor: 1), 5, 4, 3),
+    "BuscarClases filtra por instructor, con y sin clases inactivas");
+Comprobar(SonIds(clases11.BuscarClases(dia: DiaSemana.Lunes, desde: Hora(19), idInstructor: 1), 3),
+    "El filtro por instructor se combina con los demás filtros");
+Comprobar(clases11.BuscarClases(idInstructor: 999).Count == 0, "Un instructor sin clases devuelve una lista vacía");
+DebeFallar(() => clases11.BuscarClases(idInstructor: 0), "instructor seleccionado no es válido", "Filtro por instructor 0");
+DebeFallar(() => clases11.BuscarClases(idInstructor: -1), "instructor seleccionado no es válido", "Filtro por instructor negativo");
+Comprobar(SonIds(clases11.BuscarClases("spin"), 1) && SonIds(clases11.BuscarClases("zum", DiaSemana.Miercoles), 2),
+    "Las llamadas anteriores a BuscarClases siguen funcionando igual");
+Comprobar(Huella(rutaClases11) == huellaAntesConsultas11 && clases11.ObtenerClasePorId(1) == spinningBruno11,
+    "Las consultas de instructores no modifican la memoria ni el archivo");
+
+Console.WriteLine("69. Persistencia, respaldos y errores de guardado");
+var clases11Reiniciada = new ClaseController(new ClaseRepository(carpeta11), entrenadores11);
+Comprobar(clases11Reiniciada.ObtenerClasePorId(1)!.IdInstructor == 2 &&
+          clases11Reiniciada.ObtenerClasePorId(1)!.FechaAsignacionInstructor == spinningBruno11.FechaAsignacionInstructor &&
+          clases11Reiniciada.ObtenerClasePorId(5)!.IdInstructor == 1 && clases11Reiniciada.ObtenerClasePorId(10)!.IdInstructor == null &&
+          clases11Reiniciada.ObtenerInstructorAsignado(7).Situacion == SituacionInstructor.NoRegistrado,
+    "Después de reiniciar se conservan las asignaciones, sus fechas y las situaciones");
+string jsonAntesFallo11 = File.ReadAllText(rutaClases11);
+ClaseGimnasio zumbaAntes11 = clases11Reiniciada.ObtenerClasePorId(2)!;
+ClaseGimnasio spinningAntesFallo11 = clases11Reiniciada.ObtenerClasePorId(1)!;
+File.SetAttributes(rutaClases11, FileAttributes.ReadOnly);
+try
+{
+    foreach ((Action operacion, string caso) in new (Action, string)[] {
+        (() => clases11Reiniciada.AsignarInstructor(9, 1), "una asignación"),
+        (() => clases11Reiniciada.AsignarInstructor(2, 1), "una reasignación"),
+        (() => clases11Reiniciada.RetirarInstructor(1), "un retiro") })
+    {
+        try
+        {
+            operacion();
+            Comprobar(false, $"Se esperaba un error de escritura en {caso}");
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            Comprobar(clases11Reiniciada.ObtenerClasePorId(9)!.IdInstructor == null &&
+                      clases11Reiniciada.ObtenerClasePorId(2) == zumbaAntes11 &&
+                      clases11Reiniciada.ObtenerClasePorId(1) == spinningAntesFallo11 &&
+                      File.ReadAllText(rutaClases11) == jsonAntesFallo11,
+                $"Si falla el guardado en {caso}, se conservan el instructor y la fecha anteriores en memoria y en el JSON");
+        }
+    }
+}
+finally
+{
+    File.SetAttributes(rutaClases11, FileAttributes.Normal);
+}
+clases11Reiniciada.AsignarInstructor(9, 1);
+Comprobar(new ClaseController(new ClaseRepository(carpeta11), entrenadores11).ObtenerClasePorId(9)?.IdInstructor == 1,
+    "Después del error se puede reintentar y la asignación persiste");
+File.WriteAllText(rutaClases11, "[ dañado");
+var repoRespaldo11 = new ClaseRepository(carpeta11);
+var clasesRespaldo11 = new ClaseController(repoRespaldo11, entrenadores11);
+Comprobar(repoRespaldo11.DatosRecuperadosDelRespaldo && clasesRespaldo11.ObtenerInstructorAsignado(1).IdInstructor == 2 &&
+          clasesRespaldo11.ObtenerInstructoresDisponibles(9).Count > 0 && SonIds(clasesRespaldo11.BuscarClases(idInstructor: 2), 1),
+    "Con datos recuperados del respaldo las consultas de instructores funcionan");
+foreach ((Action operacion, string caso) in new (Action, string)[] {
+    (() => clasesRespaldo11.AsignarInstructor(9, 1), "asignar"),
+    (() => clasesRespaldo11.RetirarInstructor(1), "retirar") })
+{
+    try
+    {
+        operacion();
+        Comprobar(false, $"Se esperaba bloqueo de guardado al {caso} con datos del respaldo");
+    }
+    catch (InvalidOperationException)
+    {
+        Comprobar(clasesRespaldo11.ObtenerClasePorId(9)!.IdInstructor == null && clasesRespaldo11.ObtenerClasePorId(1)!.IdInstructor == 2 &&
+                  File.ReadAllText(rutaClases11) == "[ dañado",
+            $"Con datos del respaldo se bloquea {caso} y no cambia la memoria ni el archivo");
+    }
+}
+Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
+    "La asignación de instructores no crea ni modifica clases_gimnasio.json en la carpeta real");
 
 Directory.Delete(carpeta, recursive: true);
 

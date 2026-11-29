@@ -69,6 +69,19 @@ namespace Buddy.Models
         public EstadoClase Estado { get; private set; }
 
         /// <summary>
+        /// Obtiene el identificador del instructor responsable de todos los horarios
+        /// de la clase, o null si no tiene instructor asignado.
+        /// Solo se conserva el instructor actual, sin historial de instructores anteriores.
+        /// </summary>
+        public int? IdInstructor { get; private set; }
+
+        /// <summary>
+        /// Obtiene la fecha y hora en que se asignó el instructor actual,
+        /// o null si la clase no tiene instructor asignado.
+        /// </summary>
+        public DateTime? FechaAsignacionInstructor { get; private set; }
+
+        /// <summary>
         /// Inicializa una clase del gimnasio y valida que sus datos
         /// cumplan las reglas establecidas.
         /// </summary>
@@ -89,6 +102,14 @@ namespace Buddy.Models
         /// </param>
         /// <param name="fechaCreacion">Fecha y hora del registro de la clase.</param>
         /// <param name="estado">Estado registrado de la clase.</param>
+        /// <param name="idInstructor">
+        /// Identificador del instructor asignado, mayor que cero, o null si no tiene.
+        /// Los archivos JSON anteriores a este dato se leen con null.
+        /// </param>
+        /// <param name="fechaAsignacionInstructor">
+        /// Fecha de asignación del instructor, o null. Debe tener valor solo si hay
+        /// instructor asignado y no puede ser anterior a la fecha de creación.
+        /// </param>
         /// <exception cref="ArgumentOutOfRangeException">
         /// Se produce cuando el identificador es menor o igual a cero.
         /// </exception>
@@ -96,7 +117,9 @@ namespace Buddy.Models
         /// Se produce cuando el nombre o la descripción están vacíos o superan
         /// su longitud máxima, no hay horarios, alguno es null o se superponen,
         /// la capacidad está fuera del rango permitido, la fecha de creación
-        /// no está definida o el estado no es válido.
+        /// no está definida, el estado no es válido, el identificador del instructor
+        /// no es mayor que cero, solo uno de los datos del instructor tiene valor
+        /// o la fecha de asignación es anterior a la fecha de creación.
         /// </exception>
         [JsonConstructor]
         public ClaseGimnasio(
@@ -106,7 +129,9 @@ namespace Buddy.Models
             IReadOnlyList<HorarioClase> horarios,
             int capacidadMaxima,
             DateTime fechaCreacion,
-            EstadoClase estado)
+            EstadoClase estado,
+            int? idInstructor = null,
+            DateTime? fechaAsignacionInstructor = null)
         {
             if (id <= 0)
                 throw new ArgumentOutOfRangeException(nameof(id));
@@ -133,6 +158,15 @@ namespace Buddy.Models
                 throw new ArgumentException("La fecha de creación es obligatoria.", nameof(fechaCreacion));
             if (!Enum.IsDefined(estado))
                 throw new ArgumentException("El estado de la clase no es válido.", nameof(estado));
+            if (idInstructor != null && idInstructor <= 0)
+                throw new ArgumentException("El instructor asignado no es válido.", nameof(idInstructor));
+            if ((idInstructor == null) != (fechaAsignacionInstructor == null))
+                throw new ArgumentException(
+                    "El instructor y su fecha de asignación deben indicarse juntos.", nameof(fechaAsignacionInstructor));
+            if (fechaAsignacionInstructor < fechaCreacion)
+                throw new ArgumentException(
+                    "La fecha de asignación del instructor no puede ser anterior a la fecha de creación.",
+                    nameof(fechaAsignacionInstructor));
             Id = id;
             Nombre = nombre.Trim();
             Descripcion = descripcion.Trim();
@@ -140,6 +174,8 @@ namespace Buddy.Models
             CapacidadMaxima = capacidadMaxima;
             FechaCreacion = fechaCreacion;
             Estado = estado;
+            IdInstructor = idInstructor;
+            FechaAsignacionInstructor = fechaAsignacionInstructor;
         }
     }
 }
