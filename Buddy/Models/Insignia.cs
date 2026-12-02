@@ -54,7 +54,7 @@ namespace Buddy.Models
 
         /// <summary>
         /// Obtiene la cantidad requerida por la condición. Solo las insignias
-        /// por cantidad de metas cumplidas admiten un valor mayor que 1.
+        /// por cantidad de metas, cumplidas o vencidas, admiten un valor mayor que 1.
         /// </summary>
         public int Umbral { get; }
 
@@ -71,7 +71,7 @@ namespace Buddy.Models
         /// <param name="condicion">Condición que permite obtener la insignia.</param>
         /// <param name="umbral">
         /// Cantidad requerida, al menos 1. Debe ser 1 cuando la condición no es
-        /// <see cref="CondicionInsignia.MetasCumplidas"/>.
+        /// <see cref="CondicionInsignia.MetasCumplidas"/> ni <see cref="CondicionInsignia.MetasVencidas"/>.
         /// </param>
         /// <exception cref="ArgumentOutOfRangeException">
         /// Se produce cuando el identificador es menor o igual a cero.
@@ -103,9 +103,8 @@ namespace Buddy.Models
                 throw new ArgumentException("El tipo de la insignia no corresponde a su condición.");
             if (umbral < 1)
                 throw new ArgumentException("El umbral de la insignia debe ser al menos 1.");
-            if (condicion != CondicionInsignia.MetasCumplidas && umbral != 1)
-                throw new ArgumentException(
-                    "Solo las insignias por cantidad de metas cumplidas admiten un umbral mayor que 1.");
+            if (!EsPorCantidad(condicion) && umbral != 1)
+                throw new ArgumentException("Solo las insignias por cantidad de metas admiten un umbral mayor que 1.");
             Id = id;
             Tipo = tipo;
             Condicion = condicion;
@@ -123,34 +122,82 @@ namespace Buddy.Models
             CondicionInsignia.MetasCumplidas or
             CondicionInsignia.ObjetivoSuperado or
             CondicionInsignia.CumplidaAntesDeTiempo => TipoInsignia.Logro,
+            CondicionInsignia.MetasVencidas => TipoInsignia.Incumplimiento,
             _ => throw new ArgumentException("La condición de la insignia no es válida.")
         };
 
         /// <summary>
-        /// Busca la meta que permite obtener la insignia. Solo se consideran las metas cumplidas,
-        /// ordenadas por fecha de cumplimiento y luego por identificador: para una cantidad de metas
-        /// se devuelve la meta número <see cref="Umbral"/>; para las demás condiciones, la primera
-        /// meta que la cumple. Las metas en progreso y vencidas nunca son evidencia.
+        /// Busca la meta que permite obtener la insignia usando la fecha y hora actuales.
+        /// Equivale a <see cref="BuscarEvidencia(IEnumerable{MetaPersonal}, DateTime)"/> con <see cref="DateTime.Now"/>.
         /// </summary>
         /// <param name="metasUsuario">Metas del usuario, en cualquier estado.</param>
         /// <returns>La meta que sirve de evidencia, o null si la condición no se cumple.</returns>
         /// <exception cref="ArgumentNullException">Se produce cuando la lista de metas es null.</exception>
-        public MetaPersonal? BuscarEvidencia(IEnumerable<MetaPersonal> metasUsuario)
+        public MetaPersonal? BuscarEvidencia(IEnumerable<MetaPersonal> metasUsuario) =>
+            BuscarEvidencia(metasUsuario, DateTime.Now);
+
+        /// <summary>
+        /// Busca la meta que permite obtener la insignia en una fecha de referencia.
+        /// Las insignias por logro solo consideran las metas cumplidas, ordenadas por fecha de cumplimiento
+        /// y luego por identificador; las de incumplimiento solo consideran las metas vencidas en la fecha
+        /// de referencia, ordenadas por fecha límite y luego por identificador. Para una cantidad de metas
+        /// se devuelve la meta número <see cref="Umbral"/>; para las demás condiciones, la primera meta que la cumple.
+        /// </summary>
+        /// <param name="metasUsuario">Metas del usuario, en cualquier estado.</param>
+        /// <param name="referencia">Fecha utilizada para determinar qué metas están vencidas.</param>
+        /// <returns>La meta que sirve de evidencia, o null si la condición no se cumple.</returns>
+        /// <exception cref="ArgumentNullException">Se produce cuando la lista de metas es null.</exception>
+        public MetaPersonal? BuscarEvidencia(IEnumerable<MetaPersonal> metasUsuario, DateTime referencia)
         {
             ArgumentNullException.ThrowIfNull(metasUsuario);
-            List<MetaPersonal> cumplidas = metasUsuario
-                .Where(m => m.FechaCumplimiento != null)
-                .OrderBy(m => m.FechaCumplimiento)
-                .ThenBy(m => m.Id)
-                .ToList();
+            List<MetaPersonal> candidatas = Tipo == TipoInsignia.Logro
+                ? metasUsuario
+                    .Where(m => m.FechaCumplimiento != null)
+                    .OrderBy(m => m.FechaCumplimiento)
+                    .ThenBy(m => m.Id)
+                    .ToList()
+                : metasUsuario
+                    .Where(m => m.CalcularEstado(referencia) == EstadoMeta.Vencida)
+                    .OrderBy(m => m.FechaLimite.Date)
+                    .ThenBy(m => m.Id)
+                    .ToList();
             return Condicion switch
             {
-                CondicionInsignia.MetasCumplidas => cumplidas.Count >= Umbral ? cumplidas[Umbral - 1] : null,
-                CondicionInsignia.ObjetivoSuperado => cumplidas.FirstOrDefault(SuperoObjetivo),
-                CondicionInsignia.CumplidaAntesDeTiempo => cumplidas.FirstOrDefault(SeCumplioAntesDeTiempo),
+                CondicionInsignia.MetasCumplidas or CondicionInsignia.MetasVencidas =>
+                    candidatas.Count >= Umbral ? candidatas[Umbral - 1] : null,
+                CondicionInsignia.ObjetivoSuperado => candidatas.FirstOrDefault(SuperoObjetivo),
+                CondicionInsignia.CumplidaAntesDeTiempo => candidatas.FirstOrDefault(SeCumplioAntesDeTiempo),
                 _ => null
             };
         }
+
+        /// <summary>
+        /// Obtiene la fecha en que se cumplió la condición de la insignia con la meta indicada:
+        /// la fecha de cumplimiento en las de logro, y el inicio del día siguiente a la fecha límite
+        /// en las de incumplimiento. No es necesariamente el momento en que se guardó la asignación.
+        /// </summary>
+        /// <param name="evidencia">Meta que sirve de evidencia para la insignia.</param>
+        /// <param name="referencia">Fecha utilizada para comprobar que una meta está vencida.</param>
+        /// <returns>La fecha de obtención de la insignia.</returns>
+        /// <exception cref="ArgumentNullException">Se produce cuando la meta es null.</exception>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando la meta no es compatible con el tipo de insignia: una insignia por logro
+        /// requiere una meta cumplida y una de incumplimiento, una meta vencida en la fecha de referencia.
+        /// </exception>
+        public DateTime ObtenerFechaObtencion(MetaPersonal evidencia, DateTime referencia)
+        {
+            ArgumentNullException.ThrowIfNull(evidencia);
+            if (Tipo == TipoInsignia.Logro)
+                return evidencia.FechaCumplimiento
+                    ?? throw new ArgumentException("La evidencia de una insignia por logro debe ser una meta cumplida.");
+            if (evidencia.CalcularEstado(referencia) != EstadoMeta.Vencida)
+                throw new ArgumentException("La evidencia de una insignia por incumplimiento debe ser una meta vencida.");
+            return evidencia.FechaLimite.Date.AddDays(1);
+        }
+
+        // Condiciones que cuentan metas y, por eso, admiten un umbral mayor que 1.
+        private static bool EsPorCantidad(CondicionInsignia condicion) =>
+            condicion == CondicionInsignia.MetasCumplidas || condicion == CondicionInsignia.MetasVencidas;
 
         // Estrictamente más allá del objetivo: llegar exactamente no basta.
         private static bool SuperoObjetivo(MetaPersonal meta) =>

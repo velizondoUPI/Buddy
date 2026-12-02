@@ -1,8 +1,9 @@
 namespace Buddy.Models
 {
     /// <summary>
-    /// Define las condiciones que permiten obtener una insignia.
-    /// Todas se comprueban con las metas personales cumplidas del usuario.
+    /// Define las condiciones que permiten obtener una insignia. Se comprueban con las metas
+    /// personales del usuario: las de logro con las cumplidas y las de incumplimiento con las vencidas.
+    /// Los valores nuevos se agregan al final para conservar los valores numéricos existentes.
     /// </summary>
     public enum CondicionInsignia
     {
@@ -17,6 +18,11 @@ namespace Buddy.Models
         /// <summary>
         /// Haber cumplido una meta en la primera mitad de su plazo, nunca el mismo día de la fecha límite.
         /// </summary>
-        CumplidaAntesDeTiempo
+        CumplidaAntesDeTiempo,
+        /// <summary>
+        /// Tener al menos la cantidad de metas vencidas sin cumplir indicada por el umbral de la insignia.
+        /// Una meta que vence hoy aún no cuenta.
+        /// </summary>
+        MetasVencidas
     }
 }

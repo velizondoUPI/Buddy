@@ -2364,18 +2364,18 @@ MetaPersonal Retro13(int id)
 }
 
 Console.WriteLine("78. Catálogo e insignias (PBI 1.5.2)");
-Comprobar(CatalogoInsignias.Todas.Select(i => i.Id).SequenceEqual(new[] { 1, 2, 3, 4, 5 }) &&
+Comprobar(CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Logro).Select(i => i.Id).SequenceEqual(new[] { 1, 2, 3, 4, 5 }) &&
           new[] { CatalogoInsignias.PrimerLogro, CatalogoInsignias.Constancia, CatalogoInsignias.SuperacionPersonal,
               CatalogoInsignias.ObjetivoSuperado, CatalogoInsignias.AntesDeTiempo }.SequenceEqual(new[] { 1, 2, 3, 4, 5 }),
-    "El catálogo tiene las cinco insignias con los identificadores fijos del 1 al 5");
+    "El catálogo tiene las cinco insignias por logros con los identificadores fijos del 1 al 5");
 Comprobar(CatalogoInsignias.Todas.Select(i => i.Id).Distinct().Count() == CatalogoInsignias.Todas.Count,
     "Los identificadores del catálogo no se repiten");
-Comprobar(CatalogoInsignias.Todas.Select(i => (i.Condicion, i.Umbral)).SequenceEqual(new[] {
+Comprobar(CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Logro).Select(i => (i.Condicion, i.Umbral)).SequenceEqual(new[] {
               (CondicionInsignia.MetasCumplidas, 1), (CondicionInsignia.MetasCumplidas, 5), (CondicionInsignia.MetasCumplidas, 10),
               (CondicionInsignia.ObjetivoSuperado, 1), (CondicionInsignia.CumplidaAntesDeTiempo, 1) }) &&
-          CatalogoInsignias.Todas.All(i => i.Tipo == TipoInsignia.Logro && i.Tipo == Insignia.ObtenerTipo(i.Condicion)),
-    "Cada insignia tiene la condición y el umbral previstos, y su tipo corresponde a su condición");
-Comprobar(Catalogo13(4).Nombre == "Objetivo superado" && CatalogoInsignias.ObtenerPorId(6) == null &&
+          CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Logro).All(i => i.Tipo == TipoInsignia.Logro && i.Tipo == Insignia.ObtenerTipo(i.Condicion)),
+    "Cada insignia por logro tiene la condición y el umbral previstos, y su tipo corresponde a su condición");
+Comprobar(Catalogo13(4).Nombre == "Objetivo superado" && CatalogoInsignias.ObtenerPorId(9) == null &&
           CatalogoInsignias.ObtenerPorId(0) == null,
     "ObtenerPorId devuelve la insignia, o null si no existe");
 foreach ((Action intento, string caso) in new (Action, string)[] {
@@ -2385,7 +2385,7 @@ foreach ((Action intento, string caso) in new (Action, string)[] {
 {
     bool bloqueado = false;
     try { intento(); } catch (NotSupportedException) { bloqueado = true; }
-    Comprobar(bloqueado && CatalogoInsignias.Todas.Count == 5 && CatalogoInsignias.Todas[0].Id == 1,
+    Comprobar(bloqueado && CatalogoInsignias.Todas.Count == 8 && CatalogoInsignias.Todas[0].Id == 1,
         $"No se pueden {caso} elementos del catálogo, aunque se convierta a IList");
 }
 Comprobar(typeof(Insignia).GetProperties().All(p => p.SetMethod == null || !p.SetMethod.IsPublic),
@@ -2508,7 +2508,7 @@ var sinCumplir13 = Enumerable.Range(1, 10).Select(i => i % 2 == 0
     ? MetaModelo(0m, 10m, 9.99m, actualizacion: actualizacionMeta12, id: i)
     : MetaModelo(0m, 10m, 9.99m, limite: hoy.AddDays(-1), actualizacion: actualizacionMeta12, id: i)).ToList();
 Comprobar(sinCumplir13.Any(m => m.Estado == EstadoMeta.Vencida) && sinCumplir13.Any(m => m.Estado == EstadoMeta.EnProgreso) &&
-          CatalogoInsignias.Todas.All(i => i.BuscarEvidencia(sinCumplir13) == null),
+          CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Logro).All(i => i.BuscarEvidencia(sinCumplir13) == null),
     "Las metas en progreso y vencidas nunca generan insignias por logros");
 DebeFallar(() => Catalogo13(1).BuscarEvidencia(null!), "metasUsuario", "La lista de metas es obligatoria");
 
@@ -2668,6 +2668,282 @@ Comprobar(metasRespaldo85.DatosRecuperadosDelRespaldo && metasRespaldo85.Obtener
     "La evaluación bloqueada no escribe nada y las consultas siguen funcionando");
 Comprobar(!File.Exists(Path.Combine(rutaReal, "insignias_usuarios.json")),
     "Las insignias no crean insignias_usuarios.json en la carpeta real");
+
+// Pruebas del PBI 1.5.3: insignias por incumplimiento, con metas ficticias en una carpeta temporal propia.
+string carpeta14 = Path.Combine(carpeta, "pbi-1-5-3");
+Insignia pendiente14 = Catalogo13(6), mejora14 = Catalogo13(7), retomar14 = Catalogo13(8);
+// Meta sin cumplir creada en base13; está vencida si su fecha límite ya pasó.
+MetaPersonal MetaSinCumplir14(int id, DateTime limite, int usuario = 1) =>
+    new MetaPersonal(id, usuario, $"Sin cumplir {id}", "km", 0m, 10m, 4m, limite, base13, base13.AddHours(1), null);
+// Metas vencidas con fechas límite crecientes según su ID.
+List<MetaPersonal> Vencidas14(int cantidad, int primerId = 1, int usuario = 1) => Enumerable.Range(primerId, cantidad)
+    .Select(i => MetaSinCumplir14(i, base13.Date.AddDays(10 + i), usuario)).ToList();
+
+Console.WriteLine("86. Catálogo de insignias por incumplimiento (PBI 1.5.3)");
+Comprobar(CatalogoInsignias.Todas.Select(i => i.Id).SequenceEqual(Enumerable.Range(1, 8)) &&
+          new[] { CatalogoInsignias.ObjetivoPendiente, CatalogoInsignias.OportunidadDeMejora, CatalogoInsignias.MomentoDeRetomar }
+              .SequenceEqual(new[] { 6, 7, 8 }),
+    "El catálogo tiene ocho insignias con identificadores fijos; las de incumplimiento son la 6, la 7 y la 8");
+Comprobar(CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Logro).Select(i => (i.Nombre, i.Condicion, i.Umbral, i.MensajeReconocimiento))
+              .SequenceEqual(new[] {
+                  ("Primer logro", CondicionInsignia.MetasCumplidas, 1, "Completaste tu primera meta personal."),
+                  ("Constancia", CondicionInsignia.MetasCumplidas, 5, "Completaste cinco metas personales."),
+                  ("Superación personal", CondicionInsignia.MetasCumplidas, 10, "Completaste diez metas personales."),
+                  ("Objetivo superado", CondicionInsignia.ObjetivoSuperado, 1, "Superaste el valor objetivo de una meta personal."),
+                  ("Antes de tiempo", CondicionInsignia.CumplidaAntesDeTiempo, 1, "Completaste una meta en la primera mitad de su plazo.") }),
+    "Las cinco insignias por logros conservan su nombre, condición, umbral y mensaje de reconocimiento");
+Comprobar(CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Incumplimiento).Select(i => (i.Id, i.Nombre, i.Condicion, i.Umbral))
+              .SequenceEqual(new[] {
+                  (6, "Objetivo pendiente", CondicionInsignia.MetasVencidas, 1),
+                  (7, "Oportunidad de mejora", CondicionInsignia.MetasVencidas, 3),
+                  (8, "Momento de retomar", CondicionInsignia.MetasVencidas, 5) }),
+    "Las insignias por incumplimiento usan metas vencidas con umbrales 1, 3 y 5");
+Comprobar((int)TipoInsignia.Logro == 0 && (int)TipoInsignia.Incumplimiento == 1 && (int)CondicionInsignia.MetasCumplidas == 0 &&
+          (int)CondicionInsignia.ObjetivoSuperado == 1 && (int)CondicionInsignia.CumplidaAntesDeTiempo == 2 &&
+          (int)CondicionInsignia.MetasVencidas == 3,
+    "Las enumeraciones conservan sus valores y los nuevos se agregaron al final");
+foreach (TipoInsignia tipo14 in new[] { TipoInsignia.Logro, TipoInsignia.Incumplimiento })
+{
+    bool bloqueado14 = false;
+    try { ((IList<Insignia>)CatalogoInsignias.ObtenerPorTipo(tipo14)).Add(Catalogo13(1)); }
+    catch (NotSupportedException) { bloqueado14 = true; }
+    Comprobar(bloqueado14 && CatalogoInsignias.Todas.Count == 8, $"El catálogo filtrado por {tipo14} es de solo lectura");
+}
+Comprobar(Insignia.ObtenerTipo(CondicionInsignia.MetasVencidas) == TipoInsignia.Incumplimiento,
+    "La condición de metas vencidas corresponde al tipo incumplimiento");
+DebeFallar(() => NuevaInsignia(tipo: TipoInsignia.Logro, condicion: CondicionInsignia.MetasVencidas), "no corresponde a su condición",
+    "Una insignia por logro con condición de metas vencidas");
+DebeFallar(() => NuevaInsignia(tipo: TipoInsignia.Incumplimiento, condicion: CondicionInsignia.MetasCumplidas),
+    "no corresponde a su condición", "Una insignia por incumplimiento con condición de metas cumplidas");
+Comprobar(NuevaInsignia(tipo: TipoInsignia.Incumplimiento, condicion: CondicionInsignia.MetasVencidas, umbral: 3).Umbral == 3,
+    "Las insignias por cantidad de metas vencidas admiten un umbral mayor que 1");
+DebeFallar(() => NuevaInsignia(condicion: CondicionInsignia.ObjetivoSuperado, umbral: 2), "Solo las insignias por cantidad de metas",
+    "Objetivo superado sigue sin admitir un umbral mayor que 1");
+MetaPersonal cumplidaPasada14 = MetaCumplida13(20, base13, base13.AddDays(3).AddHours(5), base13.Date.AddDays(10));
+MetaPersonal vencida14 = MetaSinCumplir14(21, base13.Date.AddDays(12));
+DateTime ahora14 = DateTime.Now;
+Comprobar(Catalogo13(1).ObtenerFechaObtencion(cumplidaPasada14, ahora14) == cumplidaPasada14.FechaCumplimiento &&
+          pendiente14.ObtenerFechaObtencion(vencida14, ahora14) == base13.Date.AddDays(13),
+    "La fecha de obtención es la de cumplimiento en los logros y el día siguiente a la fecha límite en los incumplimientos");
+DebeFallar(() => Catalogo13(1).ObtenerFechaObtencion(vencida14, ahora14), "debe ser una meta cumplida",
+    "Una meta vencida no es evidencia de un logro");
+DebeFallar(() => pendiente14.ObtenerFechaObtencion(cumplidaPasada14, ahora14), "debe ser una meta vencida",
+    "Una meta cumplida con la fecha límite pasada no es evidencia de incumplimiento");
+DebeFallar(() => pendiente14.ObtenerFechaObtencion(MetaModelo(), ahora14), "debe ser una meta vencida",
+    "Una meta en progreso no es evidencia de incumplimiento");
+DebeFallar(() => pendiente14.ObtenerFechaObtencion(null!, ahora14), "evidencia", "La evidencia es obligatoria");
+
+Console.WriteLine("87. Condiciones de incumplimiento");
+MetaPersonal venceHoy14 = MetaSinCumplir14(1, hoy);
+Comprobar(pendiente14.BuscarEvidencia(new[] { venceHoy14 }, hoy.AddHours(23).AddMinutes(59)) == null &&
+          pendiente14.BuscarEvidencia(new[] { venceHoy14 }, hoy.AddDays(1))?.Id == 1,
+    "Una meta que vence hoy no cuenta hasta el día siguiente");
+Comprobar(pendiente14.BuscarEvidencia(new[] { cumplidaPasada14 }, hoy.AddYears(1)) == null,
+    "Una meta cumplida nunca genera una insignia por incumplimiento, aunque su fecha límite haya pasado");
+Comprobar(pendiente14.BuscarEvidencia(new[] { MetaModelo(), MetaModelo(0m, 10m, 5m, actualizacion: actualizacionMeta12, id: 2) }, hoy) == null,
+    "Las metas en progreso no generan insignias por incumplimiento");
+Comprobar(pendiente14.BuscarEvidencia(Vencidas14(0), hoy) == null && pendiente14.BuscarEvidencia(Vencidas14(1), hoy)?.Id == 1 &&
+          mejora14.BuscarEvidencia(Vencidas14(1), hoy) == null,
+    "Con una meta vencida se obtiene Objetivo pendiente pero no Oportunidad de mejora");
+Comprobar(mejora14.BuscarEvidencia(Vencidas14(2), hoy) == null && mejora14.BuscarEvidencia(Vencidas14(3), hoy)?.Id == 3,
+    "Oportunidad de mejora requiere tres metas vencidas y su evidencia es la tercera");
+Comprobar(retomar14.BuscarEvidencia(Vencidas14(4), hoy) == null && retomar14.BuscarEvidencia(Vencidas14(5), hoy)?.Id == 5,
+    "Momento de retomar requiere cinco metas vencidas y su evidencia es la quinta");
+var desordenadas14 = new List<MetaPersonal> {
+    MetaSinCumplir14(1, base13.Date.AddDays(30)), MetaSinCumplir14(2, base13.Date.AddDays(10)), MetaSinCumplir14(3, base13.Date.AddDays(20)) };
+Comprobar(pendiente14.BuscarEvidencia(desordenadas14, hoy)?.Id == 2 &&
+          NuevaInsignia(tipo: TipoInsignia.Incumplimiento, condicion: CondicionInsignia.MetasVencidas, umbral: 2)
+              .BuscarEvidencia(desordenadas14, hoy)?.Id == 3,
+    "Las metas vencidas se ordenan por fecha límite y no por ID");
+Comprobar(pendiente14.BuscarEvidencia(new[] {
+              MetaSinCumplir14(9, base13.Date.AddDays(15)), MetaSinCumplir14(4, base13.Date.AddDays(15)) }, hoy)?.Id == 4,
+    "Con la misma fecha límite decide el ID menor");
+Comprobar(pendiente14.BuscarEvidencia(Vencidas14(1))?.Id == 1, "La versión sin fecha de referencia usa la fecha actual");
+List<MetaPersonal> cumplidasPasadas14 = Enumerable.Range(1, 10).Select(Retro13).ToList();
+Comprobar(CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Incumplimiento).All(i => i.BuscarEvidencia(cumplidasPasadas14, hoy) == null) &&
+          CatalogoInsignias.ObtenerPorTipo(TipoInsignia.Logro).All(i => i.BuscarEvidencia(Vencidas14(10), hoy) == null),
+    "Las metas cumplidas no cuentan como incumplimientos y las vencidas no cuentan como logros");
+
+Console.WriteLine("88. Evaluación de insignias por incumplimiento");
+string carpeta88 = Path.Combine(carpeta14, "evaluacion");
+string rutaInsignias88 = Path.Combine(carpeta88, "insignias_usuarios.json");
+MetaPersonal cumplida88 = MetaCumplida13(6, base13, base13.Date.AddDays(8).AddHours(12), base13.Date.AddDays(10));
+new MetaRepository(carpeta88).GuardarMetas(Vencidas14(4).Append(MetaSinCumplir14(5, hoy)).Append(cumplida88).ToList());
+var insignias88 = new InsigniaController(new InsigniaUsuarioRepository(carpeta88), NuevoMetaController(carpeta88));
+DebeFallar(() => insignias88.EvaluarInsigniasIncumplimiento(0), "usuario seleccionado no es válido",
+    "Evaluar incumplimientos del usuario 0");
+DebeFallar(() => insignias88.EvaluarInsigniasIncumplimiento(-2), "usuario seleccionado no es válido",
+    "Evaluar incumplimientos de un usuario negativo");
+Comprobar(insignias88.EvaluarInsigniasIncumplimiento(2).Count == 0 && !File.Exists(rutaInsignias88),
+    "Un usuario sin metas vencidas no recibe insignias y no se crea el archivo");
+List<InsigniaObtenida> logros88 = insignias88.EvaluarInsignias(1);
+Comprobar(logros88.Select(n => n.Insignia.Id).SequenceEqual(new[] { 1 }),
+    "EvaluarInsignias sigue evaluando exclusivamente los logros, aunque el usuario tenga metas vencidas");
+List<InsigniaObtenida> incumplimientos88 = insignias88.EvaluarInsigniasIncumplimiento(1);
+Comprobar(incumplimientos88.Select(n => n.Insignia.Id).SequenceEqual(new[] { 6, 7 }) &&
+          incumplimientos88.All(n => n.Insignia.Tipo == TipoInsignia.Incumplimiento),
+    "EvaluarInsigniasIncumplimiento otorga solo incumplimientos; cuatro vencidas y una que vence hoy no completan cinco");
+Comprobar(incumplimientos88.Select(n => n.IdMetaOrigen).SequenceEqual(new[] { 1, 3 }) &&
+          incumplimientos88.Select(n => n.FechaObtencion).SequenceEqual(new[] { base13.Date.AddDays(12), base13.Date.AddDays(14) }),
+    "La evidencia es la meta vencida número N y la fecha de obtención es el día siguiente a su fecha límite");
+Comprobar(incumplimientos88[0].Mensaje == "Recibiste la insignia \"Objetivo pendiente\". Una de tus metas venció sin alcanzar " +
+              "el objetivo. Revisa si el plazo era realista y registra una nueva meta." &&
+          logros88[0].Mensaje == "¡Felicidades! Obtuviste la insignia \"Primer logro\". Completaste tu primera meta personal.",
+    "El mensaje de incumplimiento es informativo y el de logro no cambió");
+Comprobar(new InsigniaUsuarioRepository(carpeta88).CargarInsignias().Select(i => (i.Id, i.IdInsignia))
+              .SequenceEqual(new[] { (1, 1), (2, 6), (3, 7) }),
+    "Los incumplimientos reciben los identificadores siguientes a los logros");
+
+Console.WriteLine("89. Duplicados y reinicio de incumplimientos");
+string huella89 = Huella(rutaInsignias88), huellaBak89 = Huella(rutaInsignias88 + ".bak");
+DateTime escritura89 = File.GetLastWriteTimeUtc(rutaInsignias88);
+Comprobar(insignias88.EvaluarInsigniasIncumplimiento(1).Count == 0 && insignias88.EvaluarInsignias(1).Count == 0,
+    "Reevaluar no otorga insignias repetidas de ningún tipo");
+Comprobar(Huella(rutaInsignias88) == huella89 && Huella(rutaInsignias88 + ".bak") == huellaBak89 &&
+          File.GetLastWriteTimeUtc(rutaInsignias88) == escritura89,
+    "Una reevaluación sin novedades no escribe archivos ni modifica sus huellas");
+var insignias89 = new InsigniaController(new InsigniaUsuarioRepository(carpeta88), NuevoMetaController(carpeta88));
+Comprobar(insignias89.ObtenerInsigniasUsuario(1, TipoInsignia.Incumplimiento).Count == 2 &&
+          insignias89.EvaluarInsigniasIncumplimiento(1).Count == 0,
+    "Después de reiniciar los incumplimientos persisten y no se duplican");
+new MetaRepository(carpeta88).GuardarMetas(
+    new MetaRepository(carpeta88).CargarMetas().Append(MetaSinCumplir14(7, base13.Date.AddDays(40))).ToList());
+var insignias89Ampliado = new InsigniaController(new InsigniaUsuarioRepository(carpeta88), NuevoMetaController(carpeta88));
+Comprobar(insignias89Ampliado.EvaluarInsigniasIncumplimiento(1).Select(n => (n.Insignia.Id, n.IdMetaOrigen)).SequenceEqual(new[] { (8, 7) }),
+    "Al llegar a cinco metas vencidas solo se agrega Momento de retomar, con la quinta como evidencia");
+
+Console.WriteLine("90. Asignación retroactiva y coexistencia con logros");
+string carpeta90 = Path.Combine(carpeta14, "coexistencia");
+string rutaInsignias90 = Path.Combine(carpeta90, "insignias_usuarios.json");
+new MetaRepository(carpeta90).GuardarMetas(Enumerable.Range(1, 10).Select(Retro13)
+    .Concat(Vencidas14(5, primerId: 11))
+    .Append(MetaCumplida13(30, base13, base13.AddDays(2), base13.Date.AddDays(10), usuario: 2)).ToList());
+var insignias90 = new InsigniaController(new InsigniaUsuarioRepository(carpeta90), NuevoMetaController(carpeta90));
+List<InsigniaObtenida> incumplimientos90 = insignias90.EvaluarInsigniasIncumplimiento(1);
+List<InsigniaObtenida> logros90 = insignias90.EvaluarInsignias(1);
+Comprobar(incumplimientos90.Select(n => n.Insignia.Id).SequenceEqual(new[] { 6, 7, 8 }) &&
+          logros90.Select(n => n.Insignia.Id).SequenceEqual(new[] { 1, 2, 3, 4, 5 }),
+    "Un usuario con metas cumplidas y vencidas anteriores recibe ambos tipos de insignias, sin interferencias");
+Comprobar(incumplimientos90.Select(n => n.IdMetaOrigen).SequenceEqual(new[] { 11, 13, 15 }) && logros90.All(n => n.IdMetaOrigen <= 10),
+    "Las evidencias de incumplimiento son metas vencidas y las de logro, metas cumplidas");
+Comprobar(incumplimientos90.All(n => n.FechaObtencion == base13.Date.AddDays(11 + n.IdMetaOrigen)),
+    "Las insignias retroactivas conservan la fecha original de vencimiento");
+Comprobar(new InsigniaUsuarioRepository(carpeta90).CargarInsignias().Select(i => i.Id).SequenceEqual(Enumerable.Range(1, 8)),
+    "Los identificadores de ambos tipos son consecutivos y no se repiten");
+Comprobar(insignias90.EvaluarInsigniasIncumplimiento(2).Count == 0,
+    "Un usuario con una meta cumplida cuya fecha límite ya pasó no recibe incumplimientos");
+var insignias90Reiniciado = new InsigniaController(new InsigniaUsuarioRepository(carpeta90), NuevoMetaController(carpeta90));
+Comprobar(insignias90Reiniciado.ObtenerInsigniasUsuario(1).Count == 8 && insignias90Reiniciado.EvaluarInsignias(1).Count == 0 &&
+          insignias90Reiniciado.EvaluarInsigniasIncumplimiento(1).Count == 0,
+    "Después de reiniciar se conservan las ocho insignias sin duplicarse");
+
+Console.WriteLine("91. Compatibilidad con JSON anteriores");
+string carpeta91 = Path.Combine(carpeta14, "json-anterior");
+string rutaInsignias91 = Path.Combine(carpeta91, "insignias_usuarios.json");
+new MetaRepository(carpeta91).GuardarMetas(new List<MetaPersonal> { Retro13(1), MetaSinCumplir14(2, base13.Date.AddDays(50)) });
+// Formato escrito por el PBI 1.5.2, antes de existir las insignias por incumplimiento.
+File.WriteAllText(rutaInsignias91, "[\n  {\n    \"Id\": 1,\n    \"IdUsuario\": 1,\n    \"IdInsignia\": 1,\n    \"IdMetaOrigen\": 1,\n" +
+    $"    \"FechaObtencion\": \"{Retro13(1).FechaCumplimiento:s}\"\n  }}\n]");
+var repo91 = new InsigniaUsuarioRepository(carpeta91);
+var insignias91 = new InsigniaController(repo91, NuevoMetaController(carpeta91));
+Comprobar(!repo91.DatosRecuperadosDelRespaldo && insignias91.ObtenerInsigniasUsuario(1).Select(n => n.Insignia.Id).SequenceEqual(new[] { 1 }),
+    "Un JSON creado antes de las insignias por incumplimiento se carga sin recurrir al respaldo");
+Comprobar(insignias91.EvaluarInsignias(1).Count == 0, "Las insignias por logros ya asignadas no se duplican");
+Comprobar(insignias91.EvaluarInsigniasIncumplimiento(1).Select(n => n.Insignia.Id).SequenceEqual(new[] { 6 }) &&
+          new InsigniaUsuarioRepository(carpeta91).CargarInsignias().Select(i => i.Id).SequenceEqual(new[] { 1, 2 }),
+    "Después se agregan las insignias por incumplimiento con el identificador siguiente");
+
+Console.WriteLine("92. Consultas y filtros por tipo");
+string huella92 = Huella(rutaInsignias90);
+List<InsigniaObtenida> logrosConsulta92 = insignias90Reiniciado.ObtenerInsigniasUsuario(1, TipoInsignia.Logro);
+List<InsigniaObtenida> incumplimientosConsulta92 = insignias90Reiniciado.ObtenerInsigniasUsuario(1, TipoInsignia.Incumplimiento);
+Comprobar(logrosConsulta92.Count == 5 && logrosConsulta92.All(n => n.Insignia.Tipo == TipoInsignia.Logro) &&
+          incumplimientosConsulta92.Count == 3 && incumplimientosConsulta92.All(n => n.Insignia.Tipo == TipoInsignia.Incumplimiento),
+    "El filtro por tipo devuelve solo las insignias de ese tipo");
+List<InsigniaObtenida> todas92 = insignias90Reiniciado.ObtenerInsigniasUsuario(1);
+Comprobar(todas92.Count == 8 && todas92.Zip(todas92.Skip(1)).All(p => p.First.FechaObtencion <= p.Second.FechaObtencion),
+    "Sin filtro se obtienen todas, ordenadas por fecha de obtención");
+DebeFallar(() => insignias90Reiniciado.ObtenerInsigniasUsuario(1, (TipoInsignia)9), "tipo seleccionado no es válido",
+    "Consultar insignias con un tipo no definido");
+DebeFallar(() => insignias90Reiniciado.ObtenerCatalogo((TipoInsignia)9), "tipo seleccionado no es válido",
+    "Consultar el catálogo con un tipo no definido");
+IReadOnlyList<Insignia> catalogoIncumplimiento92 = insignias90Reiniciado.ObtenerCatalogo(TipoInsignia.Incumplimiento);
+bool catalogoFiltradoBloqueado92 = false;
+try { ((IList<Insignia>)catalogoIncumplimiento92).Clear(); } catch (NotSupportedException) { catalogoFiltradoBloqueado92 = true; }
+Comprobar(catalogoIncumplimiento92.Select(i => i.Id).SequenceEqual(new[] { 6, 7, 8 }) && catalogoFiltradoBloqueado92 &&
+          ReferenceEquals(insignias90Reiniciado.ObtenerCatalogo(), CatalogoInsignias.Todas),
+    "El catálogo filtrado devuelve las insignias del tipo y es de solo lectura");
+string carpetaSinEvaluar92 = Path.Combine(carpeta14, "sin-evaluar");
+new MetaRepository(carpetaSinEvaluar92).GuardarMetas(Vencidas14(5));
+var sinEvaluar92 = new InsigniaController(new InsigniaUsuarioRepository(carpetaSinEvaluar92), NuevoMetaController(carpetaSinEvaluar92));
+Comprobar(sinEvaluar92.ObtenerInsigniasUsuario(1, TipoInsignia.Incumplimiento).Count == 0 && sinEvaluar92.ObtenerInsigniasUsuario(1).Count == 0 &&
+          !File.Exists(Path.Combine(carpetaSinEvaluar92, "insignias_usuarios.json")) && Huella(rutaInsignias90) == huella92,
+    "Las consultas no evalúan, no asignan insignias y no escriben archivos");
+
+Console.WriteLine("93. Persistencia, respaldos y errores de incumplimientos");
+string carpeta93 = Path.Combine(carpeta14, "errores");
+string rutaInsignias93 = Path.Combine(carpeta93, "insignias_usuarios.json");
+new MetaRepository(carpeta93).GuardarMetas(Vencidas14(5));
+new InsigniaUsuarioRepository(carpeta93).GuardarInsignias(
+    new List<InsigniaUsuario> { new(1, 2, CatalogoInsignias.PrimerLogro, 50, logro13) });
+var metas93 = NuevoMetaController(carpeta93);
+var insignias93 = new InsigniaController(new InsigniaUsuarioRepository(carpeta93), metas93);
+string jsonAntesFallo93 = File.ReadAllText(rutaInsignias93);
+File.SetAttributes(rutaInsignias93, FileAttributes.ReadOnly);
+try
+{
+    insignias93.EvaluarInsigniasIncumplimiento(1);
+    Comprobar(false, "Se esperaba un error de escritura al otorgar varios incumplimientos");
+}
+catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+{
+    Comprobar(insignias93.ObtenerInsigniasUsuario(1).Count == 0 && File.ReadAllText(rutaInsignias93) == jsonAntesFallo93,
+        "Si falla el guardado de varios incumplimientos, ninguno queda en memoria ni en el JSON");
+}
+finally
+{
+    File.SetAttributes(rutaInsignias93, FileAttributes.Normal);
+}
+Comprobar(insignias93.EvaluarInsigniasIncumplimiento(1).Count == 3 &&
+          new InsigniaUsuarioRepository(carpeta93).CargarInsignias().Select(i => i.Id).SequenceEqual(new[] { 1, 2, 3, 4 }),
+    "El reintento otorga los incumplimientos con los identificadores siguientes: el fallo no consumió ninguno");
+File.WriteAllText(rutaInsignias93, "[ dañado");
+var repoRespaldo93 = new InsigniaUsuarioRepository(carpeta93);
+var insigniasRespaldo93 = new InsigniaController(repoRespaldo93, metas93);
+Comprobar(repoRespaldo93.DatosRecuperadosDelRespaldo && insigniasRespaldo93.ObtenerInsigniasUsuario(2).Count == 1,
+    "Con insignias recuperadas del respaldo las consultas funcionan");
+try
+{
+    insigniasRespaldo93.EvaluarInsigniasIncumplimiento(1);
+    Comprobar(false, "Se esperaba bloqueo de guardado al otorgar incumplimientos con datos del respaldo");
+}
+catch (InvalidOperationException)
+{
+    Comprobar(insigniasRespaldo93.ObtenerInsigniasUsuario(1).Count == 0 && File.ReadAllText(rutaInsignias93) == "[ dañado",
+        "Con insignias del respaldo se bloquea otorgar incumplimientos sin cambiar la memoria ni el archivo");
+}
+// El respaldo es una versión anterior: la meta estaba sin cumplir en el .bak y se cumplió en el archivo principal.
+string carpetaRiesgo93 = Path.Combine(carpeta93, "metas-respaldo");
+string carpetaInsigniasRiesgo93 = Path.Combine(carpetaRiesgo93, "insignias");
+DateTime ayer93 = hoy.AddDays(-1);
+new MetaRepository(carpetaRiesgo93).GuardarMetas(new List<MetaPersonal> {
+    new(1, 1, "Riesgo", "km", 0m, 10m, 0m, ayer93, base13, null, null) });
+new MetaRepository(carpetaRiesgo93).GuardarMetas(new List<MetaPersonal> {
+    new(1, 1, "Riesgo", "km", 0m, 10m, 10m, ayer93, base13, ayer93.AddHours(20), ayer93.AddHours(20)) });
+File.WriteAllText(Path.Combine(carpetaRiesgo93, "metas_personales.json"), "[ dañado");
+var metasRiesgo93 = NuevoMetaController(carpetaRiesgo93);
+var insigniasRiesgo93 = new InsigniaController(new InsigniaUsuarioRepository(carpetaInsigniasRiesgo93), metasRiesgo93);
+Comprobar(metasRiesgo93.DatosRecuperadosDelRespaldo && metasRiesgo93.ObtenerMetaPorId(1)?.Estado == EstadoMeta.Vencida,
+    "En el respaldo, una meta cumplida en el archivo principal aparece vencida");
+DebeFallarOperacion(() => insigniasRiesgo93.EvaluarInsigniasIncumplimiento(1), "copia de respaldo",
+    "Con metas del respaldo no se evalúan incumplimientos");
+DebeFallarOperacion(() => insigniasRiesgo93.EvaluarInsignias(1), "copia de respaldo",
+    "Con metas del respaldo tampoco se evalúan logros");
+Comprobar(insigniasRiesgo93.ObtenerInsigniasUsuario(1).Count == 0 &&
+          !File.Exists(Path.Combine(carpetaInsigniasRiesgo93, "insignias_usuarios.json")),
+    "La evaluación bloqueada no otorga una insignia falsa ni escribe archivos");
+Comprobar(!File.Exists(Path.Combine(rutaReal, "insignias_usuarios.json")) && !File.Exists(Path.Combine(rutaReal, "metas_personales.json")),
+    "Las pruebas no crean insignias_usuarios.json ni metas_personales.json en la carpeta real");
 
 Directory.Delete(carpeta, recursive: true);
 

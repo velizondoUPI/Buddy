@@ -19,13 +19,19 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 63–69 | 1.4.3 Asignación de instructores a clases | 71 |
 | 70–77 | 1.5.1 Registro y seguimiento de metas personales | 128 |
 | 78–85 | 1.5.2 Asignación de insignias por logros | 92 |
-| **Total** | | **789** |
+| 86–93 | 1.5.3 Asignación de insignias por incumplimiento | 62 |
+| **Total** | | **851** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 788.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 850.
 
 Las secciones 78–85 siembran metas cumplidas en el pasado para probar la asignación
 retroactiva, el orden de la evidencia y la insignia "Antes de tiempo".
+Las secciones 86–93 siembran metas vencidas, porque `RegistrarMeta` no acepta fechas límite pasadas.
+
+Desde el PBI 1.5.3 el catálogo tiene ocho insignias. En las secciones 78 y 80 se adaptaron
+5 comprobaciones (7 ejecuciones) para que se refieran solo a las insignias por logros;
+sus resultados esperados no cambiaron.
 
 Las secciones 70–77 usan usuarios ficticios. Las metas vencidas o que vencen hoy
 se siembran en el JSON temporal, porque `RegistrarMeta` solo acepta fechas límite futuras.
@@ -57,6 +63,10 @@ sus comprobaciones y resultados esperados no cambiaron.
 - Las insignias no se asignan solas: durante la migración a Blazor habrá que invocar
   `EvaluarInsignias` después de actualizar una meta y reintentar si falla el guardado
   (la evaluación es retroactiva y no duplica insignias).
+- Una meta vence sin que el usuario haga nada: en Blazor habrá que invocar
+  `EvaluarInsigniasIncumplimiento` al iniciar sesión o mediante una tarea diaria.
+  La fecha de obtención es el momento en que se cumplió la condición (el día siguiente
+  a la fecha límite), no el momento en que se guardó la asignación.
 - Las metas triviales (por ejemplo, de 0 a 0,01) también otorgan insignias.
 - Las insignias y sus identificadores se calculan con los datos en memoria; la concurrencia
   entre sesiones deberá revisarse durante la migración a Blazor.
