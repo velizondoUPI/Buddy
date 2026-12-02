@@ -18,10 +18,14 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 56–62 | 1.4.2 Consulta de clases disponibles | 53 |
 | 63–69 | 1.4.3 Asignación de instructores a clases | 71 |
 | 70–77 | 1.5.1 Registro y seguimiento de metas personales | 128 |
-| **Total** | | **697** |
+| 78–85 | 1.5.2 Asignación de insignias por logros | 92 |
+| **Total** | | **789** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 696.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 788.
+
+Las secciones 78–85 siembran metas cumplidas en el pasado para probar la asignación
+retroactiva, el orden de la evidencia y la insignia "Antes de tiempo".
 
 Las secciones 70–77 usan usuarios ficticios. Las metas vencidas o que vencen hoy
 se siembran en el JSON temporal, porque `RegistrarMeta` solo acepta fechas límite futuras.
@@ -50,6 +54,14 @@ sus comprobaciones y resultados esperados no cambiaron.
   y la fecha de la última actualización.
 - Los duplicados y el siguiente identificador de las metas se calculan con los datos en
   memoria; la concurrencia entre sesiones deberá revisarse durante la migración a Blazor.
+- Las insignias no se asignan solas: durante la migración a Blazor habrá que invocar
+  `EvaluarInsignias` después de actualizar una meta y reintentar si falla el guardado
+  (la evaluación es retroactiva y no duplica insignias).
+- Las metas triviales (por ejemplo, de 0 a 0,01) también otorgan insignias.
+- Las insignias y sus identificadores se calculan con los datos en memoria; la concurrencia
+  entre sesiones deberá revisarse durante la migración a Blazor.
+- Un `insignias_usuarios.json` con duplicados impide cargar las insignias aunque exista un
+  respaldo válido, porque `RepositorioJson` solo usa el respaldo cuando el archivo no puede leerse.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
   por un bloqueo del archivo; basta con volver a ejecutar.

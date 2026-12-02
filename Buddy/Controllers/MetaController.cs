@@ -70,6 +70,12 @@ namespace Buddy.Controllers
         }
 
         /// <summary>
+        /// Indica si las metas se recuperaron desde la copia de respaldo porque el archivo
+        /// principal no pudo leerse. En ese caso los datos pueden estar incompletos.
+        /// </summary>
+        public bool DatosRecuperadosDelRespaldo => repositorio.DatosRecuperadosDelRespaldo;
+
+        /// <summary>
         /// Registra una nueva meta personal en progreso, con el valor actual igual al inicial.
         /// Si el guardado falla, la meta no queda en memoria y su identificador no se consume.
         /// </summary>
