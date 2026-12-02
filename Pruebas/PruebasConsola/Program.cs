@@ -1966,6 +1966,369 @@ foreach ((Action operacion, string caso) in new (Action, string)[] {
 Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
     "La asignación de instructores no crea ni modifica clases_gimnasio.json en la carpeta real");
 
+// Pruebas del PBI 1.5.1 con usuarios ficticios (usuariosPrueba) y una carpeta temporal propia.
+string carpeta12 = Path.Combine(carpeta, "pbi-1-5-1");
+string rutaMetas12 = Path.Combine(carpeta12, "metas_personales.json");
+string rutaMetasReal = Path.Combine(rutaReal, "metas_personales.json");
+DateTime creacionMeta12 = hoy.AddDays(-30).AddHours(9);
+DateTime actualizacionMeta12 = creacionMeta12.AddDays(1);
+// Metas construidas directamente para probar el modelo y sembrar el JSON con fechas pasadas.
+MetaPersonal MetaModelo(decimal inicial = 2m, decimal objetivo = 10m, decimal? actual = null, DateTime? limite = null,
+    DateTime? actualizacion = null, DateTime? cumplimiento = null, int id = 1, int usuario = 1, string descripcion = "Correr",
+    string unidad = "km", DateTime? creacion = null) =>
+    new MetaPersonal(id, usuario, descripcion, unidad, inicial, objetivo, actual ?? inicial, limite ?? hoy.AddDays(10),
+        creacion ?? creacionMeta12, actualizacion, cumplimiento);
+MetaPersonal MetaConValor(decimal inicial, decimal objetivo, decimal actual)
+{
+    bool alcanzada = MetaModelo(inicial, objetivo).AlcanzaObjetivo(actual);
+    return MetaModelo(inicial, objetivo, actual, actualizacion: actualizacionMeta12,
+        cumplimiento: alcanzada ? actualizacionMeta12 : null);
+}
+MetaController NuevoMetaController(string carpetaMetas) =>
+    new MetaController(new MetaRepository(carpetaMetas), id => usuariosPrueba.GetValueOrDefault(id));
+bool SonMetas(IEnumerable<MetaPersonal> lista, params int[] ids) => lista.Select(m => m.Id).SequenceEqual(ids);
+
+Console.WriteLine("70. Modelo y JSON de metas personales (PBI 1.5.1)");
+var normalizada12 = MetaModelo(descripcion: "  Correr   10   km  ", unidad: " km ", limite: hoy.AddDays(10).AddHours(15));
+Comprobar(normalizada12.Descripcion == "Correr 10 km" && normalizada12.UnidadMedida == "km",
+    "La descripción y la unidad se guardan sin espacios sobrantes");
+Comprobar(normalizada12.FechaLimite == hoy.AddDays(10), "La fecha límite se guarda sin componente de hora");
+Comprobar(MetaModelo().Sentido == SentidoMeta.Ascendente && MetaModelo(80m, 70m).Sentido == SentidoMeta.Descendente,
+    "El sentido se deduce comparando el objetivo con el valor inicial");
+Comprobar(MetaModelo().Estado == EstadoMeta.EnProgreso && MetaModelo().PorcentajeCumplimiento == 0m,
+    "Una meta sin actualizaciones está en progreso con 0 %");
+DebeFallar(() => MetaModelo(usuario: 0), "pertenecer a un usuario", "Usuario 0 en el modelo");
+DebeFallar(() => MetaModelo(descripcion: "   "), "descripción de la meta es obligatoria", "Descripción vacía en el modelo");
+DebeFallar(() => MetaModelo(descripcion: new string('a', 201)), "no puede superar 200", "Descripción de 201 caracteres en el modelo");
+DebeFallar(() => MetaModelo(unidad: ""), "unidad de medida es obligatoria", "Unidad vacía en el modelo");
+DebeFallar(() => MetaModelo(unidad: new string('k', 21)), "no puede superar 20", "Unidad de 21 caracteres en el modelo");
+DebeFallar(() => MetaModelo(inicial: -1m), "valor inicial debe estar entre 0 y 1000000", "Valor inicial negativo en el modelo");
+DebeFallar(() => MetaModelo(objetivo: 1000000.01m), "valor objetivo debe estar entre", "Valor objetivo mayor al máximo en el modelo");
+DebeFallar(() => MetaModelo(actual: 2.001m, actualizacion: actualizacionMeta12), "valor actual admite como máximo 2 decimales",
+    "Valor actual con tres decimales en el modelo");
+DebeFallar(() => MetaModelo(objetivo: 2m), "distinto del valor inicial", "Objetivo igual al valor inicial en el modelo");
+DebeFallar(() => MetaModelo(creacion: default(DateTime)), "fecha de creación es obligatoria", "Fecha de creación sin definir");
+DebeFallar(() => MetaModelo(limite: creacionMeta12.AddDays(-1)), "fecha límite no puede ser anterior",
+    "Fecha límite anterior al día de creación");
+Comprobar(MetaModelo(limite: creacionMeta12.Date).FechaLimite == creacionMeta12.Date,
+    "Se acepta una fecha límite igual al día de creación");
+DebeFallar(() => MetaModelo(actual: 5m), "conservar su valor inicial", "Valor actual distinto del inicial sin actualizaciones");
+DebeFallar(() => MetaModelo(actual: 5m, actualizacion: creacionMeta12.AddMinutes(-1)), "actualización no puede ser anterior",
+    "Actualización anterior a la creación");
+DebeFallar(() => MetaModelo(actual: 5m, limite: hoy, actualizacion: hoy.AddDays(1)), "posterior a la fecha límite",
+    "Actualización posterior al día de la fecha límite");
+Comprobar(MetaModelo(actual: 5m, limite: hoy, actualizacion: hoy.AddHours(23).AddMinutes(59)).ValorActual == 5m,
+    "Se acepta una actualización al final del día de la fecha límite");
+DebeFallar(() => MetaModelo(actual: 10m, actualizacion: actualizacionMeta12), "no coincide con el valor alcanzado",
+    "Objetivo alcanzado sin fecha de cumplimiento");
+DebeFallar(() => MetaModelo(actual: 5m, actualizacion: actualizacionMeta12, cumplimiento: actualizacionMeta12),
+    "no coincide con el valor alcanzado", "Fecha de cumplimiento sin alcanzar el objetivo");
+DebeFallar(() => MetaModelo(actual: 10m, actualizacion: actualizacionMeta12, cumplimiento: actualizacionMeta12.AddHours(1)),
+    "coincidir con la última actualización", "Fecha de cumplimiento distinta de la última actualización");
+Comprobar(MetaModelo(0m, 1000000m).ValorObjetivo == 1000000m && MetaModelo(0.01m, 999999.99m).ValorInicial == 0.01m,
+    "Se aceptan los valores límite y dos decimales");
+string carpetaJson12 = Path.Combine(carpeta12, "json");
+string rutaJson12 = Path.Combine(carpetaJson12, "metas_personales.json");
+var metaJson12 = MetaModelo(1.5m, 10.25m, 4.75m, actualizacion: actualizacionMeta12);
+new MetaRepository(carpetaJson12).GuardarMetas(new List<MetaPersonal> { metaJson12 });
+new MetaRepository(carpetaJson12).GuardarMetas(new List<MetaPersonal> { metaJson12 });
+string jsonValido12 = File.ReadAllText(rutaJson12);
+Comprobar(!jsonValido12.Contains("Sentido") && !jsonValido12.Contains("Porcentaje") && !jsonValido12.Contains("\"Estado\"") &&
+          jsonValido12.Contains("\"ValorActual\": 4.75"),
+    "Las propiedades calculadas (sentido, porcentaje y estado) no se almacenan en el JSON");
+MetaPersonal? leida12 = new MetaRepository(carpetaJson12).CargarMetas().FirstOrDefault();
+Comprobar(leida12 != null && leida12.ValorInicial == 1.5m && leida12.ValorObjetivo == 10.25m && leida12.ValorActual == 4.75m &&
+          leida12.FechaCreacion == creacionMeta12 && leida12.FechaUltimaActualizacion == actualizacionMeta12 &&
+          leida12.PorcentajeCumplimiento == 37.1m,
+    "El JSON conserva los valores decimales y las fechas");
+foreach ((Func<string, string> alterar, string caso) in new (Func<string, string>, string)[] {
+    (j => j.Replace("\"IdUsuario\": 1", "\"IdUsuario\": 0"), "un usuario 0"),
+    (j => j.Replace("\"ValorObjetivo\": 10.25", "\"ValorObjetivo\": 1.5"), "el objetivo igual al valor inicial"),
+    (j => j.Replace("\"ValorActual\": 4.75", "\"ValorActual\": 4.755"), "un valor con tres decimales"),
+    (j => j.Replace("\"ValorObjetivo\": 10.25", "\"ValorObjetivo\": 1000001"), "un valor fuera de rango"),
+    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaUltimaActualizacion\": \"[^\"]+\"",
+        "\"FechaUltimaActualizacion\": null"), "un valor actual distinto del inicial sin actualizaciones"),
+    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaUltimaActualizacion\": \"[^\"]+\"",
+        $"\"FechaUltimaActualizacion\": \"{hoy.AddDays(11):s}\""), "una actualización posterior a la fecha límite"),
+    (j => j.Replace("\"FechaCumplimiento\": null", $"\"FechaCumplimiento\": \"{actualizacionMeta12:s}\""),
+        "una fecha de cumplimiento sin alcanzar el objetivo"),
+    (j => j.Replace("\"ValorActual\": 4.75", "\"ValorActual\": 10.25"), "el objetivo alcanzado sin fecha de cumplimiento"),
+    (j => j.Replace("\"ValorActual\": 4.75", "\"ValorActual\": 10.25")
+           .Replace("\"FechaCumplimiento\": null", $"\"FechaCumplimiento\": \"{actualizacionMeta12.AddHours(1):s}\""),
+        "una fecha de cumplimiento distinta de la última actualización") })
+{
+    string alterado12 = alterar(jsonValido12);
+    File.WriteAllText(rutaJson12, alterado12);
+    var repoAlterado12 = new MetaRepository(carpetaJson12);
+    List<MetaPersonal> recuperadas12 = repoAlterado12.CargarMetas();
+    Comprobar(alterado12 != jsonValido12 && repoAlterado12.DatosRecuperadosDelRespaldo &&
+              recuperadas12.Count == 1 && recuperadas12[0].ValorActual == 4.75m,
+        $"Un JSON con {caso} se rechaza y se recuperan las metas del respaldo");
+}
+
+Console.WriteLine("71. Registro válido de metas");
+DebeFallar(() => new MetaController(null!, id => usuariosPrueba.GetValueOrDefault(id)), "repositorio",
+    "El repositorio de metas es obligatorio");
+DebeFallar(() => new MetaController(new MetaRepository(carpeta12), null!), "buscarUsuario",
+    "La búsqueda de usuarios es obligatoria");
+DebeFallar(() => new MetaController((UsuarioController)null!), "usuarioController",
+    "El controlador de usuarios es obligatorio");
+var metas12 = NuevoMetaController(carpeta12);
+MetaPersonal correr12 = metas12.RegistrarMeta(1, "  Correr   10   km ", " km ", 2m, 10m, hoy.AddDays(30).AddHours(18));
+Comprobar(correr12.Id == 1 && correr12.IdUsuario == 1 && correr12.Descripcion == "Correr 10 km" && correr12.UnidadMedida == "km",
+    "La primera meta recibe el ID 1 con la descripción y la unidad normalizadas");
+Comprobar(correr12.ValorActual == 2m && correr12.FechaUltimaActualizacion == null && correr12.FechaCumplimiento == null &&
+          correr12.Estado == EstadoMeta.EnProgreso && correr12.PorcentajeCumplimiento == 0m,
+    "Una meta nueva empieza en progreso, con el valor inicial y sin actualizaciones");
+Comprobar(correr12.FechaLimite == hoy.AddDays(30) && correr12.FechaCreacion.Date == hoy,
+    "La fecha límite se guarda sin hora y la fecha de creación es la actual");
+MetaPersonal peso12 = metas12.RegistrarMeta(1, "Bajar de peso", "kg", 80m, 70m, hoy.AddDays(60));
+Comprobar(peso12.Id == 2 && peso12.Sentido == SentidoMeta.Descendente, "Se registra una meta descendente con el ID siguiente");
+MetaPersonal otroUsuario12 = metas12.RegistrarMeta(2, "correr 10 KM", "km", 0m, 10m, hoy.AddDays(1).AddHours(1));
+Comprobar(otroUsuario12.Id == 3 && otroUsuario12.FechaLimite == hoy.AddDays(1),
+    "Otro usuario puede registrar la misma descripción y la fecha límite de mañana es válida");
+MetaPersonal plazoMaximo12 = metas12.RegistrarMeta(2, "Plancha", "segundos", 30m, 120m, hoy.AddYears(2).AddHours(23));
+Comprobar(plazoMaximo12.FechaLimite == hoy.AddYears(2),
+    "Se acepta una fecha límite exactamente 2 años después de hoy, sin importar la hora");
+Comprobar(File.Exists(rutaMetas12), "Las metas se guardan en metas_personales.json de la carpeta temporal");
+metas12 = NuevoMetaController(carpeta12);
+MetaPersonal? correrReiniciada12 = metas12.ObtenerMetaPorId(1);
+Comprobar(correrReiniciada12 != null && correrReiniciada12.Descripcion == correr12.Descripcion &&
+          correrReiniciada12.ValorInicial == 2m && correrReiniciada12.ValorObjetivo == 10m &&
+          correrReiniciada12.FechaLimite == correr12.FechaLimite && correrReiniciada12.FechaCreacion == correr12.FechaCreacion &&
+          metas12.ObtenerMetaPorId(4)?.ValorInicial == 30m,
+    "Después de reiniciar se conservan las metas registradas");
+MetaPersonal abdominales12 = metas12.RegistrarMeta(1, "Abdominales", "repeticiones", 10m, 50m, hoy.AddDays(20));
+Comprobar(abdominales12.Id == 5, "Después de reiniciar el ID continúa desde el mayor guardado");
+
+Console.WriteLine("72. Validaciones del registro de metas");
+MetaPersonal Registrar12(int? usuario = 1, string descripcion = "Nadar", string unidad = "m", decimal inicial = 0m,
+    decimal objetivo = 500m, DateTime? limite = null) =>
+    metas12.RegistrarMeta(usuario, descripcion, unidad, inicial, objetivo, limite ?? hoy.AddDays(20));
+string huellaAntesRechazos12 = Huella(rutaMetas12);
+DebeFallar(() => Registrar12(usuario: null), "Debe seleccionar un usuario", "Usuario sin seleccionar");
+DebeFallar(() => Registrar12(usuario: 0), "usuario seleccionado no es válido", "Usuario con ID 0");
+DebeFallar(() => Registrar12(usuario: -3), "usuario seleccionado no es válido", "Usuario con ID negativo");
+DebeFallar(() => Registrar12(usuario: 99), "usuario seleccionado no existe", "Usuario inexistente");
+DebeFallar(() => Registrar12(limite: hoy.AddHours(23).AddMinutes(59)), "posterior a hoy",
+    "Fecha límite de hoy, aunque tenga una hora posterior");
+DebeFallar(() => Registrar12(limite: hoy.AddDays(-1)), "posterior a hoy", "Fecha límite pasada");
+DebeFallar(() => Registrar12(limite: hoy.AddYears(2).AddDays(1)), "no puede superar 2 años", "Fecha límite mayor a 2 años");
+DebeFallar(() => Registrar12(descripcion: "   "), "descripción de la meta es obligatoria", "Descripción vacía");
+DebeFallar(() => Registrar12(descripcion: null!), "descripción de la meta es obligatoria", "Descripción null");
+DebeFallar(() => Registrar12(descripcion: new string('a', 201)), "no puede superar 200", "Descripción de 201 caracteres");
+DebeFallar(() => Registrar12(unidad: " "), "unidad de medida es obligatoria", "Unidad vacía");
+DebeFallar(() => Registrar12(unidad: new string('k', 21)), "no puede superar 20", "Unidad de 21 caracteres");
+DebeFallar(() => Registrar12(inicial: -0.01m), "valor inicial debe estar entre", "Valor inicial negativo");
+DebeFallar(() => Registrar12(objetivo: 1000000.01m), "valor objetivo debe estar entre", "Valor objetivo mayor al máximo");
+DebeFallar(() => Registrar12(inicial: 1.234m), "valor inicial admite como máximo 2 decimales", "Valor inicial con tres decimales");
+DebeFallar(() => Registrar12(inicial: 500m), "distinto del valor inicial", "Objetivo igual al valor inicial");
+DebeFallar(() => Registrar12(descripcion: "  CORRER   10 km "), "ya tiene una meta en progreso",
+    "Descripción duplicada con otras mayúsculas y espacios adicionales");
+DebeFallar(() => Registrar12(usuario: null, descripcion: ""), "Debe seleccionar un usuario",
+    "El usuario se valida antes que la descripción");
+DebeFallar(() => Registrar12(descripcion: "", limite: hoy), "posterior a hoy", "La fecha límite se valida antes que la descripción");
+DebeFallar(() => Registrar12(descripcion: "", inicial: -1m), "descripción de la meta es obligatoria",
+    "La descripción se valida antes que los valores");
+DebeFallar(() => Registrar12(descripcion: "Correr 10 km", inicial: -1m), "valor inicial",
+    "Los valores se validan antes que el duplicado");
+Comprobar(Huella(rutaMetas12) == huellaAntesRechazos12 && metas12.ObtenerMetasPorUsuario(1).Count == 3,
+    "Los registros rechazados no modifican la memoria ni el archivo");
+MetaPersonal tilde12 = Registrar12(descripcion: "Abdóminales");
+Comprobar(tilde12.Id == 6, "Una descripción que solo difiere en las tildes se permite y los rechazos no consumen IDs");
+
+Console.WriteLine("73. Porcentaje de cumplimiento");
+Comprobar(MetaConValor(2m, 10m, 6m).PorcentajeCumplimiento == 50m, "Ascendente: de 2 a 10 km con 6 km da 50 %");
+Comprobar(MetaConValor(80m, 70m, 75m).PorcentajeCumplimiento == 50m, "Descendente: de 80 a 70 kg con 75 kg da 50 %");
+Comprobar(MetaConValor(5m, 10m, 3m).PorcentajeCumplimiento == 0m, "Un retroceso por debajo del inicial en una meta ascendente da 0 %");
+Comprobar(MetaConValor(80m, 70m, 82m).PorcentajeCumplimiento == 0m, "Un retroceso por encima del inicial en una meta descendente da 0 %");
+Comprobar(MetaConValor(0m, 3m, 1m).PorcentajeCumplimiento == 33.3m &&
+          MetaConValor(1000000m, 0m, 999999.99m).PorcentajeCumplimiento == 0m,
+    "El porcentaje se trunca a un decimal");
+Comprobar(MetaConValor(0m, 10000m, 9999.99m).PorcentajeCumplimiento == 99.9m &&
+          MetaConValor(100m, 0m, 0.01m).PorcentajeCumplimiento == 99.9m,
+    "Una meta casi cumplida muestra 99,9 % y no 100 %");
+MetaPersonal exactaAsc12 = MetaConValor(2m, 10m, 10m), exactaDesc12 = MetaConValor(80m, 70m, 70m);
+Comprobar(exactaAsc12.PorcentajeCumplimiento == 100m && exactaDesc12.PorcentajeCumplimiento == 100m &&
+          exactaAsc12.Estado == EstadoMeta.Cumplida && exactaDesc12.Estado == EstadoMeta.Cumplida,
+    "Alcanzar exactamente el objetivo da 100 % en ambos sentidos");
+MetaPersonal superadaAsc12 = MetaConValor(2m, 10m, 12m), superadaDesc12 = MetaConValor(80m, 70m, 68m);
+Comprobar(superadaAsc12.PorcentajeCumplimiento == 100m && superadaAsc12.ValorActual == 12m &&
+          superadaDesc12.PorcentajeCumplimiento == 100m && superadaDesc12.ValorActual == 68m,
+    "Superar el objetivo conserva el valor real y limita el porcentaje a 100 %");
+
+Console.WriteLine("74. Actualización del progreso y cumplimiento");
+MetaPersonal avance12 = metas12.ActualizarProgreso(1, 6m);
+Comprobar(avance12.ValorActual == 6m && avance12.PorcentajeCumplimiento == 50m && avance12.Estado == EstadoMeta.EnProgreso &&
+          avance12.FechaUltimaActualizacion?.Date == hoy && avance12.FechaCumplimiento == null,
+    "Un avance actualiza el valor, el porcentaje y la fecha de actualización");
+MetaPersonal retroceso12 = metas12.ActualizarProgreso(1, 4m);
+Comprobar(retroceso12.ValorActual == 4m && retroceso12.PorcentajeCumplimiento == 25m && retroceso12.Estado == EstadoMeta.EnProgreso,
+    "Se permite un retroceso mientras la meta está en progreso");
+MetaPersonal mismoValor12 = metas12.ActualizarProgreso(1, 4m);
+Comprobar(mismoValor12.PorcentajeCumplimiento == retroceso12.PorcentajeCumplimiento &&
+          mismoValor12.FechaUltimaActualizacion > retroceso12.FechaUltimaActualizacion,
+    "Actualizar con el mismo valor conserva el porcentaje y actualiza la fecha");
+Comprobar(mismoValor12.ValorInicial == 2m && mismoValor12.ValorObjetivo == 10m && mismoValor12.IdUsuario == 1 &&
+          mismoValor12.Descripcion == correr12.Descripcion && mismoValor12.UnidadMedida == "km" &&
+          mismoValor12.FechaLimite == correr12.FechaLimite && mismoValor12.FechaCreacion == correr12.FechaCreacion,
+    "Las actualizaciones no cambian el valor inicial, el objetivo ni los demás datos");
+string huellaAntesActualizar12 = Huella(rutaMetas12);
+DebeFallar(() => metas12.ActualizarProgreso(0, 5m), "meta seleccionada no es válida", "Actualizar con ID 0");
+DebeFallar(() => metas12.ActualizarProgreso(-1, 5m), "meta seleccionada no es válida", "Actualizar con ID negativo");
+DebeFallar(() => metas12.ActualizarProgreso(999, 5m), "meta seleccionada no existe", "Actualizar una meta inexistente");
+DebeFallar(() => metas12.ActualizarProgreso(1, -1m), "valor actual debe estar entre", "Valor actual negativo");
+DebeFallar(() => metas12.ActualizarProgreso(1, 5.555m), "valor actual admite como máximo 2 decimales", "Valor actual con tres decimales");
+Comprobar(metas12.ObtenerMetaPorId(1) == mismoValor12 && Huella(rutaMetas12) == huellaAntesActualizar12,
+    "Las actualizaciones rechazadas no modifican la memoria ni el archivo");
+MetaPersonal superada12 = metas12.ActualizarProgreso(1, 12m);
+Comprobar(superada12.ValorActual == 12m && superada12.PorcentajeCumplimiento == 100m && superada12.Estado == EstadoMeta.Cumplida &&
+          superada12.FechaCumplimiento != null && superada12.FechaCumplimiento == superada12.FechaUltimaActualizacion,
+    "Superar el objetivo cumple la meta, conserva el valor real y la fecha de cumplimiento coincide con la actualización");
+MetaPersonal pesoCumplido12 = metas12.ActualizarProgreso(2, 70m);
+Comprobar(pesoCumplido12.Estado == EstadoMeta.Cumplida && pesoCumplido12.PorcentajeCumplimiento == 100m,
+    "Una meta descendente se cumple al llegar exactamente al objetivo");
+string huellaCumplida12 = Huella(rutaMetas12);
+DebeFallar(() => metas12.ActualizarProgreso(1, 5m), "ya fue cumplida", "Una meta cumplida no admite retrocesos");
+DebeFallar(() => metas12.ActualizarProgreso(1, 20m), "ya fue cumplida", "Una meta cumplida no admite avances");
+DebeFallar(() => metas12.ActualizarProgreso(1, -1m), "ya fue cumplida", "El estado se valida antes que el valor");
+Comprobar(metas12.ObtenerMetaPorId(1) == superada12 && Huella(rutaMetas12) == huellaCumplida12,
+    "Los rechazos sobre una meta cumplida no modifican la memoria ni el archivo");
+MetaPersonal? recargadaCumplida12 = NuevoMetaController(carpeta12).ObtenerMetaPorId(1);
+Comprobar(recargadaCumplida12 != null && recargadaCumplida12.Estado == EstadoMeta.Cumplida && recargadaCumplida12.ValorActual == 12m &&
+          recargadaCumplida12.FechaCumplimiento == superada12.FechaCumplimiento,
+    "La meta cumplida persiste después de reiniciar");
+MetaPersonal correrNueva12 = metas12.RegistrarMeta(1, "correr 10 km", "km", 4m, 15m, hoy.AddDays(40));
+Comprobar(correrNueva12.Id == 7 && correrNueva12.Estado == EstadoMeta.EnProgreso,
+    "Se puede registrar otra vez una descripción cuya meta anterior está cumplida");
+DebeFallar(() => metas12.RegistrarMeta(1, "CORRER 10 KM", "km", 0m, 5m, hoy.AddDays(10)), "ya tiene una meta en progreso",
+    "La nueva meta en progreso vuelve a bloquear la descripción");
+
+Console.WriteLine("75. Vencimiento y fecha límite");
+MetaPersonal venceHoy12 = MetaModelo(limite: hoy);
+Comprobar(venceHoy12.CalcularEstado(hoy.AddDays(-1)) == EstadoMeta.EnProgreso &&
+          venceHoy12.CalcularEstado(hoy.AddHours(23).AddMinutes(59)) == EstadoMeta.EnProgreso,
+    "Antes y durante el día de la fecha límite la meta sigue en progreso");
+Comprobar(venceHoy12.CalcularEstado(hoy.AddDays(1)) == EstadoMeta.Vencida, "Al día siguiente de la fecha límite la meta está vencida");
+DateTime cumplimientoPasado12 = hoy.AddDays(-6).AddHours(8);
+MetaPersonal cumplidaPasada12 = MetaModelo(0m, 10m, 10m, limite: hoy.AddDays(-5), actualizacion: cumplimientoPasado12,
+    cumplimiento: cumplimientoPasado12, id: 4, descripcion: "Cumplida antes");
+Comprobar(cumplidaPasada12.Estado == EstadoMeta.Cumplida && cumplidaPasada12.CalcularEstado(hoy.AddYears(1)) == EstadoMeta.Cumplida,
+    "Una meta cumplida nunca pasa a vencida");
+string carpetaVence12 = Path.Combine(carpeta12, "vencimiento");
+string rutaVence12 = Path.Combine(carpetaVence12, "metas_personales.json");
+new MetaRepository(carpetaVence12).GuardarMetas(new List<MetaPersonal> {
+    MetaModelo(0m, 10m, id: 1, descripcion: "Vence hoy", limite: hoy),
+    MetaModelo(0m, 10m, id: 2, descripcion: "Se cumple hoy", limite: hoy),
+    MetaModelo(0m, 10m, 4m, id: 3, descripcion: "Vencida", limite: hoy.AddDays(-1), actualizacion: hoy.AddDays(-10)),
+    cumplidaPasada12,
+    MetaModelo(0m, 5m, id: 5, usuario: 2, descripcion: "Vencida", limite: hoy.AddDays(-1)) });
+var vence12 = NuevoMetaController(carpetaVence12);
+MetaPersonal ultimoDia12 = vence12.ActualizarProgreso(1, 5m);
+Comprobar(ultimoDia12.ValorActual == 5m && ultimoDia12.Estado == EstadoMeta.EnProgreso && ultimoDia12.FechaUltimaActualizacion?.Date == hoy,
+    "El mismo día de la fecha límite se puede actualizar el progreso");
+MetaPersonal cumpleHoy12 = vence12.ActualizarProgreso(2, 10m);
+Comprobar(cumpleHoy12.Estado == EstadoMeta.Cumplida && cumpleHoy12.FechaCumplimiento?.Date == hoy,
+    "Alcanzar el objetivo el mismo día de la fecha límite cumple la meta");
+MetaPersonal vencidaAntes12 = vence12.ObtenerMetaPorId(3)!;
+DebeFallar(() => vence12.ActualizarProgreso(3, 6m), "ya venció", "Una meta vencida no admite actualizaciones");
+DebeFallar(() => vence12.ActualizarProgreso(3, 10m), "ya venció", "Una meta vencida no se cumple aunque se alcance el objetivo");
+Comprobar(vence12.ObtenerMetaPorId(3) == vencidaAntes12 && vencidaAntes12.Estado == EstadoMeta.Vencida && vencidaAntes12.ValorActual == 4m,
+    "La meta vencida conserva su valor");
+DebeFallar(() => vence12.ActualizarProgreso(4, 3m), "ya fue cumplida", "Una meta cumplida con la fecha límite pasada sigue cumplida");
+MetaPersonal otraVez12 = vence12.RegistrarMeta(1, "VENCIDA", "km", 0m, 10m, hoy.AddDays(20));
+Comprobar(otraVez12.Id == 6 && otraVez12.Descripcion == "VENCIDA",
+    "Se puede registrar otra vez una descripción cuya meta anterior venció");
+var vence12Reiniciado = NuevoMetaController(carpetaVence12);
+Comprobar(vence12Reiniciado.ObtenerMetaPorId(1)?.ValorActual == 5m && vence12Reiniciado.ObtenerMetaPorId(2)?.Estado == EstadoMeta.Cumplida,
+    "Las actualizaciones del último día persisten después de reiniciar");
+
+Console.WriteLine("76. Consultas de metas");
+string huellaAntesConsultas12 = Huella(rutaVence12);
+Comprobar(SonMetas(vence12.ObtenerMetasPorUsuario(1), 4, 3, 1, 2, 6),
+    "Las metas de un usuario se ordenan por fecha límite y luego por ID");
+Comprobar(SonMetas(vence12.ObtenerMetasPorUsuario(1, EstadoMeta.EnProgreso), 1, 6), "Filtro de metas en progreso");
+Comprobar(SonMetas(vence12.ObtenerMetasPorUsuario(1, EstadoMeta.Cumplida), 4, 2), "Filtro de metas cumplidas");
+Comprobar(SonMetas(vence12.ObtenerMetasPorUsuario(1, EstadoMeta.Vencida), 3), "Filtro de metas vencidas");
+Comprobar(SonMetas(vence12.ObtenerMetasPorUsuario(2), 5) && vence12.ObtenerMetasPorUsuario(2, EstadoMeta.Cumplida).Count == 0,
+    "Cada usuario solo obtiene sus metas y un filtro sin coincidencias da una lista vacía");
+Comprobar(vence12.ObtenerMetasPorUsuario(99).Count == 0, "Un usuario sin metas da una lista vacía");
+DebeFallar(() => vence12.ObtenerMetasPorUsuario(0), "usuario seleccionado no es válido", "Consultar metas del usuario 0");
+DebeFallar(() => vence12.ObtenerMetasPorUsuario(-2), "usuario seleccionado no es válido", "Consultar metas de un usuario negativo");
+DebeFallar(() => vence12.ObtenerMetasPorUsuario(1, (EstadoMeta)99), "estado seleccionado no es válido",
+    "Consultar con un estado no definido");
+Comprobar(vence12.ObtenerMetaPorId(999) == null, "Una meta inexistente da null");
+DebeFallar(() => vence12.ObtenerMetaPorId(0), "meta seleccionada no es válida", "Consultar la meta 0");
+DebeFallar(() => vence12.ObtenerMetaPorId(-5), "meta seleccionada no es válida", "Consultar una meta con ID negativo");
+List<MetaPersonal> copia12 = vence12.ObtenerMetasPorUsuario(1);
+copia12.Clear();
+Comprobar(vence12.ObtenerMetasPorUsuario(1).Count == 5 && Huella(rutaVence12) == huellaAntesConsultas12,
+    "Modificar la lista devuelta no altera los datos y las consultas no modifican el archivo");
+
+Console.WriteLine("77. Persistencia, respaldos y errores de guardado de metas");
+MetaPersonal sentadillas12 = metas12.ActualizarProgreso(
+    metas12.RegistrarMeta(2, "Sentadillas", "repeticiones", 0m, 100m, hoy.AddDays(15)).Id, 40m);
+string jsonAntesFallo12 = File.ReadAllText(rutaMetas12);
+File.SetAttributes(rutaMetas12, FileAttributes.ReadOnly);
+try
+{
+    foreach ((Action operacion, string caso) in new (Action, string)[] {
+        (() => metas12.RegistrarMeta(2, "Flexiones", "repeticiones", 0m, 50m, hoy.AddDays(15)), "un registro"),
+        (() => metas12.ActualizarProgreso(sentadillas12.Id, 100m), "una actualización que alcanza el objetivo") })
+    {
+        try
+        {
+            operacion();
+            Comprobar(false, $"Se esperaba un error de escritura en {caso}");
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            MetaPersonal? enMemoria12 = metas12.ObtenerMetaPorId(sentadillas12.Id);
+            Comprobar(enMemoria12 != null && enMemoria12 == sentadillas12 && enMemoria12.ValorActual == 40m &&
+                      enMemoria12.Estado == EstadoMeta.EnProgreso && enMemoria12.FechaCumplimiento == null &&
+                      SonMetas(metas12.ObtenerMetasPorUsuario(2), 3, 8, 4) && File.ReadAllText(rutaMetas12) == jsonAntesFallo12,
+                $"Si falla el guardado en {caso}, no cambian el valor, el estado ni la fecha de cumplimiento en memoria ni en el JSON");
+        }
+    }
+}
+finally
+{
+    File.SetAttributes(rutaMetas12, FileAttributes.Normal);
+}
+MetaPersonal flexiones12 = metas12.RegistrarMeta(2, "Flexiones", "repeticiones", 0m, 50m, hoy.AddDays(15));
+MetaPersonal sentadillasCumplida12 = metas12.ActualizarProgreso(sentadillas12.Id, 100m);
+var metas12Reiniciado = NuevoMetaController(carpeta12);
+Comprobar(flexiones12.Id == 9 && metas12Reiniciado.ObtenerMetaPorId(9) != null &&
+          metas12Reiniciado.ObtenerMetaPorId(8)?.Estado == EstadoMeta.Cumplida &&
+          metas12Reiniciado.ObtenerMetaPorId(8)?.FechaCumplimiento == sentadillasCumplida12.FechaCumplimiento,
+    "Después del error se puede reintentar, el ID no se consumió y los cambios persisten");
+File.WriteAllText(rutaMetas12, "[ dañado");
+var repoRespaldo12 = new MetaRepository(carpeta12);
+var metasRespaldo12 = new MetaController(repoRespaldo12, id => usuariosPrueba.GetValueOrDefault(id));
+Comprobar(repoRespaldo12.DatosRecuperadosDelRespaldo && metasRespaldo12.ObtenerMetaPorId(9) != null &&
+          metasRespaldo12.ObtenerMetasPorUsuario(1).Count > 0,
+    "Con datos recuperados del respaldo las consultas de metas funcionan");
+int cantidadRespaldo12 = metasRespaldo12.ObtenerMetasPorUsuario(2).Count;
+MetaPersonal sentadillasRespaldo12 = metasRespaldo12.ObtenerMetaPorId(sentadillas12.Id)!;
+foreach ((Action operacion, string caso) in new (Action, string)[] {
+    (() => metasRespaldo12.RegistrarMeta(2, "Burpees", "repeticiones", 0m, 30m, hoy.AddDays(10)), "registrar"),
+    (() => metasRespaldo12.ActualizarProgreso(sentadillas12.Id, 100m), "actualizar") })
+{
+    try
+    {
+        operacion();
+        Comprobar(false, $"Se esperaba bloqueo de guardado al {caso} con datos del respaldo");
+    }
+    catch (InvalidOperationException)
+    {
+        Comprobar(metasRespaldo12.ObtenerMetasPorUsuario(2).Count == cantidadRespaldo12 &&
+                  metasRespaldo12.ObtenerMetaPorId(sentadillas12.Id) == sentadillasRespaldo12 &&
+                  File.ReadAllText(rutaMetas12) == "[ dañado",
+            $"Con datos del respaldo se bloquea {caso} y no cambia la memoria ni el archivo");
+    }
+}
+Comprobar(!File.Exists(rutaMetasReal), "Las metas no crean metas_personales.json en la carpeta real");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();

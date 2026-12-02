@@ -17,10 +17,14 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 48–55 | 1.4.1 Registro de clases del gimnasio | 99 |
 | 56–62 | 1.4.2 Consulta de clases disponibles | 53 |
 | 63–69 | 1.4.3 Asignación de instructores a clases | 71 |
-| **Total** | | **569** |
+| 70–77 | 1.5.1 Registro y seguimiento de metas personales | 128 |
+| **Total** | | **697** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 568.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 696.
+
+Las secciones 70–77 usan usuarios ficticios. Las metas vencidas o que vencen hoy
+se siembran en el JSON temporal, porque `RegistrarMeta` solo acepta fechas límite futuras.
 
 Desde el PBI 1.4.3, `ClaseController` recibe un `EntrenadorController`. Las secciones
 48–62 lo crean con `NuevoClaseController`, que usa un controlador de entrenadores vacío;
@@ -42,6 +46,13 @@ sus comprobaciones y resultados esperados no cambiaron.
 - Las clases inactivas no cuentan en los conflictos de horario: una futura reactivación
   de clases deberá validar de nuevo la disponibilidad del instructor.
 - No se conserva un historial de instructores anteriores; solo el actual y su fecha.
+- Las metas personales tampoco conservan un historial de avances; solo el valor actual
+  y la fecha de la última actualización.
+- Los duplicados y el siguiente identificador de las metas se calculan con los datos en
+  memoria; la concurrencia entre sesiones deberá revisarse durante la migración a Blazor.
+- Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
+  Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
+  por un bloqueo del archivo; basta con volver a ejecutar.
 - El orden de las consultas de rutinas y clases usa la cultura del equipo
   (`CurrentCultureIgnoreCase`); las pruebas usan nombres cuyo orden no depende de ella.
 
