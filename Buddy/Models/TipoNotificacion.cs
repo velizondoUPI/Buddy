@@ -9,6 +9,14 @@ namespace Buddy.Models
         /// <summary>
         /// Notificación generada cuando un entrenador asigna una rutina al usuario.
         /// </summary>
-        RutinaAsignada
+        RutinaAsignada,
+        /// <summary>
+        /// Notificación generada cuando el usuario alcanza el objetivo de una meta personal.
+        /// </summary>
+        MetaCumplida,
+        /// <summary>
+        /// Notificación generada cuando el usuario obtiene una insignia por logros.
+        /// </summary>
+        InsigniaLogro
     }
 }

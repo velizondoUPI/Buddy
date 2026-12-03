@@ -21,10 +21,16 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 78–85 | 1.5.2 Asignación de insignias por logros | 92 |
 | 86–93 | 1.5.3 Asignación de insignias por incumplimiento | 62 |
 | 94–101 | 1.6.1 Notificaciones de rutinas asignadas | 98 |
-| **Total** | | **949** |
+| 102–109 | 1.6.2 Notificaciones de logros | 56 |
+| **Total** | | **1005** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 948.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1004.
+
+Desde el PBI 1.6.2, `TipoNotificacion` tiene tres valores: la comprobación de la sección 94
+que exigía un único valor ahora verifica exactamente `RutinaAsignada = 0`, `MetaCumplida = 1`
+e `InsigniaLogro = 2`. Las secciones 102–109 siembran metas cumplidas en el pasado para la
+sincronización retroactiva y provocan el error inesperado con un identificador máximo, como la 101.
 
 Las secciones 94–101 siembran asignaciones finalizadas y asignaciones de una rutina inexistente,
 porque `AsignarRutina` no acepta fechas pasadas. El error inesperado de la sección 101 se provoca
@@ -91,7 +97,17 @@ sus comprobaciones y resultados esperados no cambiaron.
   la autorización de Blazor. Los identificadores y duplicados se calculan con los datos en memoria
   (concurrencia pendiente), las notificaciones antiguas no se depuran y un `notificaciones.json`
   con duplicados impide recurrir al respaldo.
-- Las notificaciones de mediciones físicas, insignias y mensualidades quedan para sus PBI:
+- Las notificaciones de logros tampoco se generan solas: en Blazor habrá que actualizar las metas
+  mediante `NotificadorLogros.ActualizarProgreso` e invocar `NotificadorLogros.SincronizarNotificaciones`
+  al iniciar sesión. Un error inesperado en `ActualizarProgreso` indica que la meta ya se guardó.
+  No hay transacción conjunta entre metas, insignias y notificaciones: lo pendiente se recupera
+  sincronizando, que es idempotente aunque antes del error se hayan guardado insignias.
+- Las metas cumplidas y las insignias de un respaldo se notifican, porque se presupone que el respaldo
+  es válido, que una meta cumplida es definitiva y que no se eliminan metas ni insignias.
+- Solo se notifican las insignias por logros; las de incumplimiento quedan fuera del PBI 1.6.2.
+- Las notificaciones de actividad física se agregarán cuando exista su módulo, con un valor nuevo
+  al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
+- Las notificaciones de mediciones físicas, insignias por incumplimiento y mensualidades quedan para sus PBI:
   se agregará un valor al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional

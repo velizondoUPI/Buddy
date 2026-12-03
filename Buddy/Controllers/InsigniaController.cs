@@ -74,6 +74,12 @@ namespace Buddy.Controllers
         }
 
         /// <summary>
+        /// Indica si las insignias se recuperaron desde la copia de respaldo.
+        /// En ese caso el repositorio no permite guardar nuevas asignaciones.
+        /// </summary>
+        public bool DatosRecuperadosDelRespaldo => repositorio.DatosRecuperadosDelRespaldo;
+
+        /// <summary>
         /// Evalúa exclusivamente las insignias por logros: otorga al usuario las que aún no tiene
         /// y cuya condición cumple, incluidas las de metas cumplidas antes de existir las insignias.
         /// Las insignias nuevas se guardan todas juntas: si el guardado falla, ninguna queda en memoria

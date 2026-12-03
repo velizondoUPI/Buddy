@@ -3010,8 +3010,9 @@ DebeFallar(() => new Notificacion(1, 1, TipoNotificacion.RutinaAsignada, 1, "T",
 DebeFallar(() => NotificacionModelo(lectura: default(DateTime)), "fecha de lectura no es válida", "Fecha de lectura sin valor");
 DebeFallar(() => NotificacionModelo(lectura: evento15.AddSeconds(-1)), "no puede ser anterior a la notificación",
     "Fecha de lectura anterior a la notificación");
-Comprobar((int)TipoNotificacion.RutinaAsignada == 0 && Enum.GetValues<TipoNotificacion>().Length == 1,
-    "TipoNotificacion solo define RutinaAsignada, con el valor 0");
+Comprobar((int)TipoNotificacion.RutinaAsignada == 0 && (int)TipoNotificacion.MetaCumplida == 1 &&
+          (int)TipoNotificacion.InsigniaLogro == 2 && Enum.GetValues<TipoNotificacion>().Length == 3,
+    "TipoNotificacion define exactamente RutinaAsignada = 0, MetaCumplida = 1 e InsigniaLogro = 2");
 
 Console.WriteLine("95. Registro de notificaciones y lotes");
 string carpeta95 = Path.Combine(carpeta15, "registro");
@@ -3372,6 +3373,361 @@ catch (InvalidOperationException ex)
 }
 Comprobar(!File.Exists(Path.Combine(rutaReal, "notificaciones.json")),
     "Las pruebas no crean notificaciones.json en la carpeta real");
+
+// ===================== PBI 1.6.2 =====================
+string carpeta16 = Path.Combine(carpeta, "pbi-1-6-2");
+DateTime limite16 = hoy.AddDays(30);
+(NotificadorLogros Notificador, MetaController Metas, InsigniaController Insignias, NotificacionController Notificaciones)
+    Entorno16(string ruta, NotificacionController? notificacionesCompartidas = null)
+{
+    var metasEntorno = NuevoMetaController(ruta);
+    var insigniasEntorno = new InsigniaController(new InsigniaUsuarioRepository(ruta), metasEntorno);
+    var notificacionesEntorno = notificacionesCompartidas ?? NuevoNotificacionController(ruta);
+    return (new NotificadorLogros(metasEntorno, insigniasEntorno, notificacionesEntorno), metasEntorno, insigniasEntorno, notificacionesEntorno);
+}
+string MensajeMeta16(string descripcion, string actual, string objetivo, string unidad) =>
+    $"¡Felicidades! Cumpliste tu meta \"{descripcion}\": registraste {actual} {unidad} y tu objetivo era {objetivo} {unidad}. ¡Sigue así!";
+// Proyección completa para comparar notificaciones antes y después de una operación.
+List<(int, int, TipoNotificacion, int, string, string, DateTime, DateTime?)> Instantanea16(NotificacionController c, int usuario) =>
+    c.ObtenerNotificacionesUsuario(usuario).Select(n => (n.Id, n.IdUsuario, n.Tipo, n.IdOrigen, n.Titulo, n.Mensaje, n.Fecha, n.FechaLectura)).ToList();
+void ConArchivoBloqueado16(string ruta, Action accion)
+{
+    File.SetAttributes(ruta, FileAttributes.ReadOnly);
+    try { accion(); }
+    finally { File.SetAttributes(ruta, FileAttributes.Normal); }
+}
+
+Console.WriteLine("102. Tipos de notificación y compatibilidad (PBI 1.6.2)");
+Comprobar(Enum.GetNames<TipoNotificacion>().SequenceEqual(new[] { "RutinaAsignada", "MetaCumplida", "InsigniaLogro" }),
+    "Los tipos nuevos se agregaron al final y RutinaAsignada conserva su posición");
+string carpeta102 = Path.Combine(carpeta16, "compatibilidad");
+var metas102 = NuevoMetaController(carpeta102);
+var insignias102 = new InsigniaController(new InsigniaUsuarioRepository(carpeta102), metas102);
+foreach ((string nombre, Action crear) in new (string, Action)[] {
+    ("metas", () => new NotificadorLogros(null!, insignias102, notificaciones95)),
+    ("insignias", () => new NotificadorLogros(metas102, null!, notificaciones95)),
+    ("notificaciones", () => new NotificadorLogros(metas102, insignias102, null!)) })
+{
+    try
+    {
+        crear();
+        Comprobar(false, $"Controlador de {nombre} null (no lanzó excepción)");
+    }
+    catch (ArgumentNullException)
+    {
+        Comprobar(true, $"El notificador de logros rechaza un controlador de {nombre} null");
+    }
+}
+var rutinas102 = Entorno15(carpeta102);
+rutinas102.Notificador.AsignarRutina(1, 1, 1, hoy, hoy.AddDays(6), 2, null);
+rutinas102.Notificaciones.MarcarComoLeida(1, 1);
+var logros102 = Entorno16(carpeta102, rutinas102.Notificaciones);
+Comprobar(!logros102.Insignias.DatosRecuperadosDelRespaldo && !logros102.Metas.DatosRecuperadosDelRespaldo,
+    "Con archivos válidos, los controladores indican que no hay datos recuperados del respaldo");
+var rutina102Antes = Instantanea16(rutinas102.Notificaciones, 1);
+MetaPersonal meta102 = logros102.Metas.RegistrarMeta(1, "Leer", "libros", 0m, 2m, limite16);
+ResultadoProgreso progreso102 = logros102.Notificador.ActualizarProgreso(meta102.Id, 2m);
+Comprobar(progreso102.Logros.NotificacionesGeneradas.Select(n => n.Id).SequenceEqual(new[] { 2, 3, 4 }) &&
+          rutinas102.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada).Count == 1,
+    "Las notificaciones de logros continúan la numeración del archivo existente de rutinas");
+Comprobar(Instantanea16(rutinas102.Notificaciones, 1).Where(n => n.Item3 == TipoNotificacion.RutinaAsignada).SequenceEqual(
+              rutina102Antes) && logros102.Notificador.SincronizarNotificaciones(1).NotificacionesGeneradas.Count == 0 &&
+          Instantanea16(rutinas102.Notificaciones, 1).Where(n => n.Item3 == TipoNotificacion.RutinaAsignada).SequenceEqual(rutina102Antes),
+    "Actualizar metas y sincronizar logros no modifica las notificaciones de rutinas ni su lectura");
+ResultadoAsignacion cardio102 = rutinas102.Notificador.AsignarRutina(1, 1, 2, hoy, hoy.AddDays(6), 1, null);
+Comprobar(!cardio102.NotificacionPendiente &&
+          SonNotificaciones(rutinas102.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada), 5, 1),
+    "Las notificaciones de rutinas siguen generándose junto a las de logros");
+var recargadas102 = NuevoNotificacionController(carpeta102);
+Comprobar(recargadas102.ObtenerNotificacionesUsuario(1).Select(n => n.Tipo).Distinct().OrderBy(t => t)
+              .SequenceEqual(new[] { TipoNotificacion.RutinaAsignada, TipoNotificacion.MetaCumplida, TipoNotificacion.InsigniaLogro }),
+    "Un mismo notificaciones.json guarda y recupera los tres tipos");
+
+Console.WriteLine("103. Notificaciones de metas alcanzadas");
+string carpeta103 = Path.Combine(carpeta16, "metas");
+var entorno103 = Entorno16(carpeta103);
+MetaPersonal correr103 = entorno103.Metas.RegistrarMeta(1, "Correr", "km", 0m, 10m, limite16);
+ResultadoProgreso parcial103 = entorno103.Notificador.ActualizarProgreso(correr103.Id, 5m);
+Comprobar(parcial103.Meta.ValorActual == 5m && parcial103.Meta.FechaCumplimiento == null && parcial103.Logros == ResultadoLogros.Vacio &&
+          parcial103.Logros.InsigniasOtorgadas != null && parcial103.Logros.InsigniasOtorgadas.Count == 0 &&
+          parcial103.Logros.NotificacionesGeneradas != null && parcial103.Logros.NotificacionesGeneradas.Count == 0,
+    "Un avance que no cumple la meta devuelve un resultado vacío, sin colecciones null");
+Comprobar(!File.Exists(Path.Combine(carpeta103, "insignias_usuarios.json")) && !File.Exists(Path.Combine(carpeta103, "notificaciones.json")),
+    "Un avance que no cumple la meta no evalúa insignias ni genera notificaciones");
+ResultadoProgreso cumplida103 = entorno103.Notificador.ActualizarProgreso(correr103.Id, 12.5m);
+Notificacion notificacion103 = entorno103.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MetaCumplida).Single();
+Comprobar(cumplida103.Meta.FechaCumplimiento != null && !cumplida103.Logros.NotificacionesPendientes && !cumplida103.Logros.InsigniasPendientes &&
+          new MetaRepository(carpeta103).CargarMetas().Single().FechaCumplimiento == cumplida103.Meta.FechaCumplimiento,
+    "Al cumplir la meta se guarda y no quedan pendientes");
+Comprobar(notificacion103.IdUsuario == 1 && notificacion103.IdOrigen == correr103.Id &&
+          notificacion103.Fecha == cumplida103.Meta.FechaCumplimiento && notificacion103.Titulo == "¡Meta cumplida!" && !notificacion103.Leida,
+    "La notificación corresponde al usuario y a la meta, con la fecha de cumplimiento y sin leer");
+Comprobar(notificacion103.Mensaje == MensajeMeta16("Correr", "12,5", "10", "km") && notificacion103.Mensaje.EndsWith("así!"),
+    $"Meta de incremento superada: muestra el valor real -> \"{notificacion103.Mensaje}\"");
+MetaPersonal peso103 = entorno103.Metas.RegistrarMeta(1, "Bajar peso", "kg", 80m, 70m, limite16);
+entorno103.Notificador.ActualizarProgreso(peso103.Id, 69.5m);
+Comprobar(entorno103.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MetaCumplida)
+              .Single(n => n.IdOrigen == peso103.Id).Mensaje == MensajeMeta16("Bajar peso", "69,5", "70", "kg"),
+    "Meta de disminución: el mensaje usa los mismos términos");
+MetaPersonal tiempo103 = entorno103.Metas.RegistrarMeta(1, "Reducir tiempo", "min", 20m, 10m, limite16);
+MetaPersonal minima103 = entorno103.Metas.RegistrarMeta(1, "Primer paso", "km", 0m, 0.01m, limite16);
+entorno103.Notificador.ActualizarProgreso(tiempo103.Id, 9.99m);
+entorno103.Notificador.ActualizarProgreso(minima103.Id, 0.01m);
+List<Notificacion> metas103 = entorno103.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MetaCumplida);
+Comprobar(metas103.Single(n => n.IdOrigen == tiempo103.Id).Mensaje == MensajeMeta16("Reducir tiempo", "9,99", "10", "min") &&
+          metas103.Single(n => n.IdOrigen == minima103.Id).Mensaje == MensajeMeta16("Primer paso", "0,01", "0,01", "km"),
+    "Los valores se muestran exactos con su coma decimal, sin redondear 9,99 a 10");
+string carpetaMaxima103 = Path.Combine(carpeta103, "longitud-maxima");
+DateTime cumplimientoMaximo103 = hoy.AddDays(-5).AddHours(10);
+new MetaRepository(carpetaMaxima103).GuardarMetas(new List<MetaPersonal> {
+    new(1, 1, new string('d', MetaPersonal.LongitudMaximaDescripcion), new string('u', MetaPersonal.LongitudMaximaUnidad),
+        0m, 999999.99m, MetaPersonal.ValorMaximo, hoy.AddDays(-1), hoy.AddDays(-10), cumplimientoMaximo103, cumplimientoMaximo103) });
+Notificacion maxima103 = Entorno16(carpetaMaxima103).Notificador.SincronizarNotificaciones(1).NotificacionesGeneradas
+    .Single(n => n.Tipo == TipoNotificacion.MetaCumplida);
+Comprobar(maxima103.Mensaje.Length <= Notificacion.LongitudMaximaMensaje && maxima103.Mensaje.Contains("registraste 1000000 ") &&
+          maxima103.Mensaje.Contains("era 999999,99 "),
+    $"Con descripción, unidad y valores máximos el mensaje mide {maxima103.Mensaje.Length} de {Notificacion.LongitudMaximaMensaje} caracteres");
+string marca103 = Marca(Path.Combine(carpeta103, "notificaciones.json"));
+DebeFallar(() => entorno103.Notificador.ActualizarProgreso(correr103.Id, 15m), "ya fue cumplida",
+    "Si la actualización falla, su error se propaga sin cambios");
+DebeFallar(() => entorno103.Notificador.ActualizarProgreso(99, 15m), "no existe", "Meta inexistente");
+Comprobar(Marca(Path.Combine(carpeta103, "notificaciones.json")) == marca103, "Una actualización fallida no genera notificaciones");
+
+Console.WriteLine("104. Notificaciones de insignias por logros");
+string carpeta104 = Path.Combine(carpeta16, "insignias");
+var entorno104 = Entorno16(carpeta104);
+MetaPersonal nadar104 = entorno104.Metas.RegistrarMeta(1, "Nadar", "m", 0m, 10m, limite16);
+ResultadoLogros logros104 = entorno104.Notificador.ActualizarProgreso(nadar104.Id, 10m).Logros;
+Comprobar(logros104.InsigniasOtorgadas.Select(i => i.Insignia.Id).SequenceEqual(new[] { CatalogoInsignias.PrimerLogro, CatalogoInsignias.AntesDeTiempo }),
+    "Cumplir la primera meta el mismo día otorga Primer logro y Antes de tiempo");
+Comprobar(logros104.NotificacionesGeneradas.Select(n => (n.Id, n.Tipo, n.IdOrigen)).SequenceEqual(new[] {
+              (1, TipoNotificacion.MetaCumplida, nadar104.Id), (2, TipoNotificacion.InsigniaLogro, CatalogoInsignias.PrimerLogro),
+              (3, TipoNotificacion.InsigniaLogro, CatalogoInsignias.AntesDeTiempo) }),
+    "La meta y sus insignias se registran en un solo lote, primero la meta y con identificadores consecutivos");
+InsigniaObtenida primerLogro104 = logros104.InsigniasOtorgadas[0];
+Notificacion insignia104 = logros104.NotificacionesGeneradas[1];
+Comprobar(insignia104.Titulo == "¡Nueva insignia!" && insignia104.Mensaje == primerLogro104.Mensaje &&
+          insignia104.Fecha == primerLogro104.FechaObtencion && insignia104.IdUsuario == 1,
+    $"La insignia reutiliza su mensaje y su fecha de obtención -> \"{insignia104.Mensaje}\"");
+Comprobar(nadar104.Id == 1 && entorno104.Notificaciones.ObtenerNotificacionesUsuario(1).Count(n => n.IdOrigen == 1) == 2,
+    "La meta 1 y la insignia 1 coexisten: son eventos de distinto tipo");
+Comprobar(entorno104.Notificaciones.ObtenerNotificacionesUsuario(2).Count == 0, "Otro usuario no recibe estas notificaciones");
+string carpetaVarias104 = Path.Combine(carpeta104, "varias");
+new MetaRepository(carpetaVarias104).GuardarMetas(Enumerable.Range(1, 4).Select(Retro13).ToList());
+var varias104 = Entorno16(carpetaVarias104);
+varias104.Notificador.SincronizarNotificaciones(1);
+MetaPersonal quinta104 = varias104.Metas.RegistrarMeta(1, "Quinta", "km", 0m, 5m, limite16);
+ResultadoLogros quintaLogros104 = varias104.Notificador.ActualizarProgreso(quinta104.Id, 5m).Logros;
+Comprobar(quintaLogros104.InsigniasOtorgadas.Select(i => i.Insignia.Id).SequenceEqual(new[] { CatalogoInsignias.Constancia, CatalogoInsignias.AntesDeTiempo }) &&
+          quintaLogros104.NotificacionesGeneradas.Count == 3 &&
+          quintaLogros104.NotificacionesGeneradas.Select(n => n.Id).SequenceEqual(Enumerable.Range(quintaLogros104.NotificacionesGeneradas[0].Id, 3)),
+    "Una operación que otorga varias insignias las notifica junto con la meta, en un solo lote");
+string carpetaIncumplimiento104 = Path.Combine(carpeta104, "incumplimiento");
+new MetaRepository(carpetaIncumplimiento104).GuardarMetas(Vencidas14(5).Append(Retro13(6)).ToList());
+var incumplimiento104 = Entorno16(carpetaIncumplimiento104);
+ResultadoLogros sinIncumplimiento104 = incumplimiento104.Notificador.SincronizarNotificaciones(1);
+Comprobar(incumplimiento104.Insignias.ObtenerInsigniasUsuario(1, TipoInsignia.Incumplimiento).Count == 0 &&
+          sinIncumplimiento104.InsigniasOtorgadas.All(i => i.Insignia.Tipo == TipoInsignia.Logro) &&
+          incumplimiento104.Notificaciones.ObtenerNotificacionesUsuario(1).All(n => n.Tipo != TipoNotificacion.RutinaAsignada) &&
+          incumplimiento104.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MetaCumplida).Single().IdOrigen == 6,
+    "Las metas vencidas no se notifican ni se evalúan insignias por incumplimiento");
+
+Console.WriteLine("105. Sincronización retroactiva y prevención de duplicados");
+string carpeta105 = Path.Combine(carpeta16, "retroactiva");
+string rutaNotificaciones105 = Path.Combine(carpeta105, "notificaciones.json");
+new MetaRepository(carpeta105).GuardarMetas(Enumerable.Range(1, 10).Select(Retro13).ToList());
+var entorno105 = Entorno16(carpeta105);
+List<InsigniaObtenida> previas105 = entorno105.Insignias.EvaluarInsignias(1);
+ResultadoLogros retro105 = entorno105.Notificador.SincronizarNotificaciones(1);
+Comprobar(previas105.Count == 5 && retro105.InsigniasOtorgadas.Count == 0 && retro105.NotificacionesGeneradas.Count == 15,
+    "Las insignias ya obtenidas solo se notifican: no figuran como otorgadas en la sincronización");
+List<Notificacion> metasRetro105 = retro105.NotificacionesGeneradas.Where(n => n.Tipo == TipoNotificacion.MetaCumplida).ToList();
+List<Notificacion> insigniasRetro105 = retro105.NotificacionesGeneradas.Where(n => n.Tipo == TipoNotificacion.InsigniaLogro).ToList();
+Comprobar(metasRetro105.Select(n => n.IdOrigen).SequenceEqual(new[] { 1, 2, 3, 4, 6, 5, 7, 8, 9, 10 }) &&
+          metasRetro105.All(n => n.Fecha == entorno105.Metas.ObtenerMetaPorId(n.IdOrigen)!.FechaCumplimiento),
+    "Las metas se notifican por fecha de cumplimiento y luego por ID, con su fecha original");
+List<InsigniaObtenida> guardadas105 = entorno105.Insignias.ObtenerInsigniasUsuario(1, TipoInsignia.Logro);
+Comprobar(insigniasRetro105.Select(n => (n.IdOrigen, n.Fecha)).SequenceEqual(guardadas105.Select(i => (i.Insignia.Id, i.FechaObtencion))) &&
+          retro105.NotificacionesGeneradas.Select(n => n.Id).SequenceEqual(Enumerable.Range(1, 15)),
+    "Las insignias se notifican después de las metas, con su fecha de obtención y sin saltar identificadores");
+string marca105 = Marca(rutaNotificaciones105);
+ResultadoLogros repetida105 = entorno105.Notificador.SincronizarNotificaciones(1);
+Comprobar(repetida105.InsigniasOtorgadas.Count == 0 && repetida105.NotificacionesGeneradas.Count == 0 && Marca(rutaNotificaciones105) == marca105,
+    "Repetir la sincronización no duplica notificaciones ni escribe");
+entorno105.Notificaciones.MarcarComoLeida(1, 1);
+entorno105.Notificaciones.MarcarComoLeida(1, 15);
+var antes105 = Instantanea16(entorno105.Notificaciones, 1);
+entorno105.Notificador.SincronizarNotificaciones(1);
+Comprobar(Instantanea16(entorno105.Notificaciones, 1).SequenceEqual(antes105) && entorno105.Notificaciones.ContarNoLeidas(1) == 13,
+    "Las notificaciones existentes conservan su mensaje, su fecha y su estado de lectura");
+DebeFallar(() => entorno105.Notificador.SincronizarNotificaciones(0), "usuario seleccionado no es válido", "Sincronizar con usuario cero");
+
+Console.WriteLine("106. Consultas de notificaciones de logros");
+Comprobar(entorno105.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MetaCumplida).Count == 10 &&
+          entorno105.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.InsigniaLogro).Count == 5 &&
+          entorno105.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada).Count == 0,
+    "El filtro por tipo separa metas cumplidas, insignias y rutinas");
+Comprobar(SonNotificaciones(entorno105.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.InsigniaLogro, true), 15) &&
+          entorno105.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MetaCumplida, false).Count == 9,
+    "Los filtros por tipo y estado de lectura se combinan");
+Comprobar(entorno105.Notificaciones.ObtenerNotificacionesUsuario(1).Take(2).Select(n => n.Id).SequenceEqual(new[] { 15, 10 }),
+    "Con la misma fecha, la insignia aparece encima de la meta que la originó");
+string carpetaSinSincronizar106 = Path.Combine(carpeta16, "sin-sincronizar");
+new MetaRepository(carpetaSinSincronizar106).GuardarMetas(Enumerable.Range(1, 3).Select(Retro13).ToList());
+var sinSincronizar106 = Entorno16(carpetaSinSincronizar106);
+Comprobar(sinSincronizar106.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 0 && sinSincronizar106.Notificaciones.ContarNoLeidas(1) == 0 &&
+          sinSincronizar106.Insignias.ObtenerInsigniasUsuario(1).Count == 0 &&
+          !File.Exists(Path.Combine(carpetaSinSincronizar106, "notificaciones.json")) &&
+          !File.Exists(Path.Combine(carpetaSinSincronizar106, "insignias_usuarios.json")),
+    "Las consultas no evalúan insignias, no generan notificaciones y no escriben");
+int cantidad106 = entorno105.Notificaciones.ObtenerNotificacionesUsuario(1).Count;
+bool soloLectura106 = true;
+foreach (Action modificar in new Action[] {
+    () => ((IList<InsigniaObtenida>)quintaLogros104.InsigniasOtorgadas).Clear(),
+    () => ((IList<Notificacion>)retro105.NotificacionesGeneradas).Clear(),
+    () => ((IList<InsigniaObtenida>)ResultadoLogros.Vacio.InsigniasOtorgadas).Add(primerLogro104) })
+{
+    try { modificar(); soloLectura106 = false; }
+    catch (NotSupportedException) { }
+}
+Comprobar(soloLectura106 && retro105.NotificacionesGeneradas.Count == 15 && entorno105.Notificaciones.ObtenerNotificacionesUsuario(1).Count == cantidad106,
+    "Las colecciones de los resultados son de solo lectura y no exponen el estado interno");
+
+Console.WriteLine("107. Persistencia y recuperación después de reiniciar");
+var reiniciado107 = Entorno16(carpeta105);
+Comprobar(Instantanea16(reiniciado107.Notificaciones, 1).SequenceEqual(Instantanea16(entorno105.Notificaciones, 1)) &&
+          reiniciado107.Notificador.SincronizarNotificaciones(1).NotificacionesGeneradas.Count == 0,
+    "Después de reiniciar se conservan las notificaciones y la sincronización no duplica");
+string carpeta107 = Path.Combine(carpeta16, "reinicio");
+string rutaNotificaciones107 = Path.Combine(carpeta107, "notificaciones.json");
+new NotificacionRepository(carpeta107).GuardarNotificaciones(new List<Notificacion> { NotificacionModelo(1, 2, origen: 1) });
+var antesReinicio107 = Entorno16(carpeta107);
+MetaPersonal meta107 = antesReinicio107.Metas.RegistrarMeta(1, "Pedalear", "km", 0m, 20m, limite16);
+ResultadoProgreso fallo107 = null!;
+ConArchivoBloqueado16(rutaNotificaciones107, () => fallo107 = antesReinicio107.Notificador.ActualizarProgreso(meta107.Id, 20m));
+Comprobar(fallo107.Logros.NotificacionesPendientes && fallo107.Logros.InsigniasOtorgadas.Count == 2 &&
+          antesReinicio107.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 0,
+    "Con el archivo de notificaciones bloqueado, las notificaciones quedan pendientes");
+var despuesReinicio107 = Entorno16(carpeta107);
+ResultadoLogros recuperado107 = despuesReinicio107.Notificador.SincronizarNotificaciones(1);
+Comprobar(despuesReinicio107.Metas.ObtenerMetaPorId(meta107.Id)!.FechaCumplimiento == fallo107.Meta.FechaCumplimiento &&
+          recuperado107.InsigniasOtorgadas.Count == 0 && recuperado107.NotificacionesGeneradas.Select(n => n.Id).SequenceEqual(new[] { 2, 3, 4 }) &&
+          recuperado107.NotificacionesGeneradas[0].Fecha == fallo107.Meta.FechaCumplimiento,
+    "Después de reiniciar, la sincronización recupera las notificaciones pendientes con sus fechas originales");
+
+Console.WriteLine("108. Fallos de almacenamiento y reintentos");
+string carpeta108 = Path.Combine(carpeta16, "fallos");
+string rutaNotificaciones108 = Path.Combine(carpeta108, "notificaciones.json");
+new NotificacionRepository(carpeta108).GuardarNotificaciones(new List<Notificacion> { NotificacionModelo(1, 2, origen: 1) });
+var entorno108 = Entorno16(carpeta108);
+MetaPersonal meta108 = entorno108.Metas.RegistrarMeta(1, "Remar", "km", 0m, 8m, limite16);
+string jsonAntes108 = File.ReadAllText(rutaNotificaciones108);
+ResultadoProgreso pendiente108 = null!;
+ConArchivoBloqueado16(rutaNotificaciones108, () => pendiente108 = entorno108.Notificador.ActualizarProgreso(meta108.Id, 8m));
+Comprobar(pendiente108.Logros.NotificacionesPendientes && !pendiente108.Logros.InsigniasPendientes &&
+          pendiente108.Logros.NotificacionesGeneradas.Count == 0 && File.ReadAllText(rutaNotificaciones108) == jsonAntes108,
+    "Si falla el guardado de notificaciones, ninguna queda en memoria ni en el JSON");
+Comprobar(new MetaRepository(carpeta108).CargarMetas().Single().FechaCumplimiento == pendiente108.Meta.FechaCumplimiento &&
+          new InsigniaUsuarioRepository(carpeta108).CargarInsignias().Count == 2,
+    "El fallo de las notificaciones no revierte la meta ni las insignias ya guardadas");
+Comprobar(NotificadorLogros.AvisoLogrosPendientes.StartsWith("El progreso de la meta se guardó correctamente"),
+    "Existe un aviso para informar que los logros quedaron pendientes");
+ResultadoLogros reintento108 = entorno108.Notificador.SincronizarNotificaciones(1);
+Comprobar(reintento108.InsigniasOtorgadas.Count == 0 && reintento108.NotificacionesGeneradas.Select(n => n.Id).SequenceEqual(new[] { 2, 3, 4 }) &&
+          !reintento108.NotificacionesPendientes,
+    "El reintento en la misma sesión genera las notificaciones sin saltar identificadores");
+string carpetaInsignias108 = Path.Combine(carpeta108, "insignias");
+string rutaInsignias108 = Path.Combine(carpetaInsignias108, "insignias_usuarios.json");
+new InsigniaUsuarioRepository(carpetaInsignias108).GuardarInsignias(
+    new List<InsigniaUsuario> { new(1, 2, CatalogoInsignias.PrimerLogro, 50, logro13) });
+var insignias108 = Entorno16(carpetaInsignias108);
+MetaPersonal metaInsignias108 = insignias108.Metas.RegistrarMeta(1, "Saltar", "veces", 0m, 30m, limite16);
+ResultadoProgreso sinInsignias108 = null!;
+ConArchivoBloqueado16(rutaInsignias108, () => sinInsignias108 = insignias108.Notificador.ActualizarProgreso(metaInsignias108.Id, 30m));
+Comprobar(sinInsignias108.Logros.InsigniasPendientes && sinInsignias108.Logros.InsigniasOtorgadas.Count == 0 &&
+          sinInsignias108.Logros.NotificacionesGeneradas.Single().Tipo == TipoNotificacion.MetaCumplida,
+    "Si falla el guardado de insignias, la notificación de la meta cumplida sí se registra");
+ResultadoLogros insigniasRecuperadas108 = insignias108.Notificador.SincronizarNotificaciones(1);
+Comprobar(insigniasRecuperadas108.InsigniasOtorgadas.Count == 2 &&
+          insigniasRecuperadas108.NotificacionesGeneradas.All(n => n.Tipo == TipoNotificacion.InsigniaLogro) &&
+          insigniasRecuperadas108.NotificacionesGeneradas.Count == 2,
+    "La sincronización evalúa y notifica después las insignias pendientes");
+// Un identificador máximo agota la numeración y provoca un error que no es de almacenamiento.
+string carpetaInesperado108 = Path.Combine(carpeta108, "error-inesperado");
+string rutaInesperado108 = Path.Combine(carpetaInesperado108, "notificaciones.json");
+new NotificacionRepository(carpetaInesperado108).GuardarNotificaciones(new List<Notificacion> { NotificacionModelo(int.MaxValue, 2, origen: 50) });
+var inesperado108 = Entorno16(carpetaInesperado108);
+MetaPersonal metaInesperada108 = inesperado108.Metas.RegistrarMeta(1, "Escalar", "m", 0m, 100m, limite16);
+string jsonInesperado108 = File.ReadAllText(rutaInesperado108);
+try
+{
+    inesperado108.Notificador.ActualizarProgreso(metaInesperada108.Id, 100m);
+    Comprobar(false, "Se esperaba un error inesperado al procesar los logros");
+}
+catch (InvalidOperationException ex)
+{
+    Comprobar(ex.Message.Contains("se guardó correctamente") && ex.InnerException is ArgumentOutOfRangeException,
+        $"Un error inesperado no se oculta: indica que la meta se guardó y conserva la excepción original -> \"{ex.Message}\"");
+}
+Comprobar(new MetaRepository(carpetaInesperado108).CargarMetas().Single().FechaCumplimiento != null &&
+          new InsigniaUsuarioRepository(carpetaInesperado108).CargarInsignias().Count == 2 && File.ReadAllText(rutaInesperado108) == jsonInesperado108,
+    "No hay transacción conjunta: la meta y las insignias quedaron guardadas y las notificaciones no cambiaron");
+try
+{
+    inesperado108.Notificador.SincronizarNotificaciones(1);
+    Comprobar(false, "Se esperaba un error inesperado al sincronizar");
+}
+catch (ArgumentOutOfRangeException)
+{
+    Comprobar(File.ReadAllText(rutaInesperado108) == jsonInesperado108,
+        "En la sincronización, el error inesperado se propaga sin envolver y las notificaciones no cambian");
+}
+
+Console.WriteLine("109. Recuperación desde respaldos");
+string carpeta109 = Path.Combine(carpeta16, "metas-respaldo");
+MetaPersonal enProgreso109 = MetaModelo(0m, 10m, id: 3, descripcion: "En progreso", limite: limite16);
+new MetaRepository(carpeta109).GuardarMetas(new List<MetaPersonal> { Retro13(1), enProgreso109 });
+new MetaRepository(carpeta109).GuardarMetas(new List<MetaPersonal> { Retro13(1), Retro13(2), enProgreso109 });
+File.WriteAllText(Path.Combine(carpeta109, "metas_personales.json"), "[ dañado");
+var entorno109 = Entorno16(carpeta109);
+DebeFallarOperacion(() => entorno109.Notificador.ActualizarProgreso(3, 10m), "copia de respaldo",
+    "Con metas del respaldo la actualización se bloquea como antes");
+Comprobar(!File.Exists(Path.Combine(carpeta109, "notificaciones.json")), "La actualización bloqueada no genera notificaciones");
+ResultadoLogros metasRespaldo109 = entorno109.Notificador.SincronizarNotificaciones(1);
+Comprobar(metasRespaldo109.InsigniasPendientes && metasRespaldo109.InsigniasOtorgadas.Count == 0 &&
+          metasRespaldo109.NotificacionesGeneradas.Single().IdOrigen == 1 &&
+          !File.Exists(Path.Combine(carpeta109, "insignias_usuarios.json")),
+    "Con metas del respaldo se notifican sus metas cumplidas y no se evalúan insignias");
+string carpetaInsignias109 = Path.Combine(carpeta16, "insignias-respaldo");
+string rutaInsignias109 = Path.Combine(carpetaInsignias109, "insignias_usuarios.json");
+new MetaRepository(carpetaInsignias109).GuardarMetas(new List<MetaPersonal> { Retro13(1), Retro13(2) });
+InsigniaUsuario primerLogro109 = new(1, 1, CatalogoInsignias.PrimerLogro, 1, Retro13(1).FechaCumplimiento!.Value);
+new InsigniaUsuarioRepository(carpetaInsignias109).GuardarInsignias(new List<InsigniaUsuario> { primerLogro109 });
+new InsigniaUsuarioRepository(carpetaInsignias109).GuardarInsignias(
+    new List<InsigniaUsuario> { primerLogro109, new(2, 2, CatalogoInsignias.PrimerLogro, 50, logro13) });
+File.WriteAllText(rutaInsignias109, "[ dañado");
+var insignias109 = Entorno16(carpetaInsignias109);
+ResultadoLogros insigniasRespaldo109 = insignias109.Notificador.SincronizarNotificaciones(1);
+Comprobar(insignias109.Insignias.DatosRecuperadosDelRespaldo && insigniasRespaldo109.InsigniasPendientes &&
+          insigniasRespaldo109.NotificacionesGeneradas.Count == 3 &&
+          insigniasRespaldo109.NotificacionesGeneradas.Count(n => n.Tipo == TipoNotificacion.InsigniaLogro) == 1 &&
+          File.ReadAllText(rutaInsignias109) == "[ dañado",
+    "Con insignias del respaldo se notifican las existentes, no se evalúan nuevas y el archivo no cambia");
+string carpetaNotificaciones109 = Path.Combine(carpeta16, "notificaciones-respaldo");
+string rutaNotificaciones109 = Path.Combine(carpetaNotificaciones109, "notificaciones.json");
+new MetaRepository(carpetaNotificaciones109).GuardarMetas(new List<MetaPersonal> { Retro13(1) });
+new NotificacionRepository(carpetaNotificaciones109).GuardarNotificaciones(new List<Notificacion> { NotificacionModelo(1, 2, origen: 1) });
+new NotificacionRepository(carpetaNotificaciones109).GuardarNotificaciones(
+    new List<Notificacion> { NotificacionModelo(1, 2, origen: 1), NotificacionModelo(2, 2, origen: 2) });
+File.WriteAllText(rutaNotificaciones109, "[ dañado");
+var notificaciones109 = Entorno16(carpetaNotificaciones109);
+ResultadoLogros notificacionesRespaldo109 = notificaciones109.Notificador.SincronizarNotificaciones(1);
+Comprobar(notificacionesRespaldo109.NotificacionesPendientes && notificacionesRespaldo109.NotificacionesGeneradas.Count == 0 &&
+          notificacionesRespaldo109.InsigniasOtorgadas.Count == 1 && notificaciones109.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 0 &&
+          File.ReadAllText(rutaNotificaciones109) == "[ dañado",
+    "Con notificaciones del respaldo quedan pendientes sin intentar escribir, aunque las insignias sí se otorgan");
+Comprobar(new[] { "metas_personales.json", "insignias_usuarios.json", "notificaciones.json" }.All(a => !File.Exists(Path.Combine(rutaReal, a))),
+    "Las pruebas no crean metas_personales.json, insignias_usuarios.json ni notificaciones.json en la carpeta real");
 
 Directory.Delete(carpeta, recursive: true);
 
