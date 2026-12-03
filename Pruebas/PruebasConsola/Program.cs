@@ -3729,6 +3729,182 @@ Comprobar(notificacionesRespaldo109.NotificacionesPendientes && notificacionesRe
 Comprobar(new[] { "metas_personales.json", "insignias_usuarios.json", "notificaciones.json" }.All(a => !File.Exists(Path.Combine(rutaReal, a))),
     "Las pruebas no crean metas_personales.json, insignias_usuarios.json ni notificaciones.json en la carpeta real");
 
+// ===================== PBI 1.6.3 =====================
+string carpeta17 = Path.Combine(carpeta, "pbi-1-6-3");
+DateTime dia17 = hoy.AddDays(-10);
+// Usuario 1: la 1 es del día anterior y se leyó el día consultado; la 3 y la 7 empatan en fecha;
+// la 4 está en el último instante del día y la 5 en el primero del siguiente. La 8 es del usuario 2.
+List<Notificacion> Historial17() => new()
+{
+    NotificacionModelo(1, 1, TipoNotificacion.RutinaAsignada, 1, "Rutina anterior", "Mensaje 1", dia17.AddMinutes(-1), dia17.AddHours(7)),
+    NotificacionModelo(2, 1, TipoNotificacion.MetaCumplida, 2, "Meta al iniciar el día", "Mensaje 2", dia17),
+    NotificacionModelo(3, 1, TipoNotificacion.InsigniaLogro, 3, "Insignia leída después", "Mensaje 3", dia17.AddHours(12), dia17.AddDays(5)),
+    NotificacionModelo(4, 1, TipoNotificacion.RutinaAsignada, 4, "Rutina al final del día", "Mensaje 4", dia17.AddDays(1).AddTicks(-1)),
+    NotificacionModelo(5, 1, TipoNotificacion.MetaCumplida, 5, "Meta del día siguiente", "Mensaje 5", dia17.AddDays(1)),
+    NotificacionModelo(6, 1, TipoNotificacion.InsigniaLogro, 6, "Insignia reciente", "Mensaje 6", dia17.AddDays(3).AddHours(9)),
+    NotificacionModelo(7, 1, TipoNotificacion.RutinaAsignada, 7, "Rutina al mediodía", "Mensaje 7", dia17.AddHours(12)),
+    NotificacionModelo(8, 2, TipoNotificacion.MetaCumplida, 8, "Meta de otro usuario", "Mensaje 8", dia17.AddHours(10))
+};
+// Se guarda dos veces para que también exista un respaldo que las consultas no deben modificar.
+NotificacionController SembrarHistorial17(string ruta)
+{
+    new NotificacionRepository(ruta).GuardarNotificaciones(Historial17());
+    new NotificacionRepository(ruta).GuardarNotificaciones(Historial17());
+    return NuevoNotificacionController(ruta);
+}
+string Archivos17(string ruta) => string.Join("|", Directory.GetFiles(ruta).Select(Path.GetFileName).OrderBy(n => n));
+string EstadoArchivos17(string ruta) =>
+    Archivos17(ruta) + Marca(Path.Combine(ruta, "notificaciones.json")) + Marca(Path.Combine(ruta, "notificaciones.json.bak"));
+string MensajeDeError17(Action accion)
+{
+    try { accion(); return "(sin excepción)"; }
+    catch (ArgumentException ex) { return ex.Message; }
+}
+string carpeta110 = Path.Combine(carpeta17, "historial");
+var historial17 = SembrarHistorial17(carpeta110);
+string estadoInicial17 = EstadoArchivos17(carpeta110);
+int noLeidasIniciales17 = historial17.ContarNoLeidas(1);
+
+Console.WriteLine("110. Historial completo de notificaciones (PBI 1.6.3)");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1), 6, 5, 4, 7, 3, 2, 1),
+    "El historial incluye leídas y no leídas, de la más reciente a la más antigua y con desempate por ID");
+Comprobar(historial17.ObtenerNotificacionesUsuario(1, null, null, null, null).Select(n => n.Id)
+              .SequenceEqual(historial17.ObtenerNotificacionesUsuario(1).Select(n => n.Id)) &&
+          SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada), 4, 7, 1) &&
+          SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, leida: true), 3, 1),
+    "Sin filtros de fecha, las llamadas anteriores conservan su resultado");
+Comprobar(historial17.ObtenerNotificacionesUsuario(1).Select(n => n.Tipo).Distinct().Count() == 3,
+    "El historial incluye los tres tipos de notificación existentes");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(2, desde: dia17, hasta: dia17), 8) &&
+          historial17.ObtenerNotificacionesUsuario(1, desde: dia17, hasta: dia17).All(n => n.IdUsuario == 1),
+    "Con filtros de fecha cada usuario ve solo sus notificaciones");
+Comprobar(historial17.ObtenerNotificacionesUsuario(3).Count == 0 && historial17.ObtenerNotificacionesUsuario(3, desde: dia17).Count == 0,
+    "Un usuario válido sin notificaciones obtiene una colección vacía");
+List<Notificacion> modificable17 = historial17.ObtenerNotificacionesUsuario(1, desde: dia17);
+modificable17.Clear();
+Comprobar(historial17.ObtenerNotificacionesUsuario(1, desde: dia17).Count == 6,
+    "Modificar la colección devuelta no afecta al estado interno");
+
+Console.WriteLine("111. Filtro por rango de fechas");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, desde: dia17.AddDays(1)), 6, 5),
+    "Solo con fecha inicial se incluye ese día completo y los posteriores");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, hasta: dia17), 4, 7, 3, 2, 1),
+    "Solo con fecha final se incluye ese día completo y los anteriores");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, desde: dia17, hasta: dia17), 4, 7, 3, 2),
+    "Un rango de un único día incluye las 00:00, el mediodía y el último instante representable del día");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, desde: dia17, hasta: dia17.AddDays(1)), 5, 4, 7, 3, 2),
+    "Con ambos límites se incluyen los dos días completos");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, desde: dia17.AddHours(20), hasta: dia17.AddHours(8)), 4, 7, 3, 2),
+    "Se ignora la hora de los parámetros: una fecha final a las 08:00 incluye la notificación de las 23:59:59");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, desde: dia17.AddDays(3), hasta: dia17.AddDays(3)), 6) &&
+          historial17.ObtenerNotificacionesUsuario(1, desde: dia17.AddDays(5), hasta: dia17.AddDays(5)).Count == 0,
+    "Se filtra por la fecha de la notificación: el día en que se leyó la 3 no la incluye");
+Comprobar(!historial17.ObtenerNotificacionesUsuario(1, desde: dia17, hasta: dia17).Any(n => n.Id == 1),
+    "La notificación leída el día consultado, pero registrada el día anterior, no se incluye");
+
+Console.WriteLine("112. Rangos invertidos y fechas extremas");
+DebeFallar(() => historial17.ObtenerNotificacionesUsuario(1, desde: dia17.AddDays(1), hasta: dia17),
+    "La fecha inicial no puede ser posterior a la fecha final", "Rango invertido");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, desde: DateTime.MinValue, hasta: DateTime.MaxValue), 6, 5, 4, 7, 3, 2, 1) &&
+          historial17.ObtenerNotificacionesUsuario(1, desde: DateTime.MinValue).Count == 7 &&
+          historial17.ObtenerNotificacionesUsuario(1, hasta: DateTime.MaxValue).Count == 7,
+    "Las fechas mínima y máxima incluyen todo el historial sin desbordamientos");
+Comprobar(historial17.ObtenerNotificacionesUsuario(1, desde: DateTime.MaxValue).Count == 0 &&
+          historial17.ObtenerNotificacionesUsuario(1, hasta: DateTime.MinValue).Count == 0 &&
+          historial17.ObtenerNotificacionesUsuario(1, desde: DateTime.MaxValue, hasta: DateTime.MaxValue).Count == 0,
+    "Un rango en los extremos sin coincidencias devuelve una lista vacía, sin excepción");
+
+Console.WriteLine("113. Combinación de filtros");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada, false, dia17, dia17), 4, 7) &&
+          SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, TipoNotificacion.InsigniaLogro, true, dia17, dia17), 3) &&
+          historial17.ObtenerNotificacionesUsuario(1, TipoNotificacion.InsigniaLogro, false, dia17, dia17).Count == 0,
+    "Tipo, estado de lectura y rango de fechas se combinan");
+Comprobar(SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, TipoNotificacion.MetaCumplida, desde: dia17, hasta: dia17.AddDays(1)), 5, 2) &&
+          SonNotificaciones(historial17.ObtenerNotificacionesUsuario(1, leida: false, desde: dia17.AddDays(1)), 6, 5),
+    "Las combinaciones parciales conservan el orden descendente");
+DebeFallar(() => historial17.ObtenerNotificacionesUsuario(0, (TipoNotificacion)9, null, dia17.AddDays(1), dia17),
+    "usuario seleccionado no es válido", "Con todos los filtros inválidos, primero se valida el usuario");
+DebeFallar(() => historial17.ObtenerNotificacionesUsuario(1, (TipoNotificacion)9, null, dia17.AddDays(1), dia17),
+    "tipo seleccionado no es válido", "Con tipo y rango inválidos, se valida el tipo antes que el rango");
+
+Console.WriteLine("114. Consulta individual de una notificación");
+Notificacion original114 = Historial17().Single(n => n.Id == 3);
+Notificacion consultada114 = historial17.ObtenerNotificacion(1, 3);
+Comprobar(consultada114.Id == original114.Id && consultada114.IdUsuario == original114.IdUsuario && consultada114.Tipo == original114.Tipo &&
+          consultada114.IdOrigen == original114.IdOrigen && consultada114.Titulo == original114.Titulo &&
+          consultada114.Mensaje == original114.Mensaje && consultada114.Fecha == original114.Fecha &&
+          consultada114.FechaLectura == original114.FechaLectura,
+    "La consulta individual devuelve todos los datos originales de la notificación");
+Notificacion sinLeer114 = historial17.ObtenerNotificacion(1, 6);
+Comprobar(!sinLeer114.Leida && sinLeer114.FechaLectura == null && !historial17.ObtenerNotificacion(1, 6).Leida &&
+          historial17.ContarNoLeidas(1) == noLeidasIniciales17,
+    "Consultar una notificación no la marca como leída ni cambia el contador");
+string mensajeAjena114 = MensajeDeError17(() => historial17.ObtenerNotificacion(1, 8));
+Comprobar(mensajeAjena114 == "La notificación seleccionada no existe." &&
+          mensajeAjena114 == MensajeDeError17(() => historial17.ObtenerNotificacion(1, 99)),
+    "Una notificación de otro usuario recibe exactamente el mismo mensaje que una inexistente");
+DebeFallar(() => historial17.ObtenerNotificacion(1, 0), "La notificación seleccionada no es válida", "Consulta individual con ID cero");
+DebeFallar(() => historial17.ObtenerNotificacion(0, 3), "usuario seleccionado no es válido", "Consulta individual con usuario cero");
+var lectura114 = SembrarHistorial17(Path.Combine(carpeta17, "lectura"));
+Comprobar(MensajeDeError17(() => lectura114.MarcarComoLeida(1, 8)) == "La notificación seleccionada no existe." &&
+          MensajeDeError17(() => lectura114.MarcarComoLeida(1, 99)) == "La notificación seleccionada no existe." &&
+          MensajeDeError17(() => lectura114.MarcarComoLeida(1, 0)) == "La notificación seleccionada no es válida." &&
+          MensajeDeError17(() => lectura114.MarcarComoLeida(0, 3)) == "El usuario seleccionado no es válido.",
+    "MarcarComoLeida conserva sus validaciones y mensajes después de extraer la búsqueda");
+Notificacion marcada114 = lectura114.MarcarComoLeida(1, 6);
+Comprobar(marcada114.Leida && lectura114.ObtenerNotificacion(1, 6).FechaLectura == marcada114.FechaLectura &&
+          lectura114.MarcarComoLeida(1, 3).FechaLectura == original114.FechaLectura && !lectura114.ObtenerNotificacion(2, 8).Leida,
+    "Marcar como leída sigue funcionando y la consulta individual refleja la lectura");
+
+Console.WriteLine("115. Mensajes informativos y nombres de los tipos");
+Comprobar(historial17.TieneNotificaciones(1) && historial17.TieneNotificaciones(2) && !historial17.TieneNotificaciones(3),
+    "TieneNotificaciones indica si el usuario tiene alguna notificación");
+Comprobar(historial17.TieneNotificaciones(1) && historial17.ObtenerNotificacionesUsuario(1, TipoNotificacion.InsigniaLogro, false, dia17, dia17).Count == 0,
+    "Historial con notificaciones pero sin coincidencias: corresponde MensajeSinCoincidencias");
+Comprobar(!historial17.TieneNotificaciones(3) && historial17.ObtenerNotificacionesUsuario(3).Count == 0,
+    "Historial vacío: corresponde MensajeSinNotificaciones");
+Comprobar(NotificacionController.MensajeSinNotificaciones == "No tienes notificaciones." &&
+          NotificacionController.MensajeSinCoincidencias == "No hay notificaciones que coincidan con los filtros seleccionados.",
+    "Los mensajes de historial vacío y búsqueda sin coincidencias son distintos");
+DebeFallar(() => historial17.TieneNotificaciones(0), "usuario seleccionado no es válido", "TieneNotificaciones con usuario cero");
+Comprobar(NotificacionController.NombreTipo(TipoNotificacion.RutinaAsignada) == "Rutina asignada" &&
+          NotificacionController.NombreTipo(TipoNotificacion.MetaCumplida) == "Meta cumplida" &&
+          NotificacionController.NombreTipo(TipoNotificacion.InsigniaLogro) == "Insignia por logro",
+    "Nombres legibles de los tres tipos");
+List<string> nombres115 = Enum.GetValues<TipoNotificacion>().Select(NotificacionController.NombreTipo).ToList();
+Comprobar(nombres115.All(n => !string.IsNullOrWhiteSpace(n)) && nombres115.Distinct().Count() == nombres115.Count &&
+          nombres115.Zip(Enum.GetNames<TipoNotificacion>()).All(p => p.First != p.Second),
+    "Cada valor definido de TipoNotificacion tiene un nombre legible, distinto y diferente del nombre técnico");
+try
+{
+    NotificacionController.NombreTipo((TipoNotificacion)99);
+    Comprobar(false, "Tipo no definido en NombreTipo (no lanzó excepción)");
+}
+catch (ArgumentOutOfRangeException)
+{
+    Comprobar(true, "Un tipo no definido en NombreTipo -> ArgumentOutOfRangeException");
+}
+
+Console.WriteLine("116. Consultas desde respaldos y ausencia de escrituras");
+string carpeta116 = Path.Combine(carpeta17, "respaldo");
+SembrarHistorial17(carpeta116);
+File.WriteAllText(Path.Combine(carpeta116, "notificaciones.json"), "[ dañado");
+string estadoRespaldo116 = EstadoArchivos17(carpeta116);
+var respaldo116 = NuevoNotificacionController(carpeta116);
+Comprobar(respaldo116.DatosRecuperadosDelRespaldo &&
+          SonNotificaciones(respaldo116.ObtenerNotificacionesUsuario(1, desde: dia17, hasta: dia17), 4, 7, 3, 2) &&
+          respaldo116.ObtenerNotificacion(1, 3).Mensaje == "Mensaje 3" && respaldo116.TieneNotificaciones(1) &&
+          respaldo116.ContarNoLeidas(1) == noLeidasIniciales17,
+    "Con datos del respaldo funcionan el historial, el filtro de fechas, la consulta individual y los mensajes");
+Comprobar(EstadoArchivos17(carpeta116) == estadoRespaldo116 && File.ReadAllText(Path.Combine(carpeta116, "notificaciones.json")) == "[ dañado",
+    "Las consultas sobre el respaldo no modifican el archivo principal ni el respaldo");
+DebeFallarOperacion(() => respaldo116.MarcarComoLeida(1, 6), "copia de respaldo", "Con datos del respaldo la escritura sigue bloqueada");
+Comprobar(EstadoArchivos17(carpeta110) == estadoInicial17 && historial17.ContarNoLeidas(1) == noLeidasIniciales17 &&
+          historial17.ObtenerNotificacionesUsuario(1).Count == 7 && historial17.ObtenerNotificacionesUsuario(2).Count == 1,
+    "Todas las consultas de las secciones 110 a 115 no escribieron, no crearon archivos ni cambiaron la lectura");
+Comprobar(Archivos17(carpeta110) == "notificaciones.json|notificaciones.json.bak",
+    "Las consultas no generan notificaciones, no evalúan insignias ni crean archivos temporales");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();

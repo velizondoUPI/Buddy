@@ -22,10 +22,15 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 86–93 | 1.5.3 Asignación de insignias por incumplimiento | 62 |
 | 94–101 | 1.6.1 Notificaciones de rutinas asignadas | 98 |
 | 102–109 | 1.6.2 Notificaciones de logros | 56 |
-| **Total** | | **1005** |
+| 110–116 | 1.6.3 Consulta del historial de notificaciones | 40 |
+| **Total** | | **1045** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 1004.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1044.
+
+Las secciones 110–116 siembran un historial con notificaciones a las 00:00, al mediodía y en el último
+instante representable de un día, y comprueban con huellas, fechas de modificación y la lista de archivos
+que ninguna consulta escribe.
 
 Desde el PBI 1.6.2, `TipoNotificacion` tiene tres valores: la comprobación de la sección 94
 que exigía un único valor ahora verifica exactamente `RutinaAsignada = 0`, `MetaCumplida = 1`
@@ -105,6 +110,13 @@ sus comprobaciones y resultados esperados no cambiaron.
 - Las metas cumplidas y las insignias de un respaldo se notifican, porque se presupone que el respaldo
   es válido, que una meta cumplida es definitiva y que no se eliminan metas ni insignias.
 - Solo se notifican las insignias por logros; las de incumplimiento quedan fuera del PBI 1.6.2.
+- El historial de notificaciones (PBI 1.6.3) queda listo para una página de Blazor: consulta con
+  `ObtenerNotificacionesUsuario` y sus filtros, mensaje según `TieneNotificaciones`, detalle con
+  `ObtenerNotificacion` (no marca como leída) y lectura explícita con `MarcarComoLeida`.
+  El identificador del usuario debe obtenerse de la identidad autenticada; verificar el propietario
+  no sustituye la autenticación ni la autorización. Las fechas se comparan por los días almacenados,
+  sin conversiones de zona horaria, y no hay paginación. Al agregar un tipo de notificación hay que
+  agregar su texto en `NotificacionController.NombreTipo`; la sección 115 falla si se omite.
 - Las notificaciones de actividad física se agregarán cuando exista su módulo, con un valor nuevo
   al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
 - Las notificaciones de mediciones físicas, insignias por incumplimiento y mensualidades quedan para sus PBI:

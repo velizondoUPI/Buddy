@@ -19,6 +19,14 @@ namespace Buddy.Controllers
     /// un JSON con duplicados impide cargar las notificaciones aunque exista un respaldo válido, porque
     /// <see cref="RepositorioJson{T}"/> solo recurre al respaldo cuando el archivo principal no puede leerse;
     /// y las notificaciones antiguas no se depuran.
+    /// Integración pendiente con Blazor para el historial: la página obtiene el identificador de la identidad
+    /// autenticada, consulta <see cref="ObtenerNotificacionesUsuario"/> con los filtros elegidos y, si no hay
+    /// resultados, muestra <see cref="MensajeSinNotificaciones"/> o <see cref="MensajeSinCoincidencias"/> según
+    /// <see cref="TieneNotificaciones"/>. Al seleccionar una fila usa <see cref="ObtenerNotificacion"/>, que no la
+    /// marca como leída, y solo la marca si el usuario lo pide mediante <see cref="MarcarComoLeida"/>.
+    /// Verificar que una notificación pertenezca al usuario no sustituye la autenticación ni la autorización.
+    /// Las fechas se comparan por los días almacenados, sin conversiones de zona horaria, y las consultas
+    /// no tienen paginación.
     /// </remarks>
     public class NotificacionController
     {
@@ -26,6 +34,11 @@ namespace Buddy.Controllers
         /// Mensaje que puede mostrarse cuando un usuario no tiene notificaciones.
         /// </summary>
         public const string MensajeSinNotificaciones = "No tienes notificaciones.";
+
+        /// <summary>
+        /// Mensaje que puede mostrarse cuando el usuario tiene notificaciones, pero ninguna coincide con los filtros.
+        /// </summary>
+        public const string MensajeSinCoincidencias = "No hay notificaciones que coincidan con los filtros seleccionados.";
 
         private readonly List<Notificacion> notificaciones;
         private readonly NotificacionRepository repositorio;
@@ -110,27 +123,78 @@ namespace Buddy.Controllers
         }
 
         /// <summary>
-        /// Obtiene las notificaciones de un usuario, desde la más reciente hasta la más antigua y,
-        /// a igual fecha, por identificador descendente. No genera notificaciones ni escribe archivos.
+        /// Obtiene el historial de notificaciones de un usuario, leídas y no leídas, desde la más reciente
+        /// hasta la más antigua y, a igual fecha, por identificador descendente. Los filtros se combinan entre sí.
+        /// No genera notificaciones, no marca ninguna como leída y no escribe archivos.
         /// </summary>
         /// <param name="idUsuario">Identificador del usuario, mayor que cero.</param>
         /// <param name="tipo">Tipo por el que se filtra, o null para obtener todos.</param>
         /// <param name="leida">true para obtener solo las leídas, false para las no leídas, o null para todas.</param>
+        /// <param name="desde">
+        /// Primer día incluido, o null para no limitar el inicio. Se filtra por la fecha de la notificación,
+        /// no por la de lectura, y se ignora la hora: el día se incluye completo.
+        /// </param>
+        /// <param name="hasta">Último día incluido completo, o null para no limitar el final. Se ignora la hora.</param>
         /// <returns>Nueva lista con las notificaciones, o una lista vacía si no hay coincidencias.</returns>
         /// <exception cref="ArgumentException">
-        /// Se produce cuando el identificador es menor o igual a cero o el tipo no es válido.
+        /// Se produce cuando el identificador es menor o igual a cero, el tipo no es válido
+        /// o la fecha inicial es posterior a la fecha final.
         /// </exception>
-        public List<Notificacion> ObtenerNotificacionesUsuario(int idUsuario, TipoNotificacion? tipo = null, bool? leida = null)
+        public List<Notificacion> ObtenerNotificacionesUsuario(int idUsuario, TipoNotificacion? tipo = null, bool? leida = null,
+            DateTime? desde = null, DateTime? hasta = null)
         {
             ValidarUsuario(idUsuario);
             if (tipo != null && !Enum.IsDefined(tipo.Value))
                 throw new ArgumentException("El tipo seleccionado no es válido.");
+            if (desde?.Date > hasta?.Date)
+                throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
+            // Se comparan días completos con Date, sin sumar días, para no desbordar con DateTime.MaxValue.
             return notificaciones
-                .Where(n => n.IdUsuario == idUsuario && (tipo == null || n.Tipo == tipo) && (leida == null || n.Leida == leida))
+                .Where(n => n.IdUsuario == idUsuario && (tipo == null || n.Tipo == tipo) && (leida == null || n.Leida == leida) &&
+                            (desde == null || n.Fecha.Date >= desde.Value.Date) && (hasta == null || n.Fecha.Date <= hasta.Value.Date))
                 .OrderByDescending(n => n.Fecha)
                 .ThenByDescending(n => n.Id)
                 .ToList();
         }
+
+        /// <summary>
+        /// Obtiene una notificación del usuario para consultar su contenido completo.
+        /// No la marca como leída ni cambia su fecha de lectura; para eso existe <see cref="MarcarComoLeida"/>.
+        /// </summary>
+        /// <param name="idUsuario">Identificador del usuario al que debe pertenecer la notificación.</param>
+        /// <param name="idNotificacion">Identificador de la notificación, mayor que cero.</param>
+        /// <returns>La notificación encontrada, con todos sus datos originales.</returns>
+        /// <exception cref="ArgumentException">
+        /// Se produce cuando algún identificador no es válido o la notificación no existe para el usuario.
+        /// </exception>
+        public Notificacion ObtenerNotificacion(int idUsuario, int idNotificacion) => BuscarDelUsuario(idUsuario, idNotificacion);
+
+        /// <summary>
+        /// Indica si el usuario tiene alguna notificación, sin importar su tipo, su fecha ni su estado de lectura.
+        /// Permite distinguir un historial vacío de una consulta cuyos filtros no tienen coincidencias.
+        /// </summary>
+        /// <param name="idUsuario">Identificador del usuario, mayor que cero.</param>
+        /// <returns>true si el usuario tiene al menos una notificación; false en caso contrario.</returns>
+        /// <exception cref="ArgumentException">Se produce cuando el identificador es menor o igual a cero.</exception>
+        public bool TieneNotificaciones(int idUsuario)
+        {
+            ValidarUsuario(idUsuario);
+            return notificaciones.Any(n => n.IdUsuario == idUsuario);
+        }
+
+        /// <summary>
+        /// Obtiene el nombre legible de un tipo de notificación, independiente de la interfaz.
+        /// </summary>
+        /// <param name="tipo">Tipo de notificación.</param>
+        /// <returns>Nombre del tipo para mostrar al usuario.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Se produce cuando el tipo no está definido.</exception>
+        public static string NombreTipo(TipoNotificacion tipo) => tipo switch
+        {
+            TipoNotificacion.RutinaAsignada => "Rutina asignada",
+            TipoNotificacion.MetaCumplida => "Meta cumplida",
+            TipoNotificacion.InsigniaLogro => "Insignia por logro",
+            _ => throw new ArgumentOutOfRangeException(nameof(tipo))
+        };
 
         /// <summary>
         /// Cuenta las notificaciones no leídas de un usuario.
@@ -159,12 +223,7 @@ namespace Buddy.Controllers
         /// </exception>
         public Notificacion MarcarComoLeida(int idUsuario, int idNotificacion)
         {
-            ValidarUsuario(idUsuario);
-            if (idNotificacion <= 0)
-                throw new ArgumentException("La notificación seleccionada no es válida.");
-            // Una notificación de otro usuario se trata como inexistente, sin revelar a quién pertenece.
-            Notificacion notificacion = notificaciones.FirstOrDefault(n => n.Id == idNotificacion && n.IdUsuario == idUsuario)
-                ?? throw new ArgumentException("La notificación seleccionada no existe.");
+            Notificacion notificacion = BuscarDelUsuario(idUsuario, idNotificacion);
             if (notificacion.Leida)
                 return notificacion;
             Notificacion leida = ComoLeida(notificacion, DateTime.Now);
@@ -207,6 +266,16 @@ namespace Buddy.Controllers
             repositorio.GuardarNotificaciones(copia);
             notificaciones.Clear();
             notificaciones.AddRange(copia);
+        }
+
+        private Notificacion BuscarDelUsuario(int idUsuario, int idNotificacion)
+        {
+            ValidarUsuario(idUsuario);
+            if (idNotificacion <= 0)
+                throw new ArgumentException("La notificación seleccionada no es válida.");
+            // Una notificación de otro usuario se trata como inexistente, sin revelar a quién pertenece.
+            return notificaciones.FirstOrDefault(n => n.Id == idNotificacion && n.IdUsuario == idUsuario)
+                ?? throw new ArgumentException("La notificación seleccionada no existe.");
         }
 
         private bool ExisteEvento(int idUsuario, TipoNotificacion tipo, int idOrigen) =>
