@@ -3905,6 +3905,333 @@ Comprobar(EstadoArchivos17(carpeta110) == estadoInicial17 && historial17.ContarN
 Comprobar(Archivos17(carpeta110) == "notificaciones.json|notificaciones.json.bak",
     "Las consultas no generan notificaciones, no evalúan insignias ni crean archivos temporales");
 
+// ===================== PBI 1.7.1 =====================
+// Las visitas pasadas, abiertas o futuras se siembran, porque la entrada siempre usa la hora actual.
+// Ninguna prueba depende de que transcurra un tiempo mínimo entre dos llamadas a DateTime.Now.
+string carpeta18 = Path.Combine(carpeta, "pbi-1-7-1");
+DateTime dia18 = hoy.AddDays(-10);
+VisitaController NuevoVisitaController(string ruta, Func<int, Usuario?>? buscar = null) =>
+    new(new VisitaRepository(ruta), buscar ?? (id => usuariosPrueba.GetValueOrDefault(id)));
+// Se guarda dos veces para que también exista un respaldo.
+VisitaController SembrarVisitas18(string ruta, params Visita[] lista)
+{
+    new VisitaRepository(ruta).GuardarVisitas(lista.ToList());
+    new VisitaRepository(ruta).GuardarVisitas(lista.ToList());
+    return NuevoVisitaController(ruta);
+}
+bool SonVisitas(IEnumerable<Visita> lista, params int[] ids) => lista.Select(v => v.Id).SequenceEqual(ids);
+List<(int, int, DateTime, DateTime?)> Instantanea18(VisitaController c) =>
+    c.ObtenerVisitas().Select(v => (v.Id, v.IdUsuario, v.FechaHoraEntrada, v.FechaHoraSalida)).ToList();
+string EstadoVisitas18(string ruta) =>
+    Archivos17(ruta) + Marca(Path.Combine(ruta, "visitas.json")) + Marca(Path.Combine(ruta, "visitas.json.bak"));
+string FechaHora18(DateTime fecha) => fecha.ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+bool LanzaNulo18(Action accion)
+{
+    try { accion(); return false; }
+    catch (ArgumentNullException) { return true; }
+}
+bool FallaAlmacenamiento18(Action accion)
+{
+    try { accion(); return false; }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+}
+// Historial: la 2 y la 3 son consecutivas con límites iguales; la 2 y la 4 empatan en la entrada (usuarios distintos);
+// la 5 entra en el último instante del día y sale al día siguiente; la 7 sigue en curso;
+// la 8 es de un usuario no registrado y entra el día anterior, aunque sale durante el día consultado.
+Visita[] Historial18() => new[]
+{
+    new Visita(1, 1, dia18, dia18.AddHours(1)),
+    new Visita(2, 1, dia18.AddHours(9), dia18.AddHours(10)),
+    new Visita(3, 1, dia18.AddHours(10), dia18.AddHours(11)),
+    new Visita(4, 2, dia18.AddHours(9), dia18.AddHours(12)),
+    new Visita(5, 1, dia18.AddDays(1).AddTicks(-1), dia18.AddDays(1).AddHours(2)),
+    new Visita(6, 1, dia18.AddDays(1).AddHours(8), dia18.AddDays(1).AddHours(9)),
+    new Visita(7, 2, dia18.AddDays(3).AddHours(18), null),
+    new Visita(8, 3, dia18.AddHours(-2), dia18.AddHours(1))
+};
+
+Console.WriteLine("117. Modelo Visita (PBI 1.7.1)");
+Visita abierta117 = new Visita(1, 2, dia18.AddHours(8), null);
+Comprobar(abierta117.Id == 1 && abierta117.IdUsuario == 2 && abierta117.FechaHoraEntrada == dia18.AddHours(8) &&
+          abierta117.FechaHoraSalida == null && abierta117.EnCurso && abierta117.Duracion == null && abierta117.Fecha == dia18,
+    "Una visita sin salida está en curso, sin duración, y su fecha es el día de entrada");
+Visita cerrada117 = new Visita(2, 2, dia18.AddHours(8), dia18.AddHours(9).AddMinutes(30));
+Comprobar(!cerrada117.EnCurso && cerrada117.Duracion == TimeSpan.FromMinutes(90),
+    "Una visita con salida está finalizada y calcula su duración");
+Visita medianoche117 = new Visita(3, 2, dia18.AddHours(22), dia18.AddDays(1).AddHours(1));
+Comprobar(medianoche117.Fecha == dia18 && medianoche117.Duracion == TimeSpan.FromHours(3),
+    "Una visita que cruza la medianoche es válida, pertenece al día de entrada y dura 3 horas");
+DateTime futuro117 = DateTime.Now.AddYears(1);
+Comprobar(new Visita(4, 2, futuro117, futuro117.AddHours(1)).Duracion == TimeSpan.FromHours(1),
+    "El constructor no depende del reloj: acepta fechas futuras para poder validar los datos cargados");
+string carpeta117 = Path.Combine(carpeta18, "modelo");
+new VisitaRepository(carpeta117).GuardarVisitas(new List<Visita> { abierta117, cerrada117 });
+string json117 = File.ReadAllText(Path.Combine(carpeta117, "visitas.json"));
+List<Visita> leidas117 = new VisitaRepository(carpeta117).CargarVisitas();
+Comprobar(!json117.Contains("EnCurso") && !json117.Contains("Duracion") && !json117.Contains("\"Fecha\"") &&
+          json117.Contains("\"FechaHoraSalida\": null"),
+    "Las propiedades calculadas (fecha, estado y duración) no se almacenan en el JSON");
+Comprobar(leidas117.Count == 2 && leidas117[0].EnCurso && leidas117[1].FechaHoraEntrada == cerrada117.FechaHoraEntrada &&
+          leidas117[1].FechaHoraSalida == cerrada117.FechaHoraSalida,
+    "El JSON conserva la entrada, la salida y la visita en curso");
+try
+{
+    _ = new Visita(0, 1, dia18, null);
+    Comprobar(false, "Visita con ID cero (no lanzó excepción)");
+}
+catch (ArgumentOutOfRangeException)
+{
+    Comprobar(true, "Visita con ID cero -> ArgumentOutOfRangeException");
+}
+DebeFallar(() => new Visita(1, 0, dia18, null), "La visita debe pertenecer a un usuario", "Visita sin usuario");
+DebeFallar(() => new Visita(1, 1, default, null), "La fecha y hora de entrada es obligatoria", "Visita sin entrada");
+DebeFallar(() => new Visita(1, 1, dia18, default(DateTime)), "La fecha y hora de salida no es válida", "Visita con salida vacía");
+DebeFallar(() => new Visita(1, 1, dia18.AddHours(9), dia18.AddHours(9)),
+    "La hora de salida debe ser posterior a la hora de entrada", "Salida igual a la entrada");
+DebeFallar(() => new Visita(1, 1, dia18.AddHours(9), dia18.AddHours(8)),
+    "La hora de salida debe ser posterior a la hora de entrada", "Salida anterior a la entrada");
+
+Console.WriteLine("118. Registro de entradas");
+Comprobar(LanzaNulo18(() => new VisitaController((UsuarioController)null!)) &&
+          LanzaNulo18(() => new VisitaController(null!, id => null)) &&
+          LanzaNulo18(() => new VisitaController(new VisitaRepository(Path.Combine(carpeta18, "nulos")), null!)),
+    "Ambos constructores rechazan dependencias nulas");
+string carpeta118 = Path.Combine(carpeta18, "entrada");
+var visitas118 = NuevoVisitaController(carpeta118);
+DateTime antes118 = DateTime.Now;
+Visita entrada118 = visitas118.RegistrarEntrada(1);
+DateTime despues118 = DateTime.Now;
+Comprobar(entrada118.Id == 1 && entrada118.IdUsuario == 1 && entrada118.EnCurso &&
+          entrada118.FechaHoraEntrada >= antes118 && entrada118.FechaHoraEntrada <= despues118,
+    "La entrada se registra en curso, con el primer ID y la fecha y hora actuales");
+Comprobar(SonVisitas(NuevoVisitaController(carpeta118).ObtenerVisitas(), 1), "La entrada queda guardada en visitas.json");
+string archivo118 = Path.Combine(carpeta118, "visitas.json");
+string marca118 = Marca(archivo118);
+DebeFallar(() => visitas118.RegistrarEntrada(null), "Debe seleccionar un usuario", "Entrada sin usuario");
+DebeFallar(() => visitas118.RegistrarEntrada(0), "El usuario seleccionado no es válido", "Entrada con usuario cero");
+DebeFallar(() => visitas118.RegistrarEntrada(-1), "El usuario seleccionado no es válido", "Entrada con usuario negativo");
+DebeFallar(() => visitas118.RegistrarEntrada(99), "El usuario seleccionado no existe", "Entrada de un usuario inexistente");
+Comprobar(MensajeDeError17(() => visitas118.RegistrarEntrada(1)) ==
+          $"El usuario ya tiene una visita en curso desde el {FechaHora18(entrada118.FechaHoraEntrada)}.",
+    "Un usuario con una visita en curso no puede registrar otra entrada");
+Comprobar(Marca(archivo118) == marca118 && visitas118.ObtenerVisitas().Count == 1,
+    "Las entradas rechazadas no escriben ni agregan visitas");
+Visita simultanea118 = visitas118.RegistrarEntrada(2);
+Comprobar(simultanea118.Id == 2 && visitas118.ObtenerVisitaEnCurso(1)?.Id == 1 && visitas118.ObtenerVisitaEnCurso(2)?.Id == 2,
+    "Usuarios diferentes pueden tener visitas simultáneas y los rechazos no consumen identificadores");
+DateTime ahora118 = DateTime.Now;
+var futura118 = SembrarVisitas18(Path.Combine(carpeta18, "futura"),
+    new Visita(1, 1, ahora118.AddHours(-1), ahora118.AddHours(1)),
+    new Visita(2, 2, ahora118.AddDays(1), ahora118.AddDays(1).AddHours(1)),
+    new Visita(3, 3, ahora118.AddHours(-1), ahora118.AddHours(1)));
+DebeFallar(() => futura118.RegistrarEntrada(1), "se superpone con una visita registrada",
+    "Entrada que se superpone con una visita cargada que termina en el futuro");
+DebeFallar(() => futura118.RegistrarEntrada(2), "se superpone con una visita registrada",
+    "Entrada anterior a una visita cargada con fecha futura (reloj retrasado)");
+var pasada118 = SembrarVisitas18(Path.Combine(carpeta18, "pasada"), new Visita(1, 1, ahora118.AddHours(-2), ahora118.AddMinutes(-1)));
+Comprobar(pasada118.RegistrarEntrada(1).Id == 2 && pasada118.ObtenerVisitas(1, enCurso: false).Count == 1,
+    "Una visita finalizada antes de la hora actual no impide una nueva entrada");
+
+Console.WriteLine("119. Registro de salidas");
+string carpeta119 = Path.Combine(carpeta18, "salida");
+DateTime ahora119 = DateTime.Now;
+var visitas119 = SembrarVisitas18(carpeta119,
+    new Visita(1, 1, ahora119.AddHours(-2), null),
+    new Visita(2, 2, dia18.AddHours(22), null),
+    new Visita(3, 3, ahora119.AddHours(-3), null),
+    new Visita(4, 1, dia18.AddHours(8), dia18.AddHours(9)));
+DateTime antes119 = DateTime.Now;
+Visita salida119 = visitas119.RegistrarSalida(1);
+DateTime despues119 = DateTime.Now;
+Comprobar(salida119.Id == 1 && salida119.IdUsuario == 1 && salida119.FechaHoraEntrada == ahora119.AddHours(-2) && !salida119.EnCurso &&
+          salida119.FechaHoraSalida >= antes119 && salida119.FechaHoraSalida <= despues119 &&
+          salida119.Duracion == salida119.FechaHoraSalida - salida119.FechaHoraEntrada,
+    "Sin hora indicada, la salida usa la hora actual y conserva el ID, el usuario y la entrada");
+Comprobar(NuevoVisitaController(carpeta119).ObtenerVisitaPorId(1)?.FechaHoraSalida == salida119.FechaHoraSalida,
+    "La salida queda guardada en visitas.json");
+DebeFallar(() => visitas119.RegistrarSalida(1), "La visita ya tiene registrada su salida", "Cerrar dos veces la misma visita");
+DebeFallar(() => visitas119.RegistrarSalida(4, dia18.AddHours(10)), "La visita ya tiene registrada su salida",
+    "Una visita finalizada no puede modificarse con otra hora de salida");
+DebeFallar(() => visitas119.RegistrarSalida(0), "La visita seleccionada no es válida", "Salida con ID cero");
+DebeFallar(() => visitas119.RegistrarSalida(99), "La visita seleccionada no existe", "Salida de una visita inexistente");
+string marca119 = Marca(Path.Combine(carpeta119, "visitas.json"));
+DebeFallar(() => visitas119.RegistrarSalida(2, dia18.AddHours(22)), "posterior a la hora de entrada", "Salida igual a la entrada");
+DebeFallar(() => visitas119.RegistrarSalida(2, dia18.AddHours(21)), "posterior a la hora de entrada", "Salida anterior a la entrada");
+DebeFallar(() => visitas119.RegistrarSalida(2, DateTime.Now.AddMinutes(5)), "no puede ser posterior a la hora actual", "Salida futura");
+DebeFallar(() => visitas119.RegistrarSalida(2, default(DateTime)), "La fecha y hora de salida no es válida", "Salida con fecha vacía");
+Comprobar(visitas119.ObtenerVisitaPorId(2)!.EnCurso && Marca(Path.Combine(carpeta119, "visitas.json")) == marca119,
+    "Las salidas rechazadas no escriben y la visita sigue en curso");
+Visita medianoche119 = visitas119.RegistrarSalida(2, dia18.AddDays(1).AddHours(1));
+Comprobar(medianoche119.Fecha == dia18 && medianoche119.Duracion == TimeSpan.FromHours(3) && !medianoche119.EnCurso,
+    "Una salida manual anterior permite cerrar una visita olvidada que cruzó la medianoche");
+Comprobar(!visitas119.RegistrarSalida(3).EnCurso,
+    "La salida se registra aunque la búsqueda de usuarios ya no encuentre al usuario");
+Visita nueva119 = visitas119.RegistrarEntrada(1);
+Comprobar(nueva119.Id == 5 && nueva119.FechaHoraEntrada >= salida119.FechaHoraSalida && visitas119.ObtenerVisitas(1).Count == 3,
+    "Después de salir, el usuario puede volver a entrar y el ID continúa");
+
+Console.WriteLine("120. Consulta del historial de visitas");
+string carpeta120 = Path.Combine(carpeta18, "historial");
+var historial120 = SembrarVisitas18(carpeta120, Historial18());
+string estado120 = EstadoVisitas18(carpeta120);
+Comprobar(SonVisitas(historial120.ObtenerVisitas(), 7, 6, 5, 3, 4, 2, 1, 8),
+    "El historial completo va de la entrada más reciente a la más antigua, con desempate por ID");
+Comprobar(SonVisitas(historial120.ObtenerVisitas(1), 6, 5, 3, 2, 1) && SonVisitas(historial120.ObtenerVisitas(2), 7, 4),
+    "El historial de un usuario solo contiene sus visitas");
+Comprobar(SonVisitas(historial120.ObtenerVisitas(3), 8), "Se consulta el historial de un usuario que ya no está registrado");
+Comprobar(SonVisitas(historial120.ObtenerVisitas(desde: dia18, hasta: dia18), 5, 3, 4, 2, 1),
+    "Un único día incluye las 00:00 y el último instante, y se filtra por el día de entrada");
+Comprobar(!historial120.ObtenerVisitas(desde: dia18.AddDays(1), hasta: dia18.AddDays(1)).Any(v => v.Id == 5) &&
+          !historial120.ObtenerVisitas(desde: dia18, hasta: dia18).Any(v => v.Id == 8),
+    "Una visita que cruza la medianoche solo cuenta en el día de su entrada");
+Comprobar(SonVisitas(historial120.ObtenerVisitas(desde: dia18.AddDays(1)), 7, 6) &&
+          SonVisitas(historial120.ObtenerVisitas(hasta: dia18), 5, 3, 4, 2, 1, 8),
+    "Los límites son independientes e incluyen su día completo");
+Comprobar(SonVisitas(historial120.ObtenerVisitas(desde: dia18.AddHours(20), hasta: dia18.AddHours(8)), 5, 3, 4, 2, 1),
+    "Se ignora la hora de los parámetros");
+Comprobar(SonVisitas(historial120.ObtenerVisitas(enCurso: true), 7) &&
+          SonVisitas(historial120.ObtenerVisitas(enCurso: false), 6, 5, 3, 4, 2, 1, 8),
+    "Se filtran las visitas en curso y las finalizadas");
+Comprobar(SonVisitas(historial120.ObtenerVisitas(1, dia18, dia18, false), 5, 3, 2, 1) &&
+          SonVisitas(historial120.ObtenerVisitas(2, dia18.AddDays(1), null, true), 7) &&
+          historial120.ObtenerVisitas(2, dia18, dia18, true).Count == 0,
+    "Usuario, fechas y estado se combinan; un usuario tiene varias visitas finalizadas el mismo día");
+Comprobar(historial120.ObtenerVisitas(desde: DateTime.MinValue, hasta: DateTime.MaxValue).Count == 8 &&
+          historial120.ObtenerVisitas(desde: DateTime.MaxValue).Count == 0 && historial120.ObtenerVisitas(hasta: DateTime.MinValue).Count == 0,
+    "Las fechas extremas no producen desbordamientos");
+DebeFallar(() => historial120.ObtenerVisitas(desde: dia18.AddDays(1), hasta: dia18),
+    "La fecha inicial no puede ser posterior a la fecha final", "Rango invertido");
+DebeFallar(() => historial120.ObtenerVisitas(0, dia18.AddDays(1), dia18), "El usuario seleccionado no es válido",
+    "Con usuario y rango inválidos, primero se valida el usuario");
+Visita original120 = Historial18()[4];
+Visita? porId120 = historial120.ObtenerVisitaPorId(5);
+Comprobar(porId120 != null && porId120.IdUsuario == original120.IdUsuario && porId120.FechaHoraEntrada == original120.FechaHoraEntrada &&
+          porId120.FechaHoraSalida == original120.FechaHoraSalida && historial120.ObtenerVisitaPorId(99) == null,
+    "La consulta por ID devuelve todos los datos, o null si la visita no existe");
+DebeFallar(() => historial120.ObtenerVisitaPorId(0), "La visita seleccionada no es válida", "Consulta por ID cero");
+Comprobar(historial120.ObtenerVisitaEnCurso(2)?.Id == 7 && historial120.ObtenerVisitaEnCurso(1) == null &&
+          historial120.ObtenerVisitaEnCurso(9) == null,
+    "ObtenerVisitaEnCurso indica si el usuario tiene una visita abierta");
+DebeFallar(() => historial120.ObtenerVisitaEnCurso(0), "El usuario seleccionado no es válido", "Visita en curso de un usuario cero");
+Comprobar(historial120.HayVisitasRegistradas() && historial120.HayVisitasRegistradas(3) && !historial120.HayVisitasRegistradas(9) &&
+          !NuevoVisitaController(Path.Combine(carpeta18, "vacia")).HayVisitasRegistradas(),
+    "HayVisitasRegistradas distingue un historial vacío de una búsqueda sin coincidencias");
+DebeFallar(() => historial120.HayVisitasRegistradas(0), "El usuario seleccionado no es válido", "HayVisitasRegistradas con usuario cero");
+Comprobar(VisitaController.MensajeSinVisitas == "No hay visitas registradas." &&
+          VisitaController.MensajeSinCoincidencias == "No hay visitas que coincidan con los filtros seleccionados.",
+    "Los mensajes de historial vacío y búsqueda sin coincidencias son distintos");
+List<Visita> modificable120 = historial120.ObtenerVisitas(1);
+modificable120.Clear();
+Comprobar(historial120.ObtenerVisitas(1).Count == 5 && historial120.ObtenerVisitas().Count == 8,
+    "Modificar la colección devuelta no afecta al estado interno");
+
+Console.WriteLine("121. Persistencia después de reiniciar");
+string carpeta121 = Path.Combine(carpeta18, "reinicio");
+var antes121 = SembrarVisitas18(carpeta121,
+    new Visita(1, 2, dia18.AddHours(8), dia18.AddHours(9)), new Visita(2, 1, DateTime.Now.AddHours(-1), null));
+antes121.RegistrarSalida(2);
+antes121.RegistrarEntrada(2);
+var despues121 = NuevoVisitaController(carpeta121);
+Comprobar(Instantanea18(despues121).SequenceEqual(Instantanea18(antes121)),
+    "Después de reiniciar se conservan todas las visitas con sus fechas");
+DebeFallar(() => despues121.RegistrarEntrada(2), "ya tiene una visita en curso",
+    "Una visita abierta sigue bloqueando nuevas entradas después de reiniciar");
+Comprobar(despues121.RegistrarEntrada(1).Id == 4, "El siguiente identificador continúa después de reiniciar");
+
+Console.WriteLine("122. Registros inválidos y datos inconsistentes");
+string carpeta122 = Path.Combine(carpeta18, "invalidos");
+Visita valida122 = new Visita(1, 1, dia18.AddHours(9), dia18.AddHours(10));
+string rutaJson122 = Path.Combine(carpeta122, "visitas.json");
+new VisitaRepository(carpeta122).GuardarVisitas(new List<Visita> { valida122 });
+new VisitaRepository(carpeta122).GuardarVisitas(new List<Visita> { valida122 });
+string jsonValido122 = File.ReadAllText(rutaJson122);
+foreach ((Func<string, string> alterar, string caso) in new (Func<string, string>, string)[] {
+    (j => j.Replace("\"Id\": 1", "\"Id\": 0"), "un ID cero"),
+    (j => j.Replace("\"IdUsuario\": 1", "\"IdUsuario\": 0"), "un usuario cero"),
+    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaHoraEntrada\": \"[^\"]+\"",
+        "\"FechaHoraEntrada\": \"0001-01-01T00:00:00\""), "una entrada vacía"),
+    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaHoraSalida\": \"[^\"]+\"",
+        $"\"FechaHoraSalida\": \"{valida122.FechaHoraEntrada:s}\""), "una salida igual a la entrada") })
+{
+    string alterado122 = alterar(jsonValido122);
+    File.WriteAllText(rutaJson122, alterado122);
+    var repo122 = new VisitaRepository(carpeta122);
+    List<Visita> recuperadas122 = repo122.CargarVisitas();
+    Comprobar(alterado122 != jsonValido122 && repo122.DatosRecuperadosDelRespaldo && recuperadas122.Count == 1 &&
+              recuperadas122[0].FechaHoraSalida == valida122.FechaHoraSalida,
+        $"Un registro con {caso} se rechaza al cargar y se recupera el respaldo");
+}
+void Inconsistente122(string caso, string fragmento, params Visita[] lista)
+{
+    string ruta = Path.Combine(carpeta18, "inconsistente-" + caso);
+    new VisitaRepository(ruta).GuardarVisitas(lista.ToList());
+    DebeFallarOperacion(() => NuevoVisitaController(ruta), fragmento, $"Visitas con {caso}");
+}
+Inconsistente122("ids-repetidos", "identificadores repetidos",
+    new Visita(1, 1, dia18.AddHours(8), dia18.AddHours(9)), new Visita(1, 2, dia18.AddHours(8), dia18.AddHours(9)));
+Inconsistente122("dos-abiertas", "superpuestas del usuario 1",
+    new Visita(1, 1, dia18.AddHours(8), null), new Visita(2, 1, dia18.AddHours(10), null));
+Inconsistente122("abierta-seguida", "superpuestas del usuario 1",
+    new Visita(1, 1, dia18.AddHours(8), null), new Visita(2, 1, dia18.AddHours(10), dia18.AddHours(11)));
+Inconsistente122("intervalos-cruzados", "superpuestas del usuario 2",
+    new Visita(1, 2, dia18.AddHours(8), dia18.AddHours(10)), new Visita(2, 2, dia18.AddHours(9), dia18.AddHours(11)));
+Inconsistente122("misma-entrada", "superpuestas del usuario 2",
+    new Visita(1, 2, dia18.AddHours(8), dia18.AddHours(9)), new Visita(2, 2, dia18.AddHours(8), dia18.AddHours(10)));
+Inconsistente122("visita-contenida", "superpuestas del usuario 1",
+    new Visita(1, 1, dia18.AddHours(8), dia18.AddHours(12)), new Visita(2, 1, dia18.AddHours(9), dia18.AddHours(10)),
+    new Visita(3, 1, dia18.AddHours(13), dia18.AddHours(14)));
+Comprobar(NuevoVisitaController(carpeta120).ObtenerVisitas().Count == 8,
+    "Se aceptan visitas consecutivas con límites iguales y visitas superpuestas de usuarios diferentes");
+string carpetaSinRecuperar122 = Path.Combine(carpeta18, "sin-recuperacion");
+new VisitaRepository(carpetaSinRecuperar122).GuardarVisitas(new List<Visita> { valida122 });
+new VisitaRepository(carpetaSinRecuperar122).GuardarVisitas(new List<Visita> { valida122, new Visita(2, 1, dia18.AddHours(9), null) });
+DebeFallarOperacion(() => NuevoVisitaController(carpetaSinRecuperar122), "superpuestas",
+    "Una inconsistencia entre registros no provoca la recuperación automática del respaldo válido");
+string carpetaRespaldo122 = Path.Combine(carpeta18, "respaldo-inconsistente");
+var inconsistentes122 = new List<Visita> { valida122, new Visita(2, 1, dia18.AddHours(9), null) };
+new VisitaRepository(carpetaRespaldo122).GuardarVisitas(inconsistentes122);
+new VisitaRepository(carpetaRespaldo122).GuardarVisitas(inconsistentes122);
+File.WriteAllText(Path.Combine(carpetaRespaldo122, "visitas.json"), "[ dañado");
+DebeFallarOperacion(() => NuevoVisitaController(carpetaRespaldo122), "superpuestas",
+    "La consistencia también se verifica en las visitas recuperadas del respaldo");
+
+Console.WriteLine("123. Fallos de almacenamiento");
+string carpeta123 = Path.Combine(carpeta18, "fallos");
+string rutaJson123 = Path.Combine(carpeta123, "visitas.json");
+var visitas123 = SembrarVisitas18(carpeta123, new Visita(1, 2, DateTime.Now.AddHours(-1), null));
+string estado123 = EstadoVisitas18(carpeta123);
+bool falloEntrada123 = false;
+ConArchivoBloqueado16(rutaJson123, () => falloEntrada123 = FallaAlmacenamiento18(() => visitas123.RegistrarEntrada(1)));
+Comprobar(falloEntrada123 && visitas123.ObtenerVisitaEnCurso(1) == null && visitas123.ObtenerVisitas().Count == 1 &&
+          EstadoVisitas18(carpeta123) == estado123,
+    "Si falla el guardado de una entrada, no queda en memoria, el archivo no cambia y no quedan temporales");
+Comprobar(visitas123.RegistrarEntrada(1).Id == 2, "El reintento de la entrada usa el identificador que no se consumió");
+bool falloSalida123 = false;
+ConArchivoBloqueado16(rutaJson123, () => falloSalida123 = FallaAlmacenamiento18(() => visitas123.RegistrarSalida(1)));
+Comprobar(falloSalida123 && visitas123.ObtenerVisitaPorId(1)!.EnCurso && NuevoVisitaController(carpeta123).ObtenerVisitaPorId(1)!.EnCurso,
+    "Si falla el guardado de una salida, la visita sigue en curso en memoria y en el archivo");
+Comprobar(!visitas123.RegistrarSalida(1).EnCurso && !NuevoVisitaController(carpeta123).ObtenerVisitaPorId(1)!.EnCurso,
+    "El reintento de la salida cierra la visita");
+
+Console.WriteLine("124. Respaldos y ausencia de escrituras");
+string carpeta124 = Path.Combine(carpeta18, "respaldo");
+SembrarVisitas18(carpeta124, Historial18());
+File.WriteAllText(Path.Combine(carpeta124, "visitas.json"), "[ dañado");
+string estado124 = EstadoVisitas18(carpeta124);
+var respaldo124 = NuevoVisitaController(carpeta124);
+Comprobar(respaldo124.DatosRecuperadosDelRespaldo && SonVisitas(respaldo124.ObtenerVisitas(1, dia18, dia18), 5, 3, 2, 1) && respaldo124.ObtenerVisitaPorId(5) != null &&
+          respaldo124.ObtenerVisitaEnCurso(2)?.Id == 7 && respaldo124.HayVisitasRegistradas(1),
+    "Con datos válidos del respaldo funcionan el historial, los filtros y las consultas individuales");
+DebeFallarOperacion(() => respaldo124.RegistrarEntrada(1), "copia de respaldo", "Con datos del respaldo la entrada está bloqueada");
+DebeFallarOperacion(() => respaldo124.RegistrarSalida(7), "copia de respaldo", "Con datos del respaldo la salida está bloqueada");
+Comprobar(respaldo124.ObtenerVisitaEnCurso(1) == null && respaldo124.ObtenerVisitaPorId(7)!.EnCurso &&
+          respaldo124.ObtenerVisitas().Count == 8 && EstadoVisitas18(carpeta124) == estado124,
+    "Las escrituras bloqueadas no cambian la memoria, el archivo principal ni el respaldo");
+Comprobar(EstadoVisitas18(carpeta120) == estado120 && Archivos17(carpeta120) == "visitas.json|visitas.json.bak",
+    "Las consultas de la sección 120 no modificaron archivos, respaldos ni fechas de modificación, ni crearon otros archivos");
+Comprobar(!File.Exists(Path.Combine(rutaReal, "visitas.json")),
+    "Las pruebas no crean visitas.json en la carpeta real");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();

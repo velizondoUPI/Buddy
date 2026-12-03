@@ -23,10 +23,15 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 94–101 | 1.6.1 Notificaciones de rutinas asignadas | 98 |
 | 102–109 | 1.6.2 Notificaciones de logros | 56 |
 | 110–116 | 1.6.3 Consulta del historial de notificaciones | 40 |
-| **Total** | | **1045** |
+| 117–124 | 1.7.1 Registro y consulta del historial de visitas | 85 |
+| **Total** | | **1130** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 1044.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1129.
+
+Las secciones 117–124 siembran visitas pasadas, abiertas, futuras y que cruzan la medianoche, porque
+`RegistrarEntrada` siempre usa la hora actual. Ninguna comprobación depende de que transcurra un tiempo
+mínimo entre dos llamadas a `DateTime.Now`.
 
 Las secciones 110–116 siembran un historial con notificaciones a las 00:00, al mediodía y en el último
 instante representable de un día, y comprueban con huellas, fechas de modificación y la lista de archivos
@@ -121,6 +126,17 @@ sus comprobaciones y resultados esperados no cambiaron.
   al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
 - Las notificaciones de mediciones físicas, insignias por incumplimiento y mensualidades quedan para sus PBI:
   se agregará un valor al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
+- El historial de visitas (PBI 1.7.1) queda listo para Blazor: elegir el usuario, ofrecer
+  `RegistrarEntrada` o `RegistrarSalida` según `ObtenerVisitaEnCurso`, consultar con `ObtenerVisitas`
+  y elegir el mensaje según `HayVisitasRegistradas`. Registrar visitas, indicar la hora de salida
+  manualmente y consultar el historial de otros usuarios deberán restringirse al personal autorizado.
+  No hay duración máxima: una visita olvidada sigue en curso hasta registrar su salida.
+  Solo se verifica que el usuario exista; el estado de la cuenta y las mensualidades quedan para sus PBI.
+  `UsuarioController` no indica si sus datos vienen del respaldo, limitación que deberá revisarse.
+  Un `visitas.json` con identificadores repetidos o visitas superpuestas impide cargar las visitas
+  aunque exista un respaldo válido. Dos sesiones simultáneas podrían registrar dos entradas abiertas
+  del mismo usuario, lo que bloquearía la siguiente carga (concurrencia pendiente). Sin paginación
+  ni conversiones de zona horaria; las estadísticas de asistencia quedan para su PBI.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
   por un bloqueo del archivo; basta con volver a ejecutar.
