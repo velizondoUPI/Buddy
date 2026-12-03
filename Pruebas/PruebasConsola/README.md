@@ -20,10 +20,15 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 70–77 | 1.5.1 Registro y seguimiento de metas personales | 128 |
 | 78–85 | 1.5.2 Asignación de insignias por logros | 92 |
 | 86–93 | 1.5.3 Asignación de insignias por incumplimiento | 62 |
-| **Total** | | **851** |
+| 94–101 | 1.6.1 Notificaciones de rutinas asignadas | 98 |
+| **Total** | | **949** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 850.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 948.
+
+Las secciones 94–101 siembran asignaciones finalizadas y asignaciones de una rutina inexistente,
+porque `AsignarRutina` no acepta fechas pasadas. El error inesperado de la sección 101 se provoca
+con una notificación de identificador máximo, que agota la numeración.
 
 Las secciones 78–85 siembran metas cumplidas en el pasado para probar la asignación
 retroactiva, el orden de la evidencia y la insignia "Antes de tiempo".
@@ -72,6 +77,22 @@ sus comprobaciones y resultados esperados no cambiaron.
   entre sesiones deberá revisarse durante la migración a Blazor.
 - Un `insignias_usuarios.json` con duplicados impide cargar las insignias aunque exista un
   respaldo válido, porque `RepositorioJson` solo usa el respaldo cuando el archivo no puede leerse.
+- Las notificaciones no se generan solas: en Blazor habrá que asignar las rutinas mediante
+  `NotificadorRutinas.AsignarRutina` e invocar `SincronizarNotificaciones` al iniciar sesión.
+  Si `AsignarRutina` lanza un error inesperado al notificar, la asignación ya quedó guardada:
+  la interfaz no debe tratarlo como una asignación fallida ni repetirla.
+- La primera sincronización generará notificaciones retroactivas de las asignaciones
+  anteriores al PBI 1.6.1, con su fecha original.
+- La sincronización con asignaciones recuperadas del respaldo presupone que el respaldo es válido
+  y que las asignaciones no se modifican ni se eliminan; deberá revisarse si se agregan esas operaciones.
+- Una notificación pendiente usa el nombre que tenga la rutina al sincronizar; una ya guardada
+  conserva su texto original.
+- El identificador del usuario que reciben las notificaciones no sustituye la autenticación ni
+  la autorización de Blazor. Los identificadores y duplicados se calculan con los datos en memoria
+  (concurrencia pendiente), las notificaciones antiguas no se depuran y un `notificaciones.json`
+  con duplicados impide recurrir al respaldo.
+- Las notificaciones de mediciones físicas, insignias y mensualidades quedan para sus PBI:
+  se agregará un valor al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
   por un bloqueo del archivo; basta con volver a ejecutar.

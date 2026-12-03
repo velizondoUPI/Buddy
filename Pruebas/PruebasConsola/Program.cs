@@ -2945,6 +2945,434 @@ Comprobar(insigniasRiesgo93.ObtenerInsigniasUsuario(1).Count == 0 &&
 Comprobar(!File.Exists(Path.Combine(rutaReal, "insignias_usuarios.json")) && !File.Exists(Path.Combine(rutaReal, "metas_personales.json")),
     "Las pruebas no crean insignias_usuarios.json ni metas_personales.json en la carpeta real");
 
+// ===================== PBI 1.6.1 =====================
+string carpeta15 = Path.Combine(carpeta, "pbi-1-6-1");
+DateTime evento15 = hoy.AddDays(-2).AddHours(9);
+Notificacion NotificacionModelo(int id = 1, int usuario = 1, TipoNotificacion tipo = TipoNotificacion.RutinaAsignada,
+    int origen = 1, string titulo = "Título", string mensaje = "Mensaje", DateTime? fecha = null, DateTime? lectura = null) =>
+    new(id, usuario, tipo, origen, titulo, mensaje, fecha ?? evento15, lectura);
+DatosNotificacion Datos15(int usuario = 1, int origen = 1, string titulo = "Título") =>
+    new(usuario, TipoNotificacion.RutinaAsignada, origen, titulo, "Mensaje", evento15);
+NotificacionController NuevoNotificacionController(string ruta) => new(new NotificacionRepository(ruta));
+bool SonNotificaciones(IEnumerable<Notificacion> lista, params int[] ids) => lista.Select(n => n.Id).SequenceEqual(ids);
+string Marca(string ruta) => Huella(ruta) + File.GetLastWriteTimeUtc(ruta).Ticks;
+string Fecha15(DateTime fecha) => fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
+AsignacionRutina AsignacionModelo(int id, int usuario, int rutina, DateTime inicio, DateTime fin, int frecuencia = 2) =>
+    new(id, usuario, 1, rutina, inicio, fin, frecuencia, null, inicio.AddDays(-1).AddHours(8));
+// Rutinas 1 y 2 activas, y 3 eliminada lógicamente; los entrenadores son los de la sección 22.
+(NotificadorRutinas Notificador, NotificacionController Notificaciones, AsignacionRutinaController Asignaciones, RutinaController Rutinas)
+    Entorno15(string ruta)
+{
+    if (!File.Exists(Path.Combine(ruta, "rutinas.json")))
+        new RutinaRepository(ruta).GuardarRutinas(new List<Rutina> {
+            RutinaModelo(1, "Fuerza", EstadoRutina.Activa, DiaSemana.Lunes, DiaSemana.Miercoles),
+            RutinaModelo(2, "Cardio", EstadoRutina.Activa, DiaSemana.Viernes),
+            RutinaModelo(3, "Retirada", EstadoRutina.Eliminada, DiaSemana.Martes) });
+    var rutinasEntorno = new RutinaController(new RutinaRepository(ruta), entrenadores5);
+    var asignacionesEntorno = new AsignacionRutinaController(new AsignacionRutinaRepository(ruta),
+        id => usuariosPrueba.GetValueOrDefault(id), entrenadores5, rutinasEntorno);
+    var notificacionesEntorno = NuevoNotificacionController(ruta);
+    return (new NotificadorRutinas(notificacionesEntorno, asignacionesEntorno, rutinasEntorno),
+        notificacionesEntorno, asignacionesEntorno, rutinasEntorno);
+}
+
+Console.WriteLine("94. Modelo de notificaciones (PBI 1.6.1)");
+Notificacion modelo94 = NotificacionModelo(titulo: "  Nueva rutina  ", mensaje: "  Detalle  ");
+Comprobar(modelo94.Id == 1 && modelo94.IdUsuario == 1 && modelo94.Tipo == TipoNotificacion.RutinaAsignada &&
+          modelo94.IdOrigen == 1 && modelo94.Fecha == evento15 && modelo94.FechaLectura == null && !modelo94.Leida,
+    "Una notificación válida conserva sus datos y comienza sin leer");
+Comprobar(modelo94.Titulo == "Nueva rutina" && modelo94.Mensaje == "Detalle", "El título y el mensaje se guardan sin espacios sobrantes");
+Comprobar(NotificacionModelo(lectura: evento15).Leida && NotificacionModelo(lectura: evento15.AddHours(1)).Leida,
+    "Leida se deduce de la fecha de lectura, que puede coincidir con la fecha de la notificación");
+try
+{
+    NotificacionModelo(id: 0);
+    Comprobar(false, "Identificador cero (no lanzó excepción)");
+}
+catch (ArgumentOutOfRangeException)
+{
+    Comprobar(true, "Identificador cero -> ArgumentOutOfRangeException");
+}
+DebeFallar(() => NotificacionModelo(usuario: 0), "pertenecer a un usuario", "Usuario cero");
+DebeFallar(() => NotificacionModelo(tipo: (TipoNotificacion)99), "tipo de la notificación no es válido", "Tipo no definido");
+DebeFallar(() => NotificacionModelo(origen: 0), "evento que la originó", "Origen cero");
+foreach (string? vacio in new string?[] { null, "", "   " })
+{
+    DebeFallar(() => NotificacionModelo(titulo: vacio!), "título de la notificación es obligatorio", $"Título \"{vacio ?? "null"}\"");
+    DebeFallar(() => NotificacionModelo(mensaje: vacio!), "mensaje de la notificación es obligatorio", $"Mensaje \"{vacio ?? "null"}\"");
+}
+Comprobar(NotificacionModelo(titulo: " " + new string('t', 100) + " ", mensaje: new string('m', 500)).Titulo.Length == 100,
+    "Se aceptan 100 caracteres de título y 500 de mensaje, sin contar los espacios sobrantes");
+DebeFallar(() => NotificacionModelo(titulo: new string('t', 101)), "no puede superar 100", "Título de 101 caracteres");
+DebeFallar(() => NotificacionModelo(mensaje: new string('m', 501)), "no puede superar 500", "Mensaje de 501 caracteres");
+DebeFallar(() => new Notificacion(1, 1, TipoNotificacion.RutinaAsignada, 1, "T", "M", default, null),
+    "fecha de la notificación es obligatoria", "Fecha sin valor");
+DebeFallar(() => NotificacionModelo(lectura: default(DateTime)), "fecha de lectura no es válida", "Fecha de lectura sin valor");
+DebeFallar(() => NotificacionModelo(lectura: evento15.AddSeconds(-1)), "no puede ser anterior a la notificación",
+    "Fecha de lectura anterior a la notificación");
+Comprobar((int)TipoNotificacion.RutinaAsignada == 0 && Enum.GetValues<TipoNotificacion>().Length == 1,
+    "TipoNotificacion solo define RutinaAsignada, con el valor 0");
+
+Console.WriteLine("95. Registro de notificaciones y lotes");
+string carpeta95 = Path.Combine(carpeta15, "registro");
+string rutaNotificaciones95 = Path.Combine(carpeta95, "notificaciones.json");
+var notificaciones95 = NuevoNotificacionController(carpeta95);
+try
+{
+    new NotificacionController(null!);
+    Comprobar(false, "Repositorio null (no lanzó excepción)");
+}
+catch (ArgumentNullException)
+{
+    Comprobar(true, "El controlador rechaza un repositorio null");
+}
+try
+{
+    notificaciones95.Registrar(null!);
+    Comprobar(false, "Lote null (no lanzó excepción)");
+}
+catch (ArgumentNullException)
+{
+    Comprobar(true, "Registrar rechaza un lote null");
+}
+Comprobar(notificaciones95.Registrar(new List<DatosNotificacion>()).Count == 0 && !File.Exists(rutaNotificaciones95),
+    "Un lote vacío no registra nada ni crea el archivo");
+DebeFallar(() => notificaciones95.Registrar(new[] { Datos15(), null! }), "notificaciones vacías", "Lote con un elemento null");
+DebeFallar(() => notificaciones95.Registrar(new[] { Datos15(1, 1), Datos15(1, 1, "Otro título") }), "eventos repetidos",
+    "Lote con el mismo evento dos veces");
+DebeFallar(() => notificaciones95.Registrar(new[] { Datos15(1, 1), Datos15(1, 2, "") }), "obligatorio",
+    "Lote con un elemento inválido después de uno válido");
+Comprobar(notificaciones95.ObtenerNotificacionesUsuario(1).Count == 0 && !File.Exists(rutaNotificaciones95),
+    "Un lote inválido no deja cambios parciales en memoria ni crea el archivo");
+List<Notificacion> registradas95 = notificaciones95.Registrar(new[] { Datos15(1, 1), Datos15(1, 2), Datos15(2, 1) });
+Comprobar(SonNotificaciones(registradas95, 1, 2, 3), "Los lotes inválidos no consumieron identificadores: el primer registro válido usa 1, 2 y 3");
+Comprobar(registradas95[2].IdUsuario == 2 && registradas95[2].IdOrigen == 1,
+    "El mismo evento puede notificarse a otro usuario");
+Comprobar(SonNotificaciones(notificaciones95.Registrar(new[] { Datos15(1, 1), Datos15(1, 3) }), 4) &&
+          new NotificacionRepository(carpeta95).CargarNotificaciones().Count == 4,
+    "Un evento ya guardado se omite y solo se registra el nuevo");
+string marca95 = Marca(rutaNotificaciones95);
+Comprobar(notificaciones95.Registrar(new[] { Datos15(1, 1), Datos15(2, 1) }).Count == 0 && Marca(rutaNotificaciones95) == marca95,
+    "Un lote solo con eventos ya guardados no registra nada ni escribe");
+DebeFallar(() => notificaciones95.Registrar(new[] { Datos15(1, 1, "") }), "obligatorio",
+    "Un evento ya guardado también pasa por las validaciones del modelo");
+Comprobar(Marca(rutaNotificaciones95) == marca95 && notificaciones95.ObtenerNotificacionesUsuario(1).Count == 3,
+    "Ese lote inválido no escribe ni cambia la memoria");
+Comprobar(SonNotificaciones(notificaciones95.Registrar(new[] { Datos15(2, 9) }), 5),
+    "Después de los lotes rechazados, el siguiente identificador continúa sin saltos");
+
+Console.WriteLine("96. Generación de notificaciones al asignar rutinas");
+foreach ((string nombre, Action crear) in new (string, Action)[] {
+    ("notificaciones", () => new NotificadorRutinas(null!, asig, rutinas5)),
+    ("asignaciones", () => new NotificadorRutinas(notificaciones95, null!, rutinas5)),
+    ("rutinas", () => new NotificadorRutinas(notificaciones95, asig, null!)) })
+{
+    try
+    {
+        crear();
+        Comprobar(false, $"Controlador de {nombre} null (no lanzó excepción)");
+    }
+    catch (ArgumentNullException)
+    {
+        Comprobar(true, $"El notificador rechaza un controlador de {nombre} null");
+    }
+}
+string carpeta96 = Path.Combine(carpeta15, "asignar");
+var entorno96 = Entorno15(carpeta96);
+ResultadoAsignacion resultado96 = entorno96.Notificador.AsignarRutina(1, 1, 1, hoy, hoy.AddDays(27), 2, null);
+Notificacion notificacion96 = entorno96.Notificaciones.ObtenerNotificacionesUsuario(1).Single();
+Comprobar(!resultado96.NotificacionPendiente && new AsignacionRutinaRepository(carpeta96).CargarAsignaciones().Count == 1,
+    "La asignación se guarda y la notificación no queda pendiente");
+Comprobar(notificacion96.IdUsuario == 1 && notificacion96.Tipo == TipoNotificacion.RutinaAsignada &&
+          notificacion96.IdOrigen == resultado96.Asignacion.Id && notificacion96.Fecha == resultado96.Asignacion.FechaCreacion &&
+          !notificacion96.Leida,
+    "La notificación corresponde al usuario y a la asignación, con la fecha del evento y sin leer");
+Comprobar(notificacion96.Titulo == "Nueva rutina asignada" &&
+          notificacion96.Mensaje == $"Se te asignó la rutina \"Fuerza\" del {Fecha15(hoy)} al {Fecha15(hoy.AddDays(27))}, " +
+                                     "con una frecuencia de 2 días por semana.",
+    $"Título y mensaje con fechas dd/MM/yyyy y \"N días\" -> \"{notificacion96.Mensaje}\"");
+ResultadoAsignacion resultado96b = entorno96.Notificador.AsignarRutina(2, 1, 2, hoy.AddDays(3), hoy.AddDays(10), 1, null);
+Comprobar(entorno96.Notificaciones.ObtenerNotificacionesUsuario(2).Single().Mensaje.EndsWith("con una frecuencia de 1 día por semana.") &&
+          entorno96.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 1 && !resultado96b.NotificacionPendiente,
+    "Con frecuencia 1 se usa \"1 día\" y cada usuario recibe solo su notificación");
+string marca96 = Marca(Path.Combine(carpeta96, "notificaciones.json"));
+DebeFallar(() => entorno96.Notificador.AsignarRutina(1, 1, 1, hoy.AddDays(5), hoy.AddDays(8), 2, null), "no pueden coincidir",
+    "Si las fechas coinciden, el error de la asignación se propaga sin cambios");
+DebeFallar(() => entorno96.Notificador.AsignarRutina(1, 1, 3, hoy, hoy.AddDays(8), 2, null), "no está disponible para asignación",
+    "Si la rutina está eliminada, el error de la asignación se propaga sin cambios");
+DebeFallar(() => entorno96.Notificador.AsignarRutina(99, 1, 2, hoy, hoy.AddDays(8), 2, null), "no existe",
+    "Si el usuario no existe, el error de la asignación se propaga sin cambios");
+Comprobar(Marca(Path.Combine(carpeta96, "notificaciones.json")) == marca96 && entorno96.Asignaciones.ObtenerAsignaciones().Count == 2,
+    "Una asignación fallida no genera notificaciones ni escribe archivos");
+
+Console.WriteLine("97. Consultas, filtros y contador de no leídas");
+string carpeta97 = Path.Combine(carpeta15, "consultas");
+new NotificacionRepository(carpeta97).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, origen: 1, fecha: evento15),
+    NotificacionModelo(2, 1, origen: 2, fecha: evento15.AddHours(1), lectura: evento15.AddHours(2)),
+    NotificacionModelo(3, 1, origen: 3, fecha: evento15.AddHours(1)),
+    NotificacionModelo(4, 2, origen: 4, fecha: evento15.AddHours(3)) });
+var notificaciones97 = NuevoNotificacionController(carpeta97);
+Comprobar(SonNotificaciones(notificaciones97.ObtenerNotificacionesUsuario(1), 3, 2, 1),
+    "Se ordenan de la más reciente a la más antigua y, a igual fecha, por identificador descendente");
+Comprobar(SonNotificaciones(notificaciones97.ObtenerNotificacionesUsuario(1, leida: false), 3, 1) &&
+          SonNotificaciones(notificaciones97.ObtenerNotificacionesUsuario(1, leida: true), 2) &&
+          SonNotificaciones(notificaciones97.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada), 3, 2, 1) &&
+          SonNotificaciones(notificaciones97.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada, false), 3, 1),
+    "Filtros por estado de lectura y por tipo, solos y combinados");
+Comprobar(notificaciones97.ContarNoLeidas(1) == 2 && notificaciones97.ContarNoLeidas(2) == 1 && notificaciones97.ContarNoLeidas(3) == 0,
+    "El contador de no leídas considera solo las del usuario");
+Comprobar(notificaciones97.ObtenerNotificacionesUsuario(3).Count == 0 &&
+          NotificacionController.MensajeSinNotificaciones == "No tienes notificaciones.",
+    "Un usuario sin notificaciones obtiene una lista vacía y existe un mensaje para mostrarlo");
+DebeFallar(() => notificaciones97.ObtenerNotificacionesUsuario(0), "usuario seleccionado no es válido", "Consulta con usuario cero");
+DebeFallar(() => notificaciones97.ContarNoLeidas(-1), "usuario seleccionado no es válido", "Contador con usuario negativo");
+DebeFallar(() => notificaciones97.ObtenerNotificacionesUsuario(1, (TipoNotificacion)7), "tipo seleccionado no es válido",
+    "Consulta con un tipo no definido");
+List<Notificacion> consulta97 = notificaciones97.ObtenerNotificacionesUsuario(1);
+consulta97.Clear();
+Comprobar(notificaciones97.ObtenerNotificacionesUsuario(1).Count == 3, "Modificar la lista devuelta no cambia las notificaciones internas");
+string carpetaSinNotificar97 = Path.Combine(carpeta97, "sin-notificar");
+new AsignacionRutinaRepository(carpetaSinNotificar97).GuardarAsignaciones(new List<AsignacionRutina> {
+    AsignacionModelo(1, 1, 1, hoy.AddDays(-30), hoy.AddDays(-5)) });
+var entorno97 = Entorno15(carpetaSinNotificar97);
+Comprobar(entorno97.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 0 && entorno97.Notificaciones.ContarNoLeidas(1) == 0 &&
+          !File.Exists(Path.Combine(carpetaSinNotificar97, "notificaciones.json")),
+    "Las consultas no generan notificaciones ni escriben, aunque haya asignaciones sin notificar");
+
+Console.WriteLine("98. Marcar notificaciones como leídas");
+string carpeta98 = Path.Combine(carpeta15, "lectura");
+string rutaNotificaciones98 = Path.Combine(carpeta98, "notificaciones.json");
+new NotificacionRepository(carpeta98).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, origen: 1),
+    NotificacionModelo(2, 1, origen: 2, lectura: evento15.AddHours(1)),
+    NotificacionModelo(3, 1, origen: 3),
+    NotificacionModelo(4, 2, origen: 4),
+    NotificacionModelo(5, 1, origen: 5) });
+var notificaciones98 = NuevoNotificacionController(carpeta98);
+DateTime antesLectura98 = DateTime.Now;
+Notificacion leida98 = notificaciones98.MarcarComoLeida(1, 1);
+Comprobar(leida98.Leida && leida98.FechaLectura >= antesLectura98 && leida98.FechaLectura <= DateTime.Now &&
+          notificaciones98.ContarNoLeidas(1) == 2,
+    "Marcar como leída registra la fecha de lectura y reduce el contador");
+Comprobar(new NotificacionRepository(carpeta98).CargarNotificaciones().Single(n => n.Id == 1).FechaLectura == leida98.FechaLectura,
+    "La lectura se guarda en el JSON");
+string marca98 = Marca(rutaNotificaciones98);
+Comprobar(notificaciones98.MarcarComoLeida(1, 1).FechaLectura == leida98.FechaLectura && Marca(rutaNotificaciones98) == marca98,
+    "Marcar de nuevo una notificación leída conserva la fecha original y no escribe");
+DebeFallar(() => notificaciones98.MarcarComoLeida(1, 4), "no existe", "No se puede marcar una notificación de otro usuario");
+Comprobar(!notificaciones98.ObtenerNotificacionesUsuario(2).Single().Leida, "La notificación del otro usuario sigue sin leer");
+DebeFallar(() => notificaciones98.MarcarComoLeida(1, 99), "no existe", "Notificación inexistente");
+DebeFallar(() => notificaciones98.MarcarComoLeida(1, 0), "no es válida", "Notificación con identificador cero");
+DebeFallar(() => notificaciones98.MarcarComoLeida(0, 1), "usuario seleccionado no es válido", "Marcar con usuario cero");
+DebeFallar(() => notificaciones98.MarcarTodasComoLeidas(0), "usuario seleccionado no es válido", "Marcar todas con usuario cero");
+Comprobar(notificaciones98.MarcarTodasComoLeidas(1) == 2 && notificaciones98.ContarNoLeidas(1) == 0 &&
+          notificaciones98.ObtenerNotificacionesUsuario(1).Where(n => n.Id == 3 || n.Id == 5).Select(n => n.FechaLectura).Distinct().Count() == 1,
+    "Marcar todas devuelve la cantidad marcada y usa una misma fecha de lectura");
+Comprobar(notificaciones98.ContarNoLeidas(2) == 1 && notificaciones98.ObtenerNotificacionesUsuario(1).Single(n => n.Id == 2).FechaLectura == evento15.AddHours(1),
+    "Marcar todas no afecta a otros usuarios ni cambia las ya leídas");
+marca98 = Marca(rutaNotificaciones98);
+Comprobar(notificaciones98.MarcarTodasComoLeidas(1) == 0 && Marca(rutaNotificaciones98) == marca98,
+    "Si no hay notificaciones por marcar, no se escribe");
+string carpetaFallo98 = Path.Combine(carpeta98, "fallo");
+string rutaFallo98 = Path.Combine(carpetaFallo98, "notificaciones.json");
+new NotificacionRepository(carpetaFallo98).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, origen: 1), NotificacionModelo(2, 1, origen: 2) });
+var notificacionesFallo98 = NuevoNotificacionController(carpetaFallo98);
+string jsonAntesFallo98 = File.ReadAllText(rutaFallo98);
+File.SetAttributes(rutaFallo98, FileAttributes.ReadOnly);
+try
+{
+    foreach ((string descripcion, Action marcar) in new (string, Action)[] {
+        ("una notificación", () => notificacionesFallo98.MarcarComoLeida(1, 1)),
+        ("todas las notificaciones", () => notificacionesFallo98.MarcarTodasComoLeidas(1)) })
+    {
+        try
+        {
+            marcar();
+            Comprobar(false, $"Se esperaba un error de escritura al marcar {descripcion}");
+        }
+        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+        {
+            Comprobar(notificacionesFallo98.ContarNoLeidas(1) == 2 && File.ReadAllText(rutaFallo98) == jsonAntesFallo98,
+                $"Si falla el guardado al marcar {descripcion}, la memoria y el JSON no cambian");
+        }
+    }
+}
+finally
+{
+    File.SetAttributes(rutaFallo98, FileAttributes.Normal);
+}
+// Una notificación con fecha futura produce una fecha de lectura anterior a la notificación.
+string carpetaFutura98 = Path.Combine(carpeta98, "fecha-futura");
+string rutaFutura98 = Path.Combine(carpetaFutura98, "notificaciones.json");
+new NotificacionRepository(carpetaFutura98).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, origen: 1), NotificacionModelo(2, 1, origen: 2, fecha: DateTime.Now.AddDays(1)) });
+var notificacionesFutura98 = NuevoNotificacionController(carpetaFutura98);
+string marcaFutura98 = Marca(rutaFutura98);
+DebeFallar(() => notificacionesFutura98.MarcarComoLeida(1, 2), "no puede ser anterior", "Marcar con una fecha de lectura inválida");
+DebeFallar(() => notificacionesFutura98.MarcarTodasComoLeidas(1), "no puede ser anterior",
+    "Marcar todas cuando una de ellas tendría una fecha de lectura inválida");
+Comprobar(notificacionesFutura98.ContarNoLeidas(1) == 2 && Marca(rutaFutura98) == marcaFutura98,
+    "Una fecha de lectura inválida no produce cambios parciales ni escrituras");
+
+Console.WriteLine("99. Persistencia y contenido de notificaciones.json");
+var recargadas99 = NuevoNotificacionController(carpeta98);
+Comprobar(notificaciones98.ObtenerNotificacionesUsuario(1).Concat(notificaciones98.ObtenerNotificacionesUsuario(2))
+          .Zip(recargadas99.ObtenerNotificacionesUsuario(1).Concat(recargadas99.ObtenerNotificacionesUsuario(2)))
+          .All(p => p.First.Id == p.Second.Id && p.First.IdUsuario == p.Second.IdUsuario && p.First.Tipo == p.Second.Tipo &&
+                    p.First.IdOrigen == p.Second.IdOrigen && p.First.Titulo == p.Second.Titulo && p.First.Mensaje == p.Second.Mensaje &&
+                    p.First.Fecha == p.Second.Fecha && p.First.FechaLectura == p.Second.FechaLectura) &&
+          recargadas99.ObtenerNotificacionesUsuario(1).Count == 4,
+    "Después de reiniciar se conservan todos los datos, incluida la fecha de lectura");
+Comprobar(SonNotificaciones(recargadas99.Registrar(new[] { Datos15(1, 6) }), 6), "Después de reiniciar, el siguiente identificador continúa");
+string json99 = File.ReadAllText(rutaNotificaciones98);
+Comprobar(json99.Contains("\"Tipo\": \"RutinaAsignada\"") && json99.Contains("\"FechaLectura\": null") && !json99.Contains("Leida"),
+    "El tipo se guarda como texto y Leida no se almacena en el JSON");
+string carpetaDuplicados99 = Path.Combine(carpeta15, "duplicados");
+new NotificacionRepository(carpetaDuplicados99).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, origen: 1), NotificacionModelo(1, 1, origen: 2) });
+DebeFallarOperacion(() => NuevoNotificacionController(carpetaDuplicados99), "identificadores repetidos",
+    "Un archivo con identificadores repetidos no se carga");
+new NotificacionRepository(carpetaDuplicados99).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, origen: 1), NotificacionModelo(2, 1, origen: 1) });
+DebeFallarOperacion(() => NuevoNotificacionController(carpetaDuplicados99), "más de una vez",
+    "Un archivo con un mismo evento notificado dos veces no se carga");
+
+Console.WriteLine("100. Recuperación desde respaldos");
+string carpeta100 = Path.Combine(carpeta15, "respaldo");
+string rutaNotificaciones100 = Path.Combine(carpeta100, "notificaciones.json");
+new NotificacionRepository(carpeta100).GuardarNotificaciones(new List<Notificacion> { NotificacionModelo(1, 1, origen: 1) });
+new NotificacionRepository(carpeta100).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, origen: 1), NotificacionModelo(2, 1, origen: 2) });
+File.WriteAllText(rutaNotificaciones100, "[ dañado");
+var entorno100 = Entorno15(carpeta100);
+Comprobar(entorno100.Notificaciones.DatosRecuperadosDelRespaldo && SonNotificaciones(entorno100.Notificaciones.ObtenerNotificacionesUsuario(1), 1) &&
+          entorno100.Notificaciones.ContarNoLeidas(1) == 1,
+    "Si el archivo está dañado se cargan las notificaciones del respaldo y las consultas funcionan");
+DebeFallarOperacion(() => entorno100.Notificaciones.Registrar(new[] { Datos15(1, 9) }), "copia de respaldo",
+    "Con notificaciones del respaldo no se registran nuevas");
+DebeFallarOperacion(() => entorno100.Notificaciones.MarcarComoLeida(1, 1), "copia de respaldo",
+    "Con notificaciones del respaldo no se marca una como leída");
+DebeFallarOperacion(() => entorno100.Notificaciones.MarcarTodasComoLeidas(1), "copia de respaldo",
+    "Con notificaciones del respaldo no se marcan todas como leídas");
+Comprobar(entorno100.Notificaciones.ContarNoLeidas(1) == 1 && entorno100.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 1 &&
+          File.ReadAllText(rutaNotificaciones100) == "[ dañado",
+    "Los bloqueos no cambian la memoria ni el archivo");
+ResultadoAsignacion resultado100 = entorno100.Notificador.AsignarRutina(1, 1, 1, hoy, hoy.AddDays(6), 2, null);
+Comprobar(resultado100.NotificacionPendiente && new AsignacionRutinaRepository(carpeta100).CargarAsignaciones().Count == 1 &&
+          File.ReadAllText(rutaNotificaciones100) == "[ dañado" && entorno100.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 1,
+    "Con notificaciones del respaldo, la asignación se guarda y la notificación queda pendiente sin intentar escribirla");
+string carpetaAsignacionesRespaldo100 = Path.Combine(carpeta100, "asignaciones-respaldo");
+new AsignacionRutinaRepository(carpetaAsignacionesRespaldo100).GuardarAsignaciones(new List<AsignacionRutina> {
+    AsignacionModelo(1, 1, 1, hoy.AddDays(-20), hoy.AddDays(-10)) });
+new AsignacionRutinaRepository(carpetaAsignacionesRespaldo100).GuardarAsignaciones(new List<AsignacionRutina> {
+    AsignacionModelo(1, 1, 1, hoy.AddDays(-20), hoy.AddDays(-10)), AsignacionModelo(2, 1, 2, hoy.AddDays(-9), hoy.AddDays(-1)) });
+File.WriteAllText(Path.Combine(carpetaAsignacionesRespaldo100, "asignaciones_rutinas.json"), "[ dañado");
+var entornoAsignaciones100 = Entorno15(carpetaAsignacionesRespaldo100);
+List<Notificacion> sincronizadas100 = entornoAsignaciones100.Notificador.SincronizarNotificaciones(1);
+Comprobar(entornoAsignaciones100.Asignaciones.ObtenerAsignaciones().Count == 1 && sincronizadas100.Count == 1 &&
+          sincronizadas100[0].IdOrigen == 1,
+    "Con asignaciones recuperadas del respaldo, la sincronización notifica las asignaciones disponibles");
+
+Console.WriteLine("101. Fallos, reintentos y sincronización");
+string carpeta101 = Path.Combine(carpeta15, "reintentos");
+string rutaNotificaciones101 = Path.Combine(carpeta101, "notificaciones.json");
+var entorno101 = Entorno15(carpeta101);
+entorno101.Notificador.AsignarRutina(2, 1, 2, hoy, hoy.AddDays(6), 1, null);
+string jsonAntesFallo101 = File.ReadAllText(rutaNotificaciones101);
+ResultadoAsignacion pendiente101;
+File.SetAttributes(rutaNotificaciones101, FileAttributes.ReadOnly);
+try
+{
+    pendiente101 = entorno101.Notificador.AsignarRutina(1, 1, 1, hoy, hoy.AddDays(27), 2, null);
+}
+finally
+{
+    File.SetAttributes(rutaNotificaciones101, FileAttributes.Normal);
+}
+Comprobar(pendiente101.NotificacionPendiente && new AsignacionRutinaRepository(carpeta101).CargarAsignaciones().Count == 2,
+    "Si falla el guardado de la notificación, la asignación queda guardada y la notificación pendiente");
+Comprobar(entorno101.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 0 && File.ReadAllText(rutaNotificaciones101) == jsonAntesFallo101,
+    "La notificación fallida no queda en memoria ni en el JSON");
+Comprobar(NotificadorRutinas.AvisoNotificacionPendiente ==
+          "La rutina se asignó correctamente, pero no se pudo generar la notificación. Se generará más adelante.",
+    "Existe un aviso para informar que la notificación quedó pendiente");
+List<Notificacion> recuperadas101 = entorno101.Notificador.SincronizarNotificaciones(1);
+Comprobar(recuperadas101.Count == 1 && recuperadas101[0].Id == 2 && recuperadas101[0].IdOrigen == pendiente101.Asignacion.Id &&
+          recuperadas101[0].Fecha == pendiente101.Asignacion.FechaCreacion,
+    "La sincronización genera exactamente la notificación pendiente, con la fecha original y sin saltar identificadores");
+string marca101 = Marca(rutaNotificaciones101);
+Comprobar(entorno101.Notificador.SincronizarNotificaciones(1).Count == 0 && Marca(rutaNotificaciones101) == marca101 &&
+          entorno101.Asignaciones.ObtenerAsignaciones().Count == 2,
+    "Repetir la sincronización no duplica notificaciones, no escribe y no crea asignaciones");
+DebeFallar(() => entorno101.Notificador.SincronizarNotificaciones(0), "usuario seleccionado no es válido", "Sincronizar con usuario cero");
+Notificacion leida101 = entorno101.Notificaciones.MarcarComoLeida(1, recuperadas101[0].Id);
+Rutina fuerza101 = entorno101.Rutinas.ObtenerRutinaPorId(1)!;
+Modificar(entorno101.Rutinas, 1, ConservarTodos(fuerza101), nombre: "Fuerza total");
+Notificacion conservada101 = entorno101.Notificaciones.ObtenerNotificacionesUsuario(1).Single();
+Comprobar(entorno101.Notificador.SincronizarNotificaciones(1).Count == 0 && conservada101.Mensaje == recuperadas101[0].Mensaje &&
+          conservada101.Mensaje.Contains("\"Fuerza\"") && conservada101.Fecha == recuperadas101[0].Fecha &&
+          conservada101.FechaLectura == leida101.FechaLectura,
+    "Una notificación ya guardada conserva su mensaje, su fecha y su lectura aunque la rutina cambie de nombre");
+File.SetAttributes(rutaNotificaciones101, FileAttributes.ReadOnly);
+ResultadoAsignacion pendienteCardio101;
+try
+{
+    pendienteCardio101 = entorno101.Notificador.AsignarRutina(1, 1, 2, hoy.AddDays(30), hoy.AddDays(40), 1, null);
+}
+finally
+{
+    File.SetAttributes(rutaNotificaciones101, FileAttributes.Normal);
+}
+Rutina cardio101 = entorno101.Rutinas.ObtenerRutinaPorId(2)!;
+Modificar(entorno101.Rutinas, 2, ConservarTodos(cardio101), nombre: "Cardio intenso", dias: new[] { DiaSemana.Viernes });
+List<Notificacion> renombrada101 = entorno101.Notificador.SincronizarNotificaciones(1);
+Comprobar(pendienteCardio101.NotificacionPendiente && renombrada101.Count == 1 && renombrada101[0].Mensaje.Contains("\"Cardio intenso\""),
+    "Si la rutina cambia de nombre antes de sincronizar, la notificación pendiente usa el nombre vigente");
+string carpetaHistorial101 = Path.Combine(carpeta101, "historial");
+new AsignacionRutinaRepository(carpetaHistorial101).GuardarAsignaciones(new List<AsignacionRutina> {
+    AsignacionModelo(1, 1, 3, hoy.AddDays(-40), hoy.AddDays(-20)),
+    AsignacionModelo(2, 1, 99, hoy.AddDays(-15), hoy.AddDays(-5), frecuencia: 1),
+    AsignacionModelo(3, 2, 1, hoy.AddDays(-15), hoy.AddDays(-5)) });
+var entornoHistorial101 = Entorno15(carpetaHistorial101);
+List<Notificacion> historial101 = entornoHistorial101.Notificador.SincronizarNotificaciones(1);
+List<AsignacionRutina> finalizadas101 = entornoHistorial101.Asignaciones.ObtenerAsignacionesPorUsuario(1);
+Comprobar(finalizadas101.All(a => a.Estado == EstadoAsignacion.Finalizada) && SonNotificaciones(historial101, 1, 2) &&
+          historial101.Select(n => n.IdOrigen).SequenceEqual(new[] { 1, 2 }) &&
+          historial101.All(n => n.Fecha == finalizadas101.Single(a => a.Id == n.IdOrigen).FechaCreacion),
+    "Las asignaciones finalizadas también se notifican, en orden y con su fecha original");
+Comprobar(historial101[0].Mensaje == $"Se te asignó la rutina \"Retirada\" del {Fecha15(hoy.AddDays(-40))} al {Fecha15(hoy.AddDays(-20))}, " +
+                                     "con una frecuencia de 2 días por semana.",
+    "Una rutina eliminada lógicamente conserva su nombre en la notificación");
+Comprobar(historial101[1].Mensaje == $"Se te asignó una rutina del {Fecha15(hoy.AddDays(-15))} al {Fecha15(hoy.AddDays(-5))}, " +
+                                     "con una frecuencia de 1 día por semana.",
+    "Si la rutina no existe, la notificación se genera sin inventar su nombre");
+Comprobar(entornoHistorial101.Notificaciones.ObtenerNotificacionesUsuario(2).Count == 0,
+    "La sincronización solo genera las notificaciones del usuario indicado");
+// Un identificador máximo agota la numeración y provoca un error que no es de almacenamiento.
+string carpetaInesperado101 = Path.Combine(carpeta101, "error-inesperado");
+string rutaInesperado101 = Path.Combine(carpetaInesperado101, "notificaciones.json");
+new NotificacionRepository(carpetaInesperado101).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(int.MaxValue, 2, origen: 50) });
+var entornoInesperado101 = Entorno15(carpetaInesperado101);
+string jsonInesperado101 = File.ReadAllText(rutaInesperado101);
+try
+{
+    entornoInesperado101.Notificador.AsignarRutina(1, 1, 1, hoy, hoy.AddDays(6), 2, null);
+    Comprobar(false, "Se esperaba un error inesperado al notificar");
+}
+catch (InvalidOperationException ex)
+{
+    Comprobar(ex.Message.Contains("se asignó correctamente") && ex.InnerException is ArgumentOutOfRangeException,
+        $"Un error inesperado no se oculta: indica que la asignación se guardó y conserva la excepción original -> \"{ex.Message}\"");
+    Comprobar(new AsignacionRutinaRepository(carpetaInesperado101).CargarAsignaciones().Count == 1 &&
+              File.ReadAllText(rutaInesperado101) == jsonInesperado101,
+        "Tras el error inesperado, la asignación sigue guardada y las notificaciones no cambian");
+}
+Comprobar(!File.Exists(Path.Combine(rutaReal, "notificaciones.json")),
+    "Las pruebas no crean notificaciones.json en la carpeta real");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
