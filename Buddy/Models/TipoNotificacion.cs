@@ -17,6 +17,10 @@ namespace Buddy.Models
         /// <summary>
         /// Notificación generada cuando el usuario obtiene una insignia por logros.
         /// </summary>
-        InsigniaLogro
+        InsigniaLogro,
+        /// <summary>
+        /// Notificación generada cuando se registra una medición física del usuario.
+        /// </summary>
+        MedicionRegistrada
     }
 }

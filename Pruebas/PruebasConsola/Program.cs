@@ -3011,8 +3011,9 @@ DebeFallar(() => NotificacionModelo(lectura: default(DateTime)), "fecha de lectu
 DebeFallar(() => NotificacionModelo(lectura: evento15.AddSeconds(-1)), "no puede ser anterior a la notificación",
     "Fecha de lectura anterior a la notificación");
 Comprobar((int)TipoNotificacion.RutinaAsignada == 0 && (int)TipoNotificacion.MetaCumplida == 1 &&
-          (int)TipoNotificacion.InsigniaLogro == 2 && Enum.GetValues<TipoNotificacion>().Length == 3,
-    "TipoNotificacion define exactamente RutinaAsignada = 0, MetaCumplida = 1 e InsigniaLogro = 2");
+          (int)TipoNotificacion.InsigniaLogro == 2 && (int)TipoNotificacion.MedicionRegistrada == 3 &&
+          Enum.GetValues<TipoNotificacion>().Length == 4,
+    "TipoNotificacion define exactamente RutinaAsignada = 0, MetaCumplida = 1, InsigniaLogro = 2 y MedicionRegistrada = 3");
 
 Console.WriteLine("95. Registro de notificaciones y lotes");
 string carpeta95 = Path.Combine(carpeta15, "registro");
@@ -3398,7 +3399,7 @@ void ConArchivoBloqueado16(string ruta, Action accion)
 }
 
 Console.WriteLine("102. Tipos de notificación y compatibilidad (PBI 1.6.2)");
-Comprobar(Enum.GetNames<TipoNotificacion>().SequenceEqual(new[] { "RutinaAsignada", "MetaCumplida", "InsigniaLogro" }),
+Comprobar(Enum.GetNames<TipoNotificacion>().SequenceEqual(new[] { "RutinaAsignada", "MetaCumplida", "InsigniaLogro", "MedicionRegistrada" }),
     "Los tipos nuevos se agregaron al final y RutinaAsignada conserva su posición");
 string carpeta102 = Path.Combine(carpeta16, "compatibilidad");
 var metas102 = NuevoMetaController(carpeta102);
@@ -4485,6 +4486,486 @@ Comprobar(Archivos17(carpeta125) == "asignaciones_rutinas.json|asignaciones_ruti
     "Las consultas no crean archivos JSON adicionales, temporales ni notificaciones");
 Comprobar(entorno125.Asignaciones.AsignarRutina(1, 1, 1, hoy.AddDays(30), hoy.AddDays(40), 2, null).Id == 9,
     "Las consultas no alteran el contador de identificadores de las asignaciones");
+
+// ===================== PBI 1.7.3 =====================
+// Las mediciones con fechas de registro controladas se siembran, porque el registro siempre usa la hora actual.
+// Ninguna prueba depende de que transcurra un tiempo mínimo entre dos llamadas a DateTime.Now.
+string carpeta20 = Path.Combine(carpeta, "pbi-1-7-3");
+DateTime dia20 = hoy.AddDays(-15);
+MedicionController NuevoMedicionController(string ruta) =>
+    new(new MedicionRepository(ruta), id => usuariosPrueba.GetValueOrDefault(id));
+MedicionFisica Modelo20(decimal peso = 70m, decimal estatura = 175m, decimal? cintura = null, decimal? pecho = null,
+    decimal? cadera = null, decimal? brazo = null, decimal? muslo = null, decimal? grasa = null, int id = 1, int usuario = 1,
+    DateTime? medicion = null, DateTime? registro = null) =>
+    new(id, usuario, medicion ?? dia20.AddHours(7), registro ?? dia20.AddHours(7), peso, estatura, cintura, pecho, cadera, brazo, muslo, grasa);
+MedicionFisica Medicion20(int id, int usuario, DateTime medicion, DateTime? registro = null, decimal peso = 70.5m) =>
+    new(id, usuario, medicion, registro ?? medicion.AddMinutes(5), peso, 170m, 80m, null, null, null, null, 20.5m);
+// Se guarda dos veces para que también exista un respaldo.
+MedicionController SembrarMediciones20(string ruta, params MedicionFisica[] lista)
+{
+    new MedicionRepository(ruta).GuardarMediciones(lista.ToList());
+    new MedicionRepository(ruta).GuardarMediciones(lista.ToList());
+    return NuevoMedicionController(ruta);
+}
+bool SonMediciones(IEnumerable<MedicionFisica> lista, params int[] ids) => lista.Select(m => m.Id).SequenceEqual(ids);
+List<(int, int, DateTime, DateTime, decimal, decimal, decimal?, decimal?, decimal?, decimal?, decimal?, decimal?)> Instantanea20(
+    MedicionController c) => c.ObtenerMediciones().Select(m => (m.Id, m.IdUsuario, m.FechaMedicion, m.FechaRegistro, m.PesoKg,
+        m.EstaturaCm, m.CinturaCm, m.PechoCm, m.CaderaCm, m.BrazoCm, m.MusloCm, m.PorcentajeGrasa)).ToList();
+string EstadoMediciones20(string ruta) => Archivos17(ruta) +
+    Marca(Path.Combine(ruta, "mediciones_fisicas.json")) + Marca(Path.Combine(ruta, "mediciones_fisicas.json.bak"));
+(NotificadorMediciones Notificador, MedicionController Mediciones, NotificacionController Notificaciones) Entorno20(string ruta)
+{
+    var mediciones = NuevoMedicionController(ruta);
+    var notificaciones = NuevoNotificacionController(ruta);
+    return (new NotificadorMediciones(notificaciones, mediciones), mediciones, notificaciones);
+}
+// Historial: la 3 se midió al inicio del día, pero se registró después que todas; la 2 y la 4 comparten fecha y hora
+// (usuarios distintos); la 5 es del último instante del día y la 6 del primero del siguiente; la 7 es de un usuario no registrado.
+MedicionFisica[] Historial20() => new[]
+{
+    Medicion20(1, 1, dia20.AddHours(8)),
+    Medicion20(2, 1, dia20.AddHours(18)),
+    Medicion20(3, 1, dia20, dia20.AddDays(3)),
+    Medicion20(4, 2, dia20.AddHours(18)),
+    Medicion20(5, 1, dia20.AddDays(1).AddTicks(-1)),
+    Medicion20(6, 1, dia20.AddDays(1)),
+    Medicion20(7, 3, dia20.AddDays(-1))
+};
+
+Console.WriteLine("133. Modelo MedicionFisica (PBI 1.7.3)");
+DateTime medida133 = dia20.AddHours(7);
+DateTime registro133 = dia20.AddDays(2).AddHours(10);
+var completa133 = new MedicionFisica(1, 2, medida133, registro133, 82.5m, 181.25m, 90.75m, 104m, 99.5m, 35.25m, 58m, 23.45m);
+Comprobar(completa133.Id == 1 && completa133.IdUsuario == 2 && completa133.PesoKg == 82.5m && completa133.EstaturaCm == 181.25m &&
+          completa133.CinturaCm == 90.75m && completa133.PechoCm == 104m && completa133.CaderaCm == 99.5m &&
+          completa133.BrazoCm == 35.25m && completa133.MusloCm == 58m && completa133.PorcentajeGrasa == 23.45m,
+    "Una medición completa conserva el peso, la estatura y todas las medidas opcionales");
+Comprobar(completa133.FechaMedicion == medida133 && completa133.FechaRegistro == registro133,
+    "La fecha de medición y la fecha de registro se conservan por separado y con su hora");
+var minima133 = Modelo20(id: 2);
+Comprobar(minima133.CinturaCm == null && minima133.PechoCm == null && minima133.CaderaCm == null && minima133.BrazoCm == null &&
+          minima133.MusloCm == null && minima133.PorcentajeGrasa == null && minima133.FechaMedicion == minima133.FechaRegistro,
+    "Con solo los valores obligatorios las medidas opcionales quedan en null, y la medición puede coincidir con su registro");
+Comprobar(minima133.Imc == 22.86m &&
+          minima133.Imc == new Usuario(9, "Prueba Imc", "pimc", new DateTime(1990, 1, 1), 70m, 1.75m, "imc@correo.com").IMC,
+    "El IMC convierte la estatura a metros y redondea a dos decimales como Usuario.IMC");
+Comprobar(Modelo20(700m, 0.01m).Imc == 70000000000m && Modelo20(0.01m, 300m).Imc == 0m &&
+          Modelo20(700m, 300m).Imc == 77.78m && Modelo20(0.01m, 0.01m).Imc == 1000000m,
+    "El IMC se calcula con los valores extremos admitidos sin divisiones por cero ni desbordamientos");
+foreach ((string dato, Func<decimal, MedicionFisica> crear, decimal admitido, decimal rechazado, string rango) in
+    new (string, Func<decimal, MedicionFisica>, decimal, decimal, string)[] {
+    ("El peso", v => Modelo20(peso: v), 700m, 700.01m, "mayor que 0 y menor o igual a 700"),
+    ("La estatura", v => Modelo20(estatura: v), 300m, 300.01m, "mayor que 0 y menor o igual a 300"),
+    ("La cintura", v => Modelo20(cintura: v), 300m, 300.01m, "mayor que 0 y menor o igual a 300"),
+    ("El pecho", v => Modelo20(pecho: v), 300m, 300.01m, "mayor que 0 y menor o igual a 300"),
+    ("La cadera", v => Modelo20(cadera: v), 300m, 300.01m, "mayor que 0 y menor o igual a 300"),
+    ("El brazo", v => Modelo20(brazo: v), 300m, 300.01m, "mayor que 0 y menor o igual a 300"),
+    ("El muslo", v => Modelo20(muslo: v), 300m, 300.01m, "mayor que 0 y menor o igual a 300"),
+    ("El porcentaje de grasa", v => Modelo20(grasa: v), 99.99m, 100m, "mayor que 0 y menor que 100") })
+{
+    Comprobar(MensajeDeError17(() => crear(0.01m)) == "(sin excepción)" && MensajeDeError17(() => crear(admitido)) == "(sin excepción)",
+        $"{dato}: se admiten 0.01 y {admitido}");
+    Comprobar(new[] { 0m, -1m, rechazado }.All(v => MensajeDeError17(() => crear(v)) == $"{dato} debe ser {rango}.") &&
+              MensajeDeError17(() => crear(12.345m)) == $"{dato} admite como máximo 2 decimales.",
+        $"{dato}: se rechazan 0, los negativos, {rechazado} y más de dos decimales");
+}
+Comprobar(Modelo20(peso: 70.10m).PesoKg == 70.10m && MensajeDeError17(() => Modelo20(peso: 70.105m)) == "El peso admite como máximo 2 decimales.",
+    "Un valor con más de dos decimales se rechaza en lugar de redondearse silenciosamente");
+Comprobar(Modelo20(cintura: null).CinturaCm == null &&
+          MensajeDeError17(() => Modelo20(cintura: 0m)) == "La cintura debe ser mayor que 0 y menor o igual a 300." &&
+          MensajeDeError17(() => Modelo20(grasa: 0m)) == "El porcentaje de grasa debe ser mayor que 0 y menor que 100.",
+    "Null representa una medida no registrada y cero se rechaza en lugar de interpretarse como ausente");
+DebeFallar(() => Modelo20(medicion: default(DateTime)), "La fecha de la medición es obligatoria", "Medición con fecha de medición vacía");
+DebeFallar(() => Modelo20(registro: default(DateTime)), "La fecha de registro es obligatoria", "Medición con fecha de registro vacía");
+DebeFallar(() => Modelo20(medicion: dia20.AddHours(8), registro: dia20.AddHours(8).AddTicks(-1)),
+    "no puede ser posterior a su fecha de registro", "Fecha de medición posterior a la fecha de registro");
+DateTime futuro133 = DateTime.Now.AddYears(1);
+Comprobar(Modelo20(medicion: futuro133, registro: futuro133).FechaMedicion == futuro133,
+    "El constructor no depende del reloj: acepta fechas futuras para poder validar los datos cargados");
+try
+{
+    _ = Modelo20(id: 0);
+    Comprobar(false, "Medición con ID cero (no lanzó excepción)");
+}
+catch (ArgumentOutOfRangeException)
+{
+    Comprobar(true, "Medición con ID cero -> ArgumentOutOfRangeException");
+}
+DebeFallar(() => Modelo20(usuario: 0), "La medición debe pertenecer a un usuario", "Medición sin usuario");
+Comprobar(MedicionFisica.PesoMaximoKg == 700m && MedicionFisica.EstaturaMaximaCm == 300m && MedicionFisica.PerimetroMaximoCm == 300m &&
+          MedicionFisica.LimitePorcentajeGrasa == 100m && MedicionFisica.DecimalesMaximos == 2,
+    "Los límites técnicos se exponen como constantes para la futura interfaz");
+string carpeta133 = Path.Combine(carpeta20, "modelo");
+new MedicionRepository(carpeta133).GuardarMediciones(new List<MedicionFisica> { completa133, minima133 });
+string json133 = File.ReadAllText(Path.Combine(carpeta133, "mediciones_fisicas.json"));
+List<MedicionFisica> leidas133 = new MedicionRepository(carpeta133).CargarMediciones();
+Comprobar(!json133.Contains("Imc") && json133.Contains("\"CinturaCm\": null") && json133.Contains("\"PorcentajeGrasa\": 23.45"),
+    "El IMC no se almacena en el JSON y las medidas no registradas se guardan como null");
+Comprobar(leidas133.Count == 2 && leidas133[0].FechaMedicion == medida133 && leidas133[0].FechaRegistro == registro133 &&
+          leidas133[0].BrazoCm == 35.25m && leidas133[1].PechoCm == null && leidas133[0].Imc == completa133.Imc,
+    "El JSON conserva las dos fechas, las medidas y los null, y el IMC se recalcula al cargar");
+string carpetaSinOpcionales133 = Path.Combine(carpeta20, "sin-opcionales");
+Directory.CreateDirectory(carpetaSinOpcionales133);
+string jsonSinOpcionales133 = System.Text.RegularExpressions.Regex.Replace(json133,
+    ",\\s*\"(CinturaCm|PechoCm|CaderaCm|BrazoCm|MusloCm|PorcentajeGrasa)\": [^,\\r\\n}]+", "");
+File.WriteAllText(Path.Combine(carpetaSinOpcionales133, "mediciones_fisicas.json"), jsonSinOpcionales133);
+var repoSinOpcionales133 = new MedicionRepository(carpetaSinOpcionales133);
+List<MedicionFisica> sinOpcionales133 = repoSinOpcionales133.CargarMediciones();
+Comprobar(!jsonSinOpcionales133.Contains("CinturaCm") && !repoSinOpcionales133.DatosRecuperadosDelRespaldo && sinOpcionales133.Count == 2 &&
+          sinOpcionales133.All(m => m.CinturaCm == null && m.PorcentajeGrasa == null) && sinOpcionales133[0].PesoKg == 82.5m,
+    "Un JSON sin las medidas opcionales se carga con esas medidas en null");
+
+Console.WriteLine("134. Registro de mediciones");
+Comprobar(LanzaNulo18(() => new MedicionController((UsuarioController)null!)) &&
+          LanzaNulo18(() => new MedicionController(null!, id => null)) &&
+          LanzaNulo18(() => new MedicionController(new MedicionRepository(Path.Combine(carpeta20, "nulos")), null!)),
+    "Ambos constructores rechazan dependencias nulas");
+string carpeta134 = Path.Combine(carpeta20, "registro");
+var mediciones134 = NuevoMedicionController(carpeta134);
+DatosMedicion datos134 = new DatosMedicion(dia20.AddHours(9), 70.5m, 170m, CinturaCm: 80m);
+DateTime antes134 = DateTime.Now;
+MedicionFisica primera134 = mediciones134.RegistrarMedicion(1, datos134);
+DateTime despues134 = DateTime.Now;
+Comprobar(primera134.Id == 1 && primera134.IdUsuario == 1 && primera134.FechaMedicion == dia20.AddHours(9) &&
+          primera134.FechaRegistro >= antes134 && primera134.FechaRegistro <= despues134 &&
+          primera134.PesoKg == 70.5m && primera134.CinturaCm == 80m && primera134.PechoCm == null,
+    "La medición se registra con el primer ID, la fecha de medición indicada y la fecha de registro actual");
+Comprobar(primera134.FechaRegistro.Date != primera134.FechaMedicion.Date,
+    "Una medición pasada conserva su fecha de medición, distinta de la fecha de registro");
+Comprobar(Instantanea20(NuevoMedicionController(carpeta134)).SequenceEqual(Instantanea20(mediciones134)),
+    "La medición queda guardada en mediciones_fisicas.json");
+string archivo134 = Path.Combine(carpeta134, "mediciones_fisicas.json");
+string marca134 = Marca(archivo134);
+DebeFallar(() => mediciones134.RegistrarMedicion(null, datos134), "Debe seleccionar un usuario", "Medición sin usuario seleccionado");
+DebeFallar(() => mediciones134.RegistrarMedicion(0, datos134), "El usuario seleccionado no es válido", "Medición con usuario cero");
+DebeFallar(() => mediciones134.RegistrarMedicion(-1, datos134), "El usuario seleccionado no es válido", "Medición con usuario negativo");
+DebeFallar(() => mediciones134.RegistrarMedicion(99, datos134), "El usuario seleccionado no existe", "Medición de un usuario inexistente");
+Comprobar(LanzaNulo18(() => mediciones134.RegistrarMedicion(1, null!)), "Datos de medición nulos -> ArgumentNullException");
+DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = DateTime.Now.AddMinutes(5) }),
+    "La fecha de la medición no puede ser futura", "Medición futura");
+DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = default }),
+    "La fecha de la medición es obligatoria", "Medición con fecha vacía");
+DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = new DateTime(1994, 12, 31, 23, 59, 0) }),
+    "no puede ser anterior a la fecha de nacimiento del usuario", "Medición anterior al día de nacimiento");
+DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { PesoKg = 0m }), "El peso debe ser mayor que 0", "Medición con peso cero");
+DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { PorcentajeGrasa = 100m }), "menor que 100", "Medición con grasa del 100 %");
+Comprobar(MensajeDeError17(() => mediciones134.RegistrarMedicion(1, datos134)) ==
+          $"Ya existe una medición del usuario registrada el {FechaHora18(datos134.FechaMedicion)}.",
+    "Se rechaza una medición del mismo usuario con la misma fecha y hora exacta");
+Comprobar(Marca(archivo134) == marca134 && mediciones134.ObtenerMediciones().Count == 1 &&
+          Instantanea20(NuevoMedicionController(carpeta134)).SequenceEqual(Instantanea20(mediciones134)),
+    "Los rechazos y los duplicados no escriben, no agregan mediciones ni modifican la existente");
+MedicionFisica nacimiento134 = mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = new DateTime(1995, 1, 1) });
+Comprobar(nacimiento134.Id == 2, "Se admite una medición del día de nacimiento y los rechazos no consumieron identificadores");
+MedicionFisica mismoDia134 = mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = dia20.AddHours(9).AddMinutes(30) });
+MedicionFisica identica134 = mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = dia20.AddHours(9).AddTicks(1) });
+Comprobar(mismoDia134.Id == 3 && identica134.Id == 4 && mediciones134.ObtenerMediciones(1, dia20, dia20).Count == 3 &&
+          identica134.PesoKg == primera134.PesoKg && identica134.EstaturaCm == primera134.EstaturaCm && identica134.CinturaCm == primera134.CinturaCm,
+    "Se admiten varias mediciones del mismo día, también con valores idénticos en instantes diferentes");
+MedicionFisica otroUsuario134 = mediciones134.RegistrarMedicion(2, datos134);
+Comprobar(otroUsuario134.Id == 5 && otroUsuario134.FechaMedicion == primera134.FechaMedicion,
+    "Usuarios diferentes pueden tener mediciones en el mismo instante");
+DateTime reciente134 = DateTime.Now.AddMinutes(-1);
+MedicionFisica completa134 = mediciones134.RegistrarMedicion(2, new DatosMedicion(reciente134, 80m, 180m, 85m, 100m, 95m, 32m, 55m, 18m));
+Comprobar(completa134.Id == 6 && completa134.FechaMedicion == reciente134 && completa134.MusloCm == 55m && completa134.PorcentajeGrasa == 18m,
+    "Se registra una medición reciente con todas las medidas opcionales");
+
+Console.WriteLine("135. Historial de mediciones");
+string carpeta135 = Path.Combine(carpeta20, "historial");
+var historial135 = SembrarMediciones20(carpeta135, Historial20());
+string estado135 = EstadoMediciones20(carpeta135);
+Comprobar(SonMediciones(historial135.ObtenerMediciones(1), 6, 5, 2, 1, 3),
+    "El historial de un usuario va de la fecha de medición más reciente a la más antigua");
+Comprobar(historial135.ObtenerMedicion(1, 3).FechaRegistro > historial135.ObtenerMedicion(1, 6).FechaRegistro,
+    "Se ordena por fecha de medición y no por fecha de registro: la medición 3 se registró al final, pero se midió primero");
+Comprobar(SonMediciones(historial135.ObtenerMediciones(), 6, 5, 4, 2, 1, 3, 7),
+    "El historial general incluye a todos los usuarios y, con la misma fecha y hora, desempata por ID descendente");
+Comprobar(SonMediciones(historial135.ObtenerMediciones(2), 4) && SonMediciones(historial135.ObtenerMediciones(3), 7),
+    "Cada usuario ve solo sus mediciones, también un usuario que ya no está registrado");
+Comprobar(historial135.ObtenerMediciones(9).Count == 0, "Un usuario sin mediciones obtiene una lista vacía");
+Comprobar(SonMediciones(historial135.ObtenerMediciones(desde: dia20, hasta: dia20), 5, 4, 2, 1, 3),
+    "Un único día incluye las 00:00 y el último instante, y se filtra por la fecha de medición");
+Comprobar(historial135.ObtenerMediciones(desde: dia20.AddDays(3), hasta: dia20.AddDays(3)).Count == 0,
+    "La fecha de registro no se utiliza para filtrar");
+Comprobar(SonMediciones(historial135.ObtenerMediciones(desde: dia20.AddDays(1)), 6) &&
+          SonMediciones(historial135.ObtenerMediciones(hasta: dia20), 5, 4, 2, 1, 3, 7),
+    "Los límites son independientes e incluyen su día completo");
+Comprobar(SonMediciones(historial135.ObtenerMediciones(1, dia20.AddHours(20), dia20.AddHours(1)), 5, 2, 1, 3),
+    "Se ignora la hora de los parámetros y se combinan el usuario y las fechas");
+Comprobar(historial135.ObtenerMediciones(desde: DateTime.MinValue, hasta: DateTime.MaxValue).Count == 7 &&
+          historial135.ObtenerMediciones(desde: DateTime.MaxValue).Count == 0 && historial135.ObtenerMediciones(hasta: DateTime.MinValue).Count == 0,
+    "Las fechas extremas no producen desbordamientos");
+DebeFallar(() => historial135.ObtenerMediciones(desde: dia20.AddDays(1), hasta: dia20),
+    "La fecha inicial no puede ser posterior a la fecha final", "Rango invertido");
+DebeFallar(() => historial135.ObtenerMediciones(0, dia20.AddDays(1), dia20), "El usuario seleccionado no es válido",
+    "Con usuario y rango inválidos, primero se valida el usuario");
+DebeFallar(() => historial135.ObtenerMediciones(-1), "El usuario seleccionado no es válido", "Historial de un usuario negativo");
+Comprobar(historial135.ObtenerUltimaMedicion(1)?.Id == 6 && historial135.ObtenerUltimaMedicion(2)?.Id == 4 &&
+          historial135.ObtenerUltimaMedicion(3)?.Id == 7 && historial135.ObtenerUltimaMedicion(9) == null,
+    "ObtenerUltimaMedicion usa el orden del historial y devuelve null si el usuario no tiene mediciones");
+DebeFallar(() => historial135.ObtenerUltimaMedicion(0), "El usuario seleccionado no es válido", "Última medición de un usuario cero");
+List<MedicionFisica> modificable135 = historial135.ObtenerMediciones(1);
+modificable135.Clear();
+Comprobar(historial135.ObtenerMediciones(1).Count == 5 && historial135.ObtenerMediciones().Count == 7,
+    "Modificar la colección devuelta no afecta al estado interno");
+
+Console.WriteLine("136. Consulta individual y propiedad de la medición");
+MedicionFisica original136 = Historial20()[0];
+MedicionFisica consultada136 = historial135.ObtenerMedicion(1, 1);
+Comprobar(consultada136.FechaMedicion == original136.FechaMedicion && consultada136.FechaRegistro == original136.FechaRegistro &&
+          consultada136.PesoKg == original136.PesoKg && consultada136.EstaturaCm == original136.EstaturaCm &&
+          consultada136.CinturaCm == original136.CinturaCm && consultada136.PechoCm == null && consultada136.PorcentajeGrasa == original136.PorcentajeGrasa,
+    "La consulta individual devuelve todos los datos de la medición");
+Comprobar(historial135.ObtenerMedicion(2, 4).IdUsuario == 2 && historial135.ObtenerMedicion(3, 7).Id == 7,
+    "Cada usuario consulta sus propias mediciones, también un usuario que ya no está registrado");
+foreach ((int usuario, int idMedicion136, string esperado, string caso) in new[] {
+    (1, 4, "La medición seleccionada no existe.", "de otro usuario"),
+    (1, 99, "La medición seleccionada no existe.", "inexistente"),
+    (1, 0, "La medición seleccionada no es válida.", "con ID cero"),
+    (0, 1, "El usuario seleccionado no es válido.", "con usuario cero") })
+    Comprobar(MensajeDeError17(() => historial135.ObtenerMedicion(usuario, idMedicion136)) == esperado,
+        $"Consulta de una medición {caso} -> \"{esperado}\"");
+
+Console.WriteLine("137. Mensajes informativos");
+Comprobar(historial135.HayMediciones() && historial135.HayMediciones(3) && !historial135.HayMediciones(9) &&
+          !NuevoMedicionController(Path.Combine(carpeta20, "vacia")).HayMediciones(),
+    "HayMediciones distingue un historial vacío de una búsqueda sin coincidencias");
+Comprobar(historial135.HayMediciones(2) && historial135.ObtenerMediciones(2, dia20.AddDays(1), dia20.AddDays(1)).Count == 0,
+    "Historial con mediciones pero sin coincidencias: corresponde MensajeSinCoincidencias");
+DebeFallar(() => historial135.HayMediciones(0), "El usuario seleccionado no es válido", "HayMediciones con usuario cero");
+Comprobar(MedicionController.MensajeSinMediciones == "No hay mediciones físicas registradas." &&
+          MedicionController.MensajeSinCoincidencias == "No hay mediciones físicas que coincidan con los filtros seleccionados.",
+    "Los mensajes de historial vacío y búsqueda sin coincidencias son distintos");
+
+Console.WriteLine("138. Persistencia, registros inválidos e inconsistencias");
+string carpeta138 = Path.Combine(carpeta20, "reinicio");
+var antes138 = SembrarMediciones20(carpeta138, Medicion20(1, 2, dia20.AddHours(8)));
+antes138.RegistrarMedicion(1, new DatosMedicion(dia20.AddHours(9), 65.25m, 160m, PorcentajeGrasa: 25m));
+var despues138 = NuevoMedicionController(carpeta138);
+Comprobar(despues138.ObtenerMediciones().Count == 2 && Instantanea20(despues138).SequenceEqual(Instantanea20(antes138)),
+    "Después de reiniciar se conservan todas las mediciones con sus dos fechas y sus medidas");
+DebeFallar(() => despues138.RegistrarMedicion(1, new DatosMedicion(dia20.AddHours(9), 70m, 170m)), "Ya existe una medición",
+    "Un duplicado sigue detectándose después de reiniciar");
+Comprobar(despues138.RegistrarMedicion(1, new DatosMedicion(dia20.AddHours(10), 70m, 170m)).Id == 3,
+    "El siguiente identificador continúa después de reiniciar");
+string carpetaInvalidos138 = Path.Combine(carpeta20, "invalidos");
+string rutaJson138 = Path.Combine(carpetaInvalidos138, "mediciones_fisicas.json");
+MedicionFisica valida138 = Medicion20(1, 1, dia20.AddHours(9));
+SembrarMediciones20(carpetaInvalidos138, valida138);
+string jsonValido138 = File.ReadAllText(rutaJson138);
+foreach ((Func<string, string> alterar, string caso) in new (Func<string, string>, string)[] {
+    (j => j.Replace("\"Id\": 1", "\"Id\": 0"), "un ID cero"),
+    (j => j.Replace("\"IdUsuario\": 1", "\"IdUsuario\": 0"), "un usuario cero"),
+    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaMedicion\": \"[^\"]+\"",
+        "\"FechaMedicion\": \"0001-01-01T00:00:00\""), "una fecha de medición vacía"),
+    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaMedicion\": \"[^\"]+\"",
+        $"\"FechaMedicion\": \"{valida138.FechaRegistro.AddMinutes(1):s}\""), "una medición posterior a su registro"),
+    (j => j.Replace("\"PesoKg\": 70.5", "\"PesoKg\": 0"), "un peso cero"),
+    (j => j.Replace("\"PesoKg\": 70.5", "\"PesoKg\": 70.555"), "un peso con tres decimales"),
+    (j => j.Replace("\"CinturaCm\": 80", "\"CinturaCm\": 0"), "una cintura cero"),
+    (j => j.Replace("\"PorcentajeGrasa\": 20.5", "\"PorcentajeGrasa\": 100"), "un porcentaje de grasa de 100") })
+{
+    string alterado138 = alterar(jsonValido138);
+    File.WriteAllText(rutaJson138, alterado138);
+    var repo138 = new MedicionRepository(carpetaInvalidos138);
+    List<MedicionFisica> recuperadas138 = repo138.CargarMediciones();
+    Comprobar(alterado138 != jsonValido138 && repo138.DatosRecuperadosDelRespaldo && recuperadas138.Count == 1 &&
+              recuperadas138[0].PesoKg == 70.5m && recuperadas138[0].FechaMedicion == valida138.FechaMedicion,
+        $"Un registro con {caso} se rechaza al cargar y se recupera el respaldo");
+}
+void Inconsistente138(string caso, string fragmento, params MedicionFisica[] lista)
+{
+    string ruta = Path.Combine(carpeta20, "inconsistente-" + caso);
+    new MedicionRepository(ruta).GuardarMediciones(lista.ToList());
+    DebeFallarOperacion(() => NuevoMedicionController(ruta), fragmento, $"Mediciones con {caso}");
+}
+Inconsistente138("ids-repetidos", "identificadores repetidos", Medicion20(1, 1, dia20.AddHours(8)), Medicion20(1, 2, dia20.AddHours(9)));
+Inconsistente138("mismo-instante", "mediciones repetidas del usuario 2",
+    Medicion20(1, 2, dia20.AddHours(8)), Medicion20(2, 2, dia20.AddHours(8), peso: 71m));
+Comprobar(NuevoMedicionController(carpeta135).ObtenerMediciones().Count == 7,
+    "Se aceptan mediciones de usuarios diferentes en el mismo instante y varias de un usuario en el mismo día");
+List<MedicionFisica> inconsistentes138 = new() { valida138, Medicion20(2, 1, valida138.FechaMedicion, peso: 71m) };
+string carpetaSinRecuperar138 = Path.Combine(carpeta20, "sin-recuperacion");
+new MedicionRepository(carpetaSinRecuperar138).GuardarMediciones(new List<MedicionFisica> { valida138 });
+new MedicionRepository(carpetaSinRecuperar138).GuardarMediciones(inconsistentes138);
+DebeFallarOperacion(() => NuevoMedicionController(carpetaSinRecuperar138), "mediciones repetidas",
+    "Una inconsistencia entre registros no provoca la recuperación automática del respaldo válido");
+string carpetaRespaldo138 = Path.Combine(carpeta20, "respaldo-inconsistente");
+new MedicionRepository(carpetaRespaldo138).GuardarMediciones(inconsistentes138);
+new MedicionRepository(carpetaRespaldo138).GuardarMediciones(inconsistentes138);
+File.WriteAllText(Path.Combine(carpetaRespaldo138, "mediciones_fisicas.json"), "[ dañado");
+DebeFallarOperacion(() => NuevoMedicionController(carpetaRespaldo138), "mediciones repetidas",
+    "La consistencia también se verifica en las mediciones recuperadas del respaldo");
+
+Console.WriteLine("139. Fallos de almacenamiento, respaldos y ausencia de escrituras");
+string carpeta139 = Path.Combine(carpeta20, "fallos");
+string rutaJson139 = Path.Combine(carpeta139, "mediciones_fisicas.json");
+var mediciones139 = SembrarMediciones20(carpeta139, Medicion20(1, 2, dia20.AddHours(8)));
+string estado139 = EstadoMediciones20(carpeta139);
+DatosMedicion datos139 = new DatosMedicion(dia20.AddHours(9), 70m, 170m);
+bool fallo139 = false;
+ConArchivoBloqueado16(rutaJson139, () => fallo139 = FallaAlmacenamiento18(() => mediciones139.RegistrarMedicion(1, datos139)));
+Comprobar(fallo139 && !mediciones139.HayMediciones(1) && mediciones139.ObtenerMediciones().Count == 1 && EstadoMediciones20(carpeta139) == estado139,
+    "Si falla el guardado, la medición no queda en memoria, el archivo no cambia y no quedan temporales");
+Comprobar(mediciones139.RegistrarMedicion(1, datos139).Id == 2 && NuevoMedicionController(carpeta139).ObtenerMediciones(1).Count == 1,
+    "El reintento con la misma fecha de medición se registra una sola vez con el identificador que no se consumió");
+DebeFallar(() => mediciones139.RegistrarMedicion(1, datos139), "Ya existe una medición", "Repetir una operación ya registrada se rechaza como duplicado");
+string carpetaRespaldo139 = Path.Combine(carpeta20, "respaldo");
+SembrarMediciones20(carpetaRespaldo139, Historial20());
+File.WriteAllText(Path.Combine(carpetaRespaldo139, "mediciones_fisicas.json"), "[ dañado");
+string estadoRespaldo139 = EstadoMediciones20(carpetaRespaldo139);
+var respaldo139 = NuevoMedicionController(carpetaRespaldo139);
+Comprobar(respaldo139.DatosRecuperadosDelRespaldo && SonMediciones(respaldo139.ObtenerMediciones(1, dia20, dia20), 5, 2, 1, 3) &&
+          respaldo139.ObtenerMedicion(2, 4).Id == 4 && respaldo139.ObtenerUltimaMedicion(1)?.Id == 6 && respaldo139.HayMediciones(3),
+    "Con datos válidos del respaldo funcionan el historial, los filtros y las consultas individuales");
+DebeFallarOperacion(() => respaldo139.RegistrarMedicion(1, datos139), "copia de respaldo", "Con datos del respaldo el registro está bloqueado");
+Comprobar(respaldo139.ObtenerMediciones().Count == 7 && EstadoMediciones20(carpetaRespaldo139) == estadoRespaldo139,
+    "El registro bloqueado no cambia la memoria, el archivo principal ni el respaldo");
+Comprobar(!historial135.DatosRecuperadosDelRespaldo, "Sin respaldos, el indicador es false");
+Comprobar(EstadoMediciones20(carpeta135) == estado135 && Archivos17(carpeta135) == "mediciones_fisicas.json|mediciones_fisicas.json.bak",
+    "Las consultas de las secciones 135 a 138 no modificaron archivos, respaldos ni fechas, ni crearon notificaciones u otros archivos");
+Comprobar(historial135.RegistrarMedicion(1, datos139).Id == 8, "Las consultas no alteran el contador de identificadores");
+
+Console.WriteLine("140. Notificaciones de mediciones");
+string carpeta140 = Path.Combine(carpeta20, "notificaciones");
+string rutaNotificaciones140 = Path.Combine(carpeta140, "notificaciones.json");
+var entorno140 = Entorno20(carpeta140);
+Comprobar(LanzaNulo18(() => new NotificadorMediciones(null!, entorno140.Mediciones)) &&
+          LanzaNulo18(() => new NotificadorMediciones(entorno140.Notificaciones, null!)),
+    "El notificador rechaza dependencias nulas");
+DatosMedicion datos140 = new DatosMedicion(dia20.AddHours(9), 82.5m, 181.25m, 90.75m, 104m, 99.5m, 35.25m, 58m, 23.45m);
+ResultadoMedicion resultado140 = entorno140.Notificador.RegistrarMedicion(1, datos140);
+List<Notificacion> notificaciones140 = entorno140.Notificaciones.ObtenerNotificacionesUsuario(1);
+Comprobar(!resultado140.NotificacionPendiente && resultado140.Medicion.Id == 1 && notificaciones140.Count == 1 &&
+          notificaciones140[0].Tipo == TipoNotificacion.MedicionRegistrada && notificaciones140[0].IdOrigen == resultado140.Medicion.Id &&
+          notificaciones140[0].Fecha == resultado140.Medicion.FechaRegistro && notificaciones140[0].FechaLectura == null,
+    "Tras guardar la medición se genera una notificación no leída, con su ID como origen y su fecha de registro");
+string mensaje140 = $"Se registró una nueva medición física con fecha del {Fecha15(dia20)}. Puedes consultarla en tu historial de mediciones.";
+Comprobar(notificaciones140.Count == 1 && notificaciones140[0].Titulo == "Nueva medición física" && notificaciones140[0].Mensaje == mensaje140,
+    "La notificación tiene el título y el mensaje neutral aprobados");
+Comprobar(notificaciones140.Count == 1 && !notificaciones140[0].Mensaje.Replace(Fecha15(dia20), "").Any(char.IsDigit) &&
+          !new[] { "peso", "estatura", "grasa", "IMC", "kg", "cm", "%" }.Any(t =>
+              (notificaciones140[0].Titulo + notificaciones140[0].Mensaje).Contains(t, StringComparison.OrdinalIgnoreCase)),
+    "La notificación no incluye el peso, la estatura, la grasa corporal, el IMC ni otras medidas");
+string marca140 = Marca(rutaNotificaciones140);
+DebeFallar(() => entorno140.Notificador.RegistrarMedicion(1, datos140 with { PesoKg = 0m }), "El peso debe ser mayor que 0",
+    "Medición inválida mediante el notificador");
+DebeFallar(() => entorno140.Notificador.RegistrarMedicion(1, datos140), "Ya existe una medición", "Medición duplicada mediante el notificador");
+DebeFallar(() => entorno140.Notificador.RegistrarMedicion(99, datos140), "El usuario seleccionado no existe",
+    "Medición de un usuario inexistente mediante el notificador");
+Comprobar(LanzaNulo18(() => entorno140.Notificador.RegistrarMedicion(1, null!)) && Marca(rutaNotificaciones140) == marca140 &&
+          entorno140.Mediciones.ObtenerMediciones().Count == 1 && entorno140.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 1,
+    "Si el registro de la medición falla, no se genera ninguna notificación ni se escribe ningún archivo");
+ResultadoMedicion? pendiente140 = null;
+ConArchivoBloqueado16(rutaNotificaciones140, () =>
+    pendiente140 = entorno140.Notificador.RegistrarMedicion(1, datos140 with { FechaMedicion = dia20.AddHours(10) }));
+Comprobar(pendiente140 != null && pendiente140.NotificacionPendiente && pendiente140.Medicion.Id == 2 &&
+          NuevoMedicionController(carpeta140).ObtenerMedicion(1, 2).FechaMedicion == dia20.AddHours(10) &&
+          entorno140.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 1 && Marca(rutaNotificaciones140) == marca140,
+    "Si falla el almacenamiento de la notificación, la medición se conserva y la notificación queda pendiente");
+Comprobar(NotificadorMediciones.AvisoNotificacionPendiente ==
+          "La medición física se registró correctamente, pero no se pudo generar la notificación. Se generará más adelante.",
+    "El aviso de notificación pendiente indica que la medición sí se registró");
+ResultadoMedicion? otroUsuario140 = null;
+ConArchivoBloqueado16(rutaNotificaciones140, () => otroUsuario140 = entorno140.Notificador.RegistrarMedicion(2, datos140));
+Notificacion leida140 = entorno140.Notificaciones.MarcarComoLeida(1, notificaciones140[0].Id);
+List<Notificacion> sincronizadas140 = entorno140.Notificador.SincronizarNotificaciones(1);
+Comprobar(sincronizadas140.Count == 1 && sincronizadas140[0].IdOrigen == 2 && sincronizadas140[0].Fecha == pendiente140!.Medicion.FechaRegistro &&
+          sincronizadas140[0].Mensaje == mensaje140 && sincronizadas140[0].Tipo == TipoNotificacion.MedicionRegistrada,
+    "La sincronización recupera la notificación pendiente con la fecha de registro de la medición");
+Comprobar(entorno140.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 2 &&
+          entorno140.Notificaciones.ObtenerNotificacion(1, leida140.Id).FechaLectura == leida140.FechaLectura && leida140.FechaLectura != null,
+    "La sincronización no duplica la notificación existente ni cambia su estado de lectura");
+Comprobar(otroUsuario140 != null && otroUsuario140.NotificacionPendiente && entorno140.Notificaciones.ObtenerNotificacionesUsuario(2).Count == 0,
+    "La sincronización de un usuario no genera las notificaciones pendientes de otro usuario");
+string marcaSincronizada140 = Marca(rutaNotificaciones140);
+Comprobar(entorno140.Notificador.SincronizarNotificaciones(1).Count == 0 && Marca(rutaNotificaciones140) == marcaSincronizada140,
+    "Una segunda sincronización es idempotente y no escribe");
+Comprobar(entorno140.Notificador.SincronizarNotificaciones(2).Count == 1 &&
+          entorno140.Notificaciones.ObtenerNotificacionesUsuario(2).Select(n => n.IdOrigen).SequenceEqual(new[] { otroUsuario140!.Medicion.Id }),
+    "La notificación pendiente del otro usuario se recupera al sincronizarlo");
+var reiniciado140 = Entorno20(carpeta140);
+Comprobar(reiniciado140.Notificador.SincronizarNotificaciones(1).Count == 0 && reiniciado140.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 2 &&
+          reiniciado140.Mediciones.ObtenerMediciones().Count == 3,
+    "Después de reiniciar no se duplican notificaciones y ninguna medición se registró dos veces");
+DebeFallar(() => entorno140.Notificador.SincronizarNotificaciones(0), "El usuario seleccionado no es válido", "Sincronización con usuario cero");
+string carpetaNotificacionesRespaldo140 = Path.Combine(carpeta20, "notificaciones-respaldo");
+var previo140 = Entorno20(carpetaNotificacionesRespaldo140);
+previo140.Notificador.RegistrarMedicion(1, datos140);
+previo140.Notificador.RegistrarMedicion(1, datos140 with { FechaMedicion = dia20.AddHours(10) });
+string rutaNotificacionesRespaldo140 = Path.Combine(carpetaNotificacionesRespaldo140, "notificaciones.json");
+File.WriteAllText(rutaNotificacionesRespaldo140, "[ dañado");
+string estadoNotificaciones140 = Marca(rutaNotificacionesRespaldo140) + Marca(rutaNotificacionesRespaldo140 + ".bak");
+var notificacionesRespaldo140 = Entorno20(carpetaNotificacionesRespaldo140);
+ResultadoMedicion bloqueada140 = notificacionesRespaldo140.Notificador.RegistrarMedicion(1, datos140 with { FechaMedicion = dia20.AddHours(11) });
+Comprobar(notificacionesRespaldo140.Notificaciones.DatosRecuperadosDelRespaldo && bloqueada140.NotificacionPendiente &&
+          NuevoMedicionController(carpetaNotificacionesRespaldo140).ObtenerMediciones().Count == 3,
+    "Con notificaciones del respaldo, la medición se guarda y su notificación queda pendiente");
+DebeFallarOperacion(() => notificacionesRespaldo140.Notificador.SincronizarNotificaciones(1), "copia de respaldo",
+    "Con notificaciones del respaldo, la sincronización respeta el bloqueo existente");
+Comprobar(Marca(rutaNotificacionesRespaldo140) + Marca(rutaNotificacionesRespaldo140 + ".bak") == estadoNotificaciones140 &&
+          notificacionesRespaldo140.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 1,
+    "El bloqueo no repara, sustituye ni elimina las notificaciones ni su respaldo");
+string carpetaMedicionesRespaldo140 = Path.Combine(carpeta20, "mediciones-respaldo");
+SembrarMediciones20(carpetaMedicionesRespaldo140, Historial20());
+File.WriteAllText(Path.Combine(carpetaMedicionesRespaldo140, "mediciones_fisicas.json"), "[ dañado");
+string estadoMediciones140 = EstadoMediciones20(carpetaMedicionesRespaldo140);
+var medicionesRespaldo140 = Entorno20(carpetaMedicionesRespaldo140);
+DebeFallarOperacion(() => medicionesRespaldo140.Notificador.SincronizarNotificaciones(1), "se recuperaron desde una copia de respaldo",
+    "Con mediciones del respaldo, la sincronización no genera notificaciones");
+DebeFallarOperacion(() => medicionesRespaldo140.Notificador.RegistrarMedicion(1, datos140), "copia de respaldo",
+    "Con mediciones del respaldo, el registro mediante el notificador está bloqueado");
+Comprobar(medicionesRespaldo140.Mediciones.DatosRecuperadosDelRespaldo && medicionesRespaldo140.Mediciones.ObtenerMediciones(1).Count == 5 &&
+          medicionesRespaldo140.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 0 &&
+          EstadoMediciones20(carpetaMedicionesRespaldo140) == estadoMediciones140,
+    "Las consultas siguen disponibles y no se crean notificaciones ni se modifican las mediciones o su respaldo");
+string carpetaInesperado140 = Path.Combine(carpeta20, "inesperado");
+string rutaInesperado140 = Path.Combine(carpetaInesperado140, "notificaciones.json");
+new NotificacionRepository(carpetaInesperado140).GuardarNotificaciones(new List<Notificacion> { NotificacionModelo(int.MaxValue, 2, origen: 50) });
+string jsonInesperado140 = File.ReadAllText(rutaInesperado140);
+var inesperado140 = Entorno20(carpetaInesperado140);
+try
+{
+    inesperado140.Notificador.RegistrarMedicion(1, datos140);
+    Comprobar(false, "Se esperaba un error inesperado al notificar la medición");
+}
+catch (InvalidOperationException ex)
+{
+    Comprobar(ex.Message.Contains("se registró correctamente (medición 1)") && ex.InnerException is ArgumentOutOfRangeException,
+        $"Un error inesperado no se oculta: indica que la medición ya se registró y conserva la excepción original -> \"{ex.Message}\"");
+}
+Comprobar(NuevoMedicionController(carpetaInesperado140).ObtenerMediciones().Count == 1 && File.ReadAllText(rutaInesperado140) == jsonInesperado140,
+    "Tras el error inesperado, la medición sigue guardada y las notificaciones no cambian");
+
+Console.WriteLine("141. Compatibilidad de los tipos de notificación");
+string carpeta141 = Path.Combine(carpeta20, "compatibilidad");
+string rutaNotificaciones141 = Path.Combine(carpeta141, "notificaciones.json");
+new NotificacionRepository(carpeta141).GuardarNotificaciones(new List<Notificacion> {
+    NotificacionModelo(1, 1, TipoNotificacion.RutinaAsignada), NotificacionModelo(2, 1, TipoNotificacion.MetaCumplida),
+    NotificacionModelo(3, 1, TipoNotificacion.InsigniaLogro) });
+string jsonAnterior141 = File.ReadAllText(rutaNotificaciones141);
+var entorno141 = Entorno20(carpeta141);
+Comprobar(!jsonAnterior141.Contains("MedicionRegistrada") && !entorno141.Notificaciones.DatosRecuperadosDelRespaldo &&
+          entorno141.Notificaciones.ObtenerNotificacionesUsuario(1).Count == 3,
+    "Un notificaciones.json con los tres tipos anteriores se carga sin cambios");
+ResultadoMedicion resultado141 = entorno141.Notificador.RegistrarMedicion(1, new DatosMedicion(dia20.AddHours(9), 70m, 170m));
+List<Notificacion> todas141 = NuevoNotificacionController(carpeta141).ObtenerNotificacionesUsuario(1);
+Comprobar(!resultado141.NotificacionPendiente && todas141.Count == 4 && todas141.All(n => n.IdOrigen == 1) &&
+          todas141.Select(n => n.Tipo).OrderBy(t => t).SequenceEqual(Enum.GetValues<TipoNotificacion>()),
+    "La notificación de medición convive con los tres tipos anteriores, aunque compartan el ID de origen");
+string json141 = File.ReadAllText(rutaNotificaciones141);
+Comprobar(json141.Contains("\"Tipo\": \"MedicionRegistrada\"") && json141.Contains("\"Tipo\": \"InsigniaLogro\""),
+    "El tipo nuevo se guarda por nombre, igual que los anteriores");
+Comprobar(NotificacionController.NombreTipo(TipoNotificacion.MedicionRegistrada) == "Medición física" &&
+          NotificacionController.NombreTipo(TipoNotificacion.RutinaAsignada) == "Rutina asignada" &&
+          NotificacionController.NombreTipo(TipoNotificacion.MetaCumplida) == "Meta cumplida" &&
+          NotificacionController.NombreTipo(TipoNotificacion.InsigniaLogro) == "Insignia por logro",
+    "NombreTipo muestra el tipo nuevo y conserva los nombres de los tipos anteriores");
+Comprobar(entorno141.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MedicionRegistrada).Count == 1 &&
+          entorno141.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.RutinaAsignada).Count == 1,
+    "El historial de notificaciones filtra por el tipo nuevo y por los anteriores");
+Comprobar(!File.Exists(Path.Combine(rutaReal, "mediciones_fisicas.json")),
+    "Las pruebas no crean mediciones_fisicas.json en la carpeta real");
 
 Directory.Delete(carpeta, recursive: true);
 

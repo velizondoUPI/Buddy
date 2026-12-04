@@ -193,6 +193,7 @@ namespace Buddy.Controllers
             TipoNotificacion.RutinaAsignada => "Rutina asignada",
             TipoNotificacion.MetaCumplida => "Meta cumplida",
             TipoNotificacion.InsigniaLogro => "Insignia por logro",
+            TipoNotificacion.MedicionRegistrada => "Medición física",
             _ => throw new ArgumentOutOfRangeException(nameof(tipo))
         };
 

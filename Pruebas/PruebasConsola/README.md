@@ -25,10 +25,17 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 110–116 | 1.6.3 Consulta del historial de notificaciones | 40 |
 | 117–124 | 1.7.1 Registro y consulta del historial de visitas | 85 |
 | 125–132 | 1.7.2 Consulta del historial de rutinas | 59 |
-| **Total** | | **1189** |
+| 133–141 | 1.7.3 Registro y consulta de mediciones físicas | 135 |
+| **Total** | | **1324** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 1188.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1323.
+
+Las secciones 133–141 siembran mediciones con fechas de registro controladas, porque `RegistrarMedicion`
+siempre usa la hora actual: una medición registrada después que las demás, pero medida antes, y dos
+mediciones de usuarios distintos en el mismo instante. Desde el PBI 1.7.3, `TipoNotificacion` tiene cuatro
+valores: la comprobación de la sección 94 verifica exactamente `RutinaAsignada = 0`, `MetaCumplida = 1`,
+`InsigniaLogro = 2` y `MedicionRegistrada = 3`, y la de la sección 102 exige exactamente esos cuatro nombres en orden.
 
 Las secciones 125–132 siembran entrenadores, rutinas y asignaciones con fechas de asignación controladas,
 rutinas modificadas antes, después y en el mismo instante de la asignación, una rutina eliminada y
@@ -129,7 +136,7 @@ sus comprobaciones y resultados esperados no cambiaron.
   agregar su texto en `NotificacionController.NombreTipo`; la sección 115 falla si se omite.
 - Las notificaciones de actividad física se agregarán cuando exista su módulo, con un valor nuevo
   al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
-- Las notificaciones de mediciones físicas, insignias por incumplimiento y mensualidades quedan para sus PBI:
+- Las notificaciones de insignias por incumplimiento y mensualidades quedan para sus PBI:
   se agregará un valor al final de `TipoNotificacion` y un notificador que use `NotificacionController.Registrar`.
 - El historial de visitas (PBI 1.7.1) queda listo para Blazor: elegir el usuario, ofrecer
   `RegistrarEntrada` o `RegistrarSalida` según `ObtenerVisitaEnCurso`, consultar con `ObtenerVisitas`
@@ -150,6 +157,17 @@ sus comprobaciones y resultados esperados no cambiaron.
   verse afectadas por respaldos antiguos o cambios del reloj. Los nombres de rutinas y entrenadores son los actuales.
   `Finalizada` indica que terminó el período, no que el usuario completó los entrenamientos.
   `DatosRecuperadosDelRespaldo` advierte la procedencia de los datos, pero no su consistencia entre archivos.
+- Las mediciones físicas (PBI 1.7.3) quedan listas para Blazor: registrar mediante
+  `NotificadorMediciones.RegistrarMedicion`, consultar con `ObtenerMediciones` y sus filtros, elegir el mensaje
+  según `HayMediciones` e invocar `NotificadorMediciones.SincronizarNotificaciones` al iniciar sesión. Si la
+  notificación queda pendiente, la medición ya se guardó y no debe registrarse de nuevo. La interfaz debe conservar
+  la fecha de la medición en los reintentos y deshabilitar el botón mientras se procesa: el rechazo de duplicados
+  solo detecta la misma fecha y hora exacta. Los datos corporales son sensibles: un usuario común solo debe ver los
+  suyos y el registro y la consulta general quedan para el personal autorizado. Las mediciones no se modifican ni
+  se eliminan (corrección pendiente, con trazabilidad), no actualizan el perfil del usuario ni sus metas y el IMC
+  no se clasifica. Con mediciones del respaldo las consultas funcionan, pero el registro y la sincronización de
+  notificaciones quedan bloqueados. Un archivo con identificadores repetidos o dos mediciones de un usuario en el
+  mismo instante impide cargarlo aunque exista un respaldo válido. Concurrencia, zonas horarias y paginación pendientes.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
   por un bloqueo del archivo; basta con volver a ejecutar.
