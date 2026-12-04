@@ -5502,6 +5502,278 @@ Comprobar(Archivos17(carpeta143) == "asignaciones_rutinas.json|asignaciones_ruti
 Comprobar(!File.Exists(Path.Combine(rutaReal, "pesos_entrenamiento.json")),
     "Las pruebas no crean pesos_entrenamiento.json en la carpeta real");
 
+// ===================== PBI 1.8.1 =====================
+// Las mediciones se siembran con fechas controladas y con IDs que no siguen el orden cronológico.
+string carpeta22 = Path.Combine(carpeta, "pbi-1-8-1");
+DateTime dia22 = hoy.AddDays(-40);
+DateTime primera22 = dia22.AddHours(8), segunda22 = dia22.AddDays(3).AddHours(8);
+DateTime tercera22 = dia22.AddDays(6).AddHours(7), cuarta22 = dia22.AddDays(6).AddHours(19);
+MedicionFisica Medicion22(int id, int usuario, DateTime fecha, decimal peso, decimal estatura = 170m, decimal? cintura = null,
+    decimal? pecho = null, decimal? cadera = null, decimal? brazo = null, decimal? muslo = null, decimal? grasa = null,
+    DateTime? registro = null) =>
+    new(id, usuario, fecha, registro ?? fecha.AddMinutes(10), peso, estatura, cintura, pecho, cadera, brazo, muslo, grasa);
+// Usuario 1: el ejemplo aprobado (85/null, 83/92, 82/90, 81/null) en el orden cronológico 4, 2, 1, 3; la 1 y la 3 son del
+// mismo día y la 3 se registró mucho después. El brazo nunca se midió, la cadera una sola vez y el pecho no varía.
+// Usuario 2: dos mediciones con el mismo peso. Usuario 7: no está registrado y tiene una sola medición.
+MedicionFisica[] Progreso22() => new[]
+{
+    Medicion22(1, 1, tercera22, 82m, 170.5m, cintura: 90m, muslo: 57.5m, grasa: 23.5m),
+    Medicion22(2, 1, segunda22, 83m, cintura: 92m, pecho: 100m, cadera: 101m, muslo: 58m),
+    Medicion22(3, 1, cuarta22, 81m, 170.5m, pecho: 100m, grasa: 22m, registro: dia22.AddDays(20)),
+    Medicion22(4, 1, primera22, 85m, pecho: 100m, grasa: 25m),
+    Medicion22(5, 2, segunda22, 60m, 165m),
+    Medicion22(6, 2, dia22.AddDays(10), 60m, 165m, cintura: 70m),
+    Medicion22(7, 7, dia22.AddDays(2), 70m, 175m, grasa: 20m)
+};
+EstadisticaIndicador Indicador22(ResumenProgreso resumen, TipoIndicadorFisico tipo) => resumen.Indicadores.Single(i => i.Tipo == tipo);
+bool SonPuntos(IEnumerable<PuntoEvolucion> puntos, params int[] ids) => puntos.Select(p => p.IdMedicion).SequenceEqual(ids);
+bool SinValores22(EstadisticaIndicador e) => e.CantidadValores == 0 && e.ValorInicial == null && e.FechaInicial == null &&
+    e.ValorFinal == null && e.FechaFinal == null && e.Diferencia == null;
+bool Vacio22(ResumenProgreso r) => r.CantidadMediciones == 0 && r.FechaPrimeraMedicion == null && r.FechaUltimaMedicion == null &&
+    r.Indicadores.Select(i => i.Tipo).SequenceEqual(Enum.GetValues<TipoIndicadorFisico>()) && r.Indicadores.All(SinValores22);
+bool Iguales22(ResumenProgreso a, ResumenProgreso b) => a.CantidadMediciones == b.CantidadMediciones &&
+    a.FechaPrimeraMedicion == b.FechaPrimeraMedicion && a.FechaUltimaMedicion == b.FechaUltimaMedicion && a.Indicadores.SequenceEqual(b.Indicadores);
+string carpeta152 = Path.Combine(carpeta22, "progreso");
+var mediciones152 = SembrarMediciones20(carpeta152, Progreso22());
+string estado152 = EstadoMediciones20(carpeta152);
+var estadisticas152 = new EstadisticasProgresoController(mediciones152);
+ResumenProgreso resumen152 = estadisticas152.ObtenerEstadisticas(1);
+
+Console.WriteLine("152. Indicadores físicos, nombres y unidades (PBI 1.8.1)");
+Comprobar(Enum.GetValues<TipoIndicadorFisico>().Select(t => (int)t).SequenceEqual(Enumerable.Range(0, 9)) &&
+          Enum.GetNames<TipoIndicadorFisico>().SequenceEqual(new[] { "Peso", "Estatura", "Imc", "Cintura", "Pecho", "Cadera", "Brazo",
+              "Muslo", "PorcentajeGrasa" }),
+    "TipoIndicadorFisico define exactamente los nueve indicadores con los valores 0 a 8");
+Comprobar(Enum.GetValues<TipoIndicadorFisico>().Select(EstadisticasProgresoController.NombreIndicador).SequenceEqual(new[] {
+          "Peso", "Estatura", "IMC", "Cintura", "Pecho", "Cadera", "Brazo", "Muslo", "Grasa corporal" }),
+    "NombreIndicador devuelve el nombre visible de cada indicador");
+Comprobar(resumen152.Indicadores.Select(i => i.Unidad).SequenceEqual(new[] { "kg", "cm", "kg/m²", "cm", "cm", "cm", "cm", "cm", "%" }),
+    "Cada indicador informa su unidad");
+Comprobar(resumen152.Indicadores.Where(i => i.Tipo != TipoIndicadorFisico.PorcentajeGrasa).All(i => i.UnidadDiferencia == i.Unidad) &&
+          Indicador22(resumen152, TipoIndicadorFisico.PorcentajeGrasa).UnidadDiferencia == "puntos porcentuales",
+    "La unidad de la diferencia coincide con la del valor, excepto en la grasa, que usa puntos porcentuales");
+Comprobar(MensajeDeError17(() => EstadisticasProgresoController.NombreIndicador((TipoIndicadorFisico)99)) == "El indicador seleccionado no es válido.",
+    "NombreIndicador rechaza un indicador no definido");
+Comprobar(EstadisticasProgresoController.MensajeDatosInsuficientes ==
+          "Se necesitan al menos dos mediciones con este indicador para calcular la diferencia." &&
+          EstadisticasProgresoController.MensajeDatosDeRespaldo ==
+          "Las mediciones se recuperaron desde una copia de respaldo; las estadísticas podrían no incluir las mediciones más recientes.",
+    "Las constantes contienen los mensajes aprobados");
+
+Console.WriteLine("153. Dependencia y validaciones");
+Comprobar(LanzaNulo18(() => new EstadisticasProgresoController(null!)), "El constructor rechaza la dependencia nula");
+Comprobar(MensajeDeError17(() => estadisticas152.ObtenerEstadisticas(null)) == "Debe seleccionar un usuario." &&
+          MensajeDeError17(() => estadisticas152.ObtenerEvolucion(null, TipoIndicadorFisico.Peso)) == "Debe seleccionar un usuario.",
+    "Las estadísticas y la evolución exigen un usuario: no se consultan todos los usuarios a la vez");
+Comprobar(new int?[] { 0, -1 }.All(u => MensajeDeError17(() => estadisticas152.ObtenerEstadisticas(u)) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => estadisticas152.ObtenerEvolucion(u, TipoIndicadorFisico.Peso)) == "El usuario seleccionado no es válido."),
+    "Se rechazan los usuarios cero o negativos");
+Comprobar(new[] { (TipoIndicadorFisico)99, (TipoIndicadorFisico)(-1) }.All(t =>
+          MensajeDeError17(() => estadisticas152.ObtenerEvolucion(1, t)) == "El indicador seleccionado no es válido."),
+    "La evolución rechaza los indicadores no definidos");
+Comprobar(MensajeDeError17(() => estadisticas152.ObtenerEstadisticas(1, dia22.AddDays(1), dia22)) ==
+          "La fecha inicial no puede ser posterior a la fecha final." &&
+          MensajeDeError17(() => estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Peso, dia22.AddDays(1), dia22)) ==
+          "La fecha inicial no puede ser posterior a la fecha final.",
+    "Se rechazan los rangos invertidos");
+Comprobar(Vacio22(estadisticas152.ObtenerEstadisticas(99)) && estadisticas152.ObtenerEvolucion(99, TipoIndicadorFisico.Peso).Count == 0,
+    "Un identificador positivo inexistente y sin mediciones devuelve un resumen y una evolución vacíos");
+ResumenProgreso inexistente153 = estadisticas152.ObtenerEstadisticas(7);
+Comprobar(!usuariosPrueba.ContainsKey(7) && inexistente153.CantidadMediciones == 1 &&
+          Indicador22(inexistente153, TipoIndicadorFisico.Peso).ValorFinal == 70m,
+    "Se consultan las estadísticas históricas de un usuario que ya no está registrado");
+
+Console.WriteLine("154. Resumen general y datos insuficientes");
+Comprobar(resumen152.CantidadMediciones == 4 && resumen152.FechaPrimeraMedicion == primera22 && resumen152.FechaUltimaMedicion == cuarta22,
+    "El resumen informa la cantidad de mediciones y las fechas de la primera y la última");
+Comprobar(resumen152.Indicadores.Select(i => i.Tipo).SequenceEqual(Enum.GetValues<TipoIndicadorFisico>()),
+    "El resumen contiene los nueve indicadores en el orden del enum");
+string carpetaVacia154 = Path.Combine(carpeta22, "vacio");
+var medicionesVacias154 = NuevoMedicionController(carpetaVacia154);
+var vacio154 = new EstadisticasProgresoController(medicionesVacias154);
+Comprobar(Vacio22(vacio154.ObtenerEstadisticas(1)) && vacio154.ObtenerEvolucion(1, TipoIndicadorFisico.Peso).Count == 0 &&
+          !medicionesVacias154.HayMediciones(1),
+    "Sin mediciones se devuelven los nueve indicadores sin valores, y HayMediciones identifica el historial vacío");
+Comprobar(Vacio22(estadisticas152.ObtenerEstadisticas(1, hoy)) && mediciones152.HayMediciones(1),
+    "Un período sin coincidencias también da un resumen vacío, que HayMediciones distingue de un historial vacío");
+ResumenProgreso unica154 = estadisticas152.ObtenerEstadisticas(7);
+Comprobar(unica154.Indicadores.Count(i => i.CantidadValores == 1) == 4 && unica154.Indicadores.Where(i => i.CantidadValores == 1)
+          .All(i => i.ValorInicial == i.ValorFinal && i.FechaInicial == i.FechaFinal && i.Diferencia == null),
+    "Con una sola medición, cada indicador con valor tiene inicial igual a final y diferencia null");
+Comprobar(unica154.Indicadores.Count(i => i.CantidadValores == 0) == 5 && unica154.Indicadores.Where(i => i.CantidadValores == 0).All(SinValores22),
+    "Los indicadores no medidos quedan sin valores, distinguibles de los que tienen un solo valor");
+ResumenProgreso usuario2_154 = estadisticas152.ObtenerEstadisticas(2);
+EstadisticaIndicador pesoIgual154 = Indicador22(usuario2_154, TipoIndicadorFisico.Peso);
+Comprobar(pesoIgual154.CantidadValores == 2 && pesoIgual154.ValorInicial == 60m && pesoIgual154.Diferencia == 0m,
+    "Dos mediciones con el mismo valor dan una diferencia de cero, distinta de la falta de datos");
+Comprobar(usuario2_154.CantidadMediciones == 2 && Indicador22(usuario2_154, TipoIndicadorFisico.Cintura).CantidadValores == 1 &&
+          pesoIgual154.FechaInicial == segunda22 && resumen152.CantidadMediciones == 4,
+    "Las estadísticas de cada usuario solo usan sus propias mediciones");
+Comprobar(Indicador22(resumen152, TipoIndicadorFisico.Peso).Diferencia < 0 && Indicador22(resumen152, TipoIndicadorFisico.Estatura).Diferencia > 0 &&
+          Indicador22(resumen152, TipoIndicadorFisico.Pecho).Diferencia == 0m,
+    "Se conservan las disminuciones, los incrementos y las diferencias de cero con su signo");
+Comprobar(resumen152.Indicadores.Select(i => i.CantidadValores).SequenceEqual(new[] { 4, 4, 4, 2, 3, 1, 0, 2, 3 }),
+    "CantidadValores de cada indicador es independiente de la cantidad de mediciones");
+
+Console.WriteLine("155. Cálculo de cada indicador");
+MedicionFisica[] lista155 = Progreso22();
+EstadisticaIndicador peso155 = Indicador22(resumen152, TipoIndicadorFisico.Peso);
+Comprobar(peso155.ValorInicial == 85m && peso155.ValorFinal == 81m && peso155.Diferencia == -4m && peso155.CantidadValores == 4 &&
+          peso155.FechaInicial == primera22 && peso155.FechaFinal == cuarta22,
+    "Peso: de 85 kg a 81 kg, diferencia de -4 kg, con las fechas de los registros 1 y 4 del ejemplo");
+EstadisticaIndicador estatura155 = Indicador22(resumen152, TipoIndicadorFisico.Estatura);
+Comprobar(estatura155.ValorInicial == 170m && estatura155.ValorFinal == 170.5m && estatura155.Diferencia == 0.5m,
+    "Estatura: de 170 cm a 170,5 cm, diferencia de 0,5 cm");
+EstadisticaIndicador imc155 = Indicador22(resumen152, TipoIndicadorFisico.Imc);
+Comprobar(imc155.ValorInicial == lista155[3].Imc && imc155.ValorFinal == lista155[2].Imc && imc155.ValorInicial == 29.41m &&
+          imc155.ValorFinal == 27.86m && imc155.Diferencia == -1.55m && imc155.ValorFinal != usuariosPrueba[1].IMC,
+    "IMC: se toma de MedicionFisica.Imc con la estatura de cada medición, no del perfil, y se restan los valores redondeados");
+EstadisticaIndicador cintura155 = Indicador22(resumen152, TipoIndicadorFisico.Cintura);
+Comprobar(cintura155.ValorInicial == 92m && cintura155.ValorFinal == 90m && cintura155.Diferencia == -2m && cintura155.CantidadValores == 2 &&
+          cintura155.FechaInicial == segunda22 && cintura155.FechaFinal == tercera22,
+    "Cintura: de 92 cm a 90 cm, diferencia de -2 cm, con las fechas de los registros 2 y 3 del ejemplo");
+EstadisticaIndicador pecho155 = Indicador22(resumen152, TipoIndicadorFisico.Pecho);
+Comprobar(pecho155.ValorInicial == 100m && pecho155.ValorFinal == 100m && pecho155.Diferencia == 0m && pecho155.CantidadValores == 3 &&
+          pecho155.FechaInicial == primera22 && pecho155.FechaFinal == cuarta22,
+    "Pecho: tres valores iguales dan una diferencia de 0 cm");
+EstadisticaIndicador cadera155 = Indicador22(resumen152, TipoIndicadorFisico.Cadera);
+Comprobar(cadera155.CantidadValores == 1 && cadera155.ValorInicial == 101m && cadera155.ValorFinal == 101m &&
+          cadera155.FechaInicial == segunda22 && cadera155.FechaFinal == segunda22 && cadera155.Diferencia == null,
+    "Cadera: un único valor disponible no tiene diferencia");
+Comprobar(SinValores22(Indicador22(resumen152, TipoIndicadorFisico.Brazo)), "Brazo: un indicador nunca medido queda sin valores");
+EstadisticaIndicador muslo155 = Indicador22(resumen152, TipoIndicadorFisico.Muslo);
+Comprobar(muslo155.ValorInicial == 58m && muslo155.ValorFinal == 57.5m && muslo155.Diferencia == -0.5m &&
+          muslo155.FechaInicial == segunda22 && muslo155.FechaFinal == tercera22,
+    "Muslo: de 58 cm a 57,5 cm, diferencia de -0,5 cm");
+EstadisticaIndicador grasa155 = Indicador22(resumen152, TipoIndicadorFisico.PorcentajeGrasa);
+Comprobar(grasa155.ValorInicial == 25m && grasa155.ValorFinal == 22m && grasa155.Diferencia == -3m && grasa155.CantidadValores == 3 &&
+          grasa155.Unidad == "%" && grasa155.UnidadDiferencia == "puntos porcentuales",
+    "Grasa corporal: de 25 % a 22 % es una diferencia de -3 puntos porcentuales, no una reducción relativa");
+
+Console.WriteLine("156. Mediciones opcionales");
+Comprobar(cintura155.FechaFinal != resumen152.FechaUltimaMedicion && peso155.FechaFinal == resumen152.FechaUltimaMedicion &&
+          Indicador22(resumen152, TipoIndicadorFisico.Brazo).FechaFinal == null,
+    "Comparar FechaFinal con la última medición revela que esta no incluye la cintura, solo si el indicador tiene valores");
+Comprobar(cintura155.FechaInicial != resumen152.FechaPrimeraMedicion && cintura155.CantidadValores < resumen152.CantidadMediciones,
+    "Cada indicador tiene sus propias fechas, independientes de las de la primera y la última medición");
+Comprobar(resumen152.Indicadores.Where(i => i.CantidadValores > 0).All(i => i.ValorInicial > 0 && i.ValorFinal > 0) &&
+          estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Cintura).All(p => p.Valor != 0m),
+    "Ningún null se convierte en cero");
+string carpeta156 = Path.Combine(carpeta22, "independencia");
+var sinOpcionales156 = new EstadisticasProgresoController(SembrarMediciones20(carpeta156, Progreso22()
+    .Select(m => new MedicionFisica(m.Id, m.IdUsuario, m.FechaMedicion, m.FechaRegistro, m.PesoKg, m.EstaturaCm, null, null, null, null, null, null))
+    .ToArray()));
+ResumenProgreso resumen156 = sinOpcionales156.ObtenerEstadisticas(1);
+Comprobar(resumen156.Indicadores.Take(3).SequenceEqual(resumen152.Indicadores.Take(3)) && resumen156.Indicadores.Skip(3).All(SinValores22),
+    "Los indicadores son independientes: sin las medidas opcionales no cambian el peso, la estatura ni el IMC");
+
+Console.WriteLine("157. Períodos de consulta");
+ResumenProgreso desde157 = estadisticas152.ObtenerEstadisticas(1, desde: dia22.AddDays(3));
+Comprobar(desde157.CantidadMediciones == 3 && Indicador22(desde157, TipoIndicadorFisico.Peso).ValorInicial == 83m &&
+          Indicador22(desde157, TipoIndicadorFisico.Peso).Diferencia == -2m &&
+          Indicador22(desde157, TipoIndicadorFisico.PorcentajeGrasa).ValorInicial == 23.5m &&
+          Indicador22(desde157, TipoIndicadorFisico.PorcentajeGrasa).Diferencia == -1.5m,
+    "Con fecha inicial, los valores iniciales son los del período y no los de una medición anterior");
+ResumenProgreso hasta157 = estadisticas152.ObtenerEstadisticas(1, hasta: dia22.AddDays(3));
+Comprobar(hasta157.CantidadMediciones == 2 && Indicador22(hasta157, TipoIndicadorFisico.Peso).Diferencia == -2m &&
+          Indicador22(hasta157, TipoIndicadorFisico.Cintura).CantidadValores == 1 && Indicador22(hasta157, TipoIndicadorFisico.Cintura).Diferencia == null,
+    "Con fecha final, los valores finales son los del período");
+ResumenProgreso dia157 = estadisticas152.ObtenerEstadisticas(1, dia22.AddDays(6), dia22.AddDays(6));
+Comprobar(dia157.CantidadMediciones == 2 && dia157.FechaPrimeraMedicion == tercera22 && dia157.FechaUltimaMedicion == cuarta22 &&
+          Indicador22(dia157, TipoIndicadorFisico.Peso).Diferencia == -1m,
+    "Un rango de un solo día incluye todas sus mediciones, con horas distintas");
+Comprobar(Iguales22(estadisticas152.ObtenerEstadisticas(1, dia22.AddDays(6).AddHours(23), dia22.AddDays(6).AddHours(1)), dia157),
+    "Se ignoran las horas de los límites, sin considerar invertido un rango del mismo día");
+ResumenProgreso entre157 = estadisticas152.ObtenerEstadisticas(1, dia22.AddDays(1), dia22.AddDays(5));
+Comprobar(entre157.CantidadMediciones == 1 && Indicador22(entre157, TipoIndicadorFisico.Peso).ValorInicial == 83m &&
+          Indicador22(entre157, TipoIndicadorFisico.Peso).Diferencia == null,
+    "Un rango entre dos fechas incluye solo sus mediciones");
+Comprobar(Iguales22(estadisticas152.ObtenerEstadisticas(1, desde: dia22), resumen152) && Iguales22(estadisticas152.ObtenerEstadisticas(1, hasta: dia22.AddDays(6)), resumen152),
+    "Los límites incluyen el primer y el último día completos y funcionan por separado");
+Comprobar(Iguales22(estadisticas152.ObtenerEstadisticas(1, DateTime.MinValue, DateTime.MaxValue), resumen152) &&
+          Vacio22(estadisticas152.ObtenerEstadisticas(1, DateTime.MaxValue, DateTime.MaxValue)) &&
+          Vacio22(estadisticas152.ObtenerEstadisticas(1, DateTime.MinValue, DateTime.MinValue)),
+    "Las fechas extremas no producen desbordamientos");
+Comprobar(Vacio22(estadisticas152.ObtenerEstadisticas(1, desde: dia22.AddDays(20))) &&
+          estadisticas152.ObtenerEstadisticas(1, hasta: dia22.AddDays(6)).FechaUltimaMedicion == cuarta22,
+    "Se filtra por la fecha de medición, no por la de registro");
+
+Console.WriteLine("158. Evolución histórica");
+List<PuntoEvolucion> peso158 = estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Peso);
+Comprobar(SonPuntos(peso158, 4, 2, 1, 3) && peso158.Select(p => p.Valor).SequenceEqual(new decimal?[] { 85m, 83m, 82m, 81m }) &&
+          peso158.Select(p => p.FechaMedicion).SequenceEqual(new[] { primera22, segunda22, tercera22, cuarta22 }),
+    "La evolución va en orden cronológico ascendente aunque los IDs no sigan ese orden");
+Comprobar(peso158[0].Valor == peso155.ValorInicial && peso158[^1].Valor == peso155.ValorFinal,
+    "El primer y el último punto coinciden con los valores inicial y final");
+Comprobar(estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Cintura).Select(p => p.Valor).SequenceEqual(new decimal?[] { null, 92m, 90m, null }),
+    "Las mediciones sin el indicador se conservan como puntos nulos, sin convertirlas en cero ni interpolarlas");
+Comprobar(estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Brazo).Count == 4 &&
+          estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Brazo).All(p => p.Valor == null),
+    "Un indicador nunca medido conserva un punto nulo por medición");
+Comprobar(SonPuntos(estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Peso, dia22.AddDays(6), dia22.AddDays(6)), 1, 3),
+    "Varias mediciones del mismo día son puntos separados, sin agrupar");
+Comprobar(estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Imc).Select(p => p.Valor)
+          .SequenceEqual(new decimal?[] { lista155[3].Imc, lista155[1].Imc, lista155[0].Imc, lista155[2].Imc }),
+    "La evolución del IMC usa MedicionFisica.Imc de cada medición");
+Comprobar(SonPuntos(estadisticas152.ObtenerEvolucion(2, TipoIndicadorFisico.Peso), 5, 6) &&
+          SonPuntos(estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Peso, desde: dia22.AddDays(3)), 2, 1, 3),
+    "La evolución se filtra por usuario y por período");
+peso158.Clear();
+Comprobar(estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Peso).Count == 4 &&
+          !ReferenceEquals(estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Peso), estadisticas152.ObtenerEvolucion(1, TipoIndicadorFisico.Peso)),
+    "Cada consulta de evolución devuelve una colección nueva e independiente");
+bool soloLectura158;
+try { ((IList<EstadisticaIndicador>)resumen152.Indicadores).Clear(); soloLectura158 = false; }
+catch (NotSupportedException) { soloLectura158 = true; }
+Comprobar(soloLectura158 && resumen152.Indicadores.Count == 9 &&
+          !ReferenceEquals(estadisticas152.ObtenerEstadisticas(1).Indicadores, estadisticas152.ObtenerEstadisticas(1).Indicadores),
+    "Los indicadores del resumen están en una colección de solo lectura, nueva en cada consulta");
+
+Console.WriteLine("159. Precisión decimal y valores extremos");
+string carpeta159 = Path.Combine(carpeta22, "extremos");
+var extremos159 = new EstadisticasProgresoController(SembrarMediciones20(carpeta159,
+    Medicion22(1, 1, dia22, 0.01m, 300m, cintura: 0.01m, grasa: 0.01m),
+    Medicion22(2, 1, dia22.AddDays(1), 700m, 0.01m, cintura: 300m, grasa: 99.99m),
+    Medicion22(3, 2, dia22, 85.55m),
+    Medicion22(4, 2, dia22.AddDays(1), 85.56m)));
+ResumenProgreso extremo159 = extremos159.ObtenerEstadisticas(1);
+Comprobar(Indicador22(extremo159, TipoIndicadorFisico.Peso).Diferencia == 699.99m &&
+          Indicador22(extremo159, TipoIndicadorFisico.Estatura).Diferencia == -299.99m &&
+          Indicador22(extremo159, TipoIndicadorFisico.Cintura).Diferencia == 299.99m,
+    "Las diferencias entre los valores extremos admitidos por MedicionFisica son exactas");
+EstadisticaIndicador imc159 = Indicador22(extremo159, TipoIndicadorFisico.Imc);
+Comprobar(imc159.ValorInicial == 0m && imc159.ValorFinal == 70000000000m && imc159.Diferencia == 70000000000m,
+    "El IMC extremo se obtiene y se resta sin desbordamientos");
+Comprobar(Indicador22(extremo159, TipoIndicadorFisico.PorcentajeGrasa).Diferencia == 99.98m,
+    "La grasa extrema da una diferencia exacta de 99,98 puntos porcentuales");
+Comprobar(Indicador22(extremos159.ObtenerEstadisticas(2), TipoIndicadorFisico.Peso).Diferencia == 0.01m,
+    "Una diferencia de 0,01 se conserva exacta, sin redondear");
+
+Console.WriteLine("160. Reinicio, respaldos y ausencia de efectos secundarios");
+var reinicio160 = new EstadisticasProgresoController(NuevoMedicionController(carpeta152));
+Comprobar(Iguales22(reinicio160.ObtenerEstadisticas(1), resumen152) && SonPuntos(reinicio160.ObtenerEvolucion(1, TipoIndicadorFisico.Peso), 4, 2, 1, 3),
+    "Después de reiniciar se obtienen las mismas estadísticas y la misma evolución");
+string carpetaRespaldo160 = Path.Combine(carpeta22, "respaldo");
+SembrarMediciones20(carpetaRespaldo160, Progreso22());
+File.WriteAllText(Path.Combine(carpetaRespaldo160, "mediciones_fisicas.json"), "[ dañado");
+string estadoRespaldo160 = EstadoMediciones20(carpetaRespaldo160);
+var medicionesRespaldo160 = NuevoMedicionController(carpetaRespaldo160);
+var respaldo160 = new EstadisticasProgresoController(medicionesRespaldo160);
+Comprobar(respaldo160.DatosRecuperadosDelRespaldo && Iguales22(respaldo160.ObtenerEstadisticas(1), resumen152) &&
+          SonPuntos(respaldo160.ObtenerEvolucion(1, TipoIndicadorFisico.Cintura), 4, 2, 1, 3),
+    "Con mediciones válidas del respaldo se calculan las estadísticas y la evolución, y se informa su procedencia");
+Comprobar(!estadisticas152.DatosRecuperadosDelRespaldo, "Sin respaldos, el indicador es false");
+Comprobar(EstadoMediciones20(carpetaRespaldo160) == estadoRespaldo160 && medicionesRespaldo160.ObtenerMediciones().Count == 7,
+    "Las consultas con datos del respaldo no reparan, sustituyen ni modifican los archivos");
+Comprobar(EstadoMediciones20(carpeta152) == estado152 && Archivos17(carpeta152) == "mediciones_fisicas.json|mediciones_fisicas.json.bak",
+    "Las consultas de las secciones 152 a 160 no modificaron archivos, respaldos ni fechas, ni crearon otros archivos");
+Comprobar(SonMediciones(mediciones152.ObtenerMediciones(1), 3, 1, 2, 4) && mediciones152.ObtenerMedicion(1, 3).PesoKg == 81m,
+    "Invertir el orden para las estadísticas no altera el historial ni las mediciones");
+Comprobar(mediciones152.RegistrarMedicion(1, new DatosMedicion(dia22.AddDays(8).AddHours(9), 80m, 170m)).Id == 8,
+    "Las estadísticas no alteran el contador de identificadores de las mediciones");
+Comprobar(!File.Exists(Path.Combine(rutaReal, "estadisticas_progreso.json")) && !File.Exists(Path.Combine(rutaReal, "mediciones_fisicas.json")),
+    "Las pruebas no crean estadisticas_progreso.json ni mediciones en la carpeta real");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();

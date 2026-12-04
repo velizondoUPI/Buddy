@@ -27,10 +27,16 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 125–132 | 1.7.2 Consulta del historial de rutinas | 59 |
 | 133–141 | 1.7.3 Registro y consulta de mediciones físicas | 135 |
 | 142–151 | 1.7.4 Seguimiento de cambios en los pesos de entrenamiento | 123 |
-| **Total** | | **1447** |
+| 152–160 | 1.8.1 Estadísticas de progreso físico | 65 |
+| **Total** | | **1512** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 1446.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1511.
+
+Las secciones 152–160 siembran el ejemplo aprobado de mediciones opcionales (peso 85, 83, 82 y 81 kg con cintura
+ausente, 92, 90 y ausente), con IDs que no siguen el orden cronológico, dos mediciones del mismo día, una registrada
+mucho después de medirse, indicadores nunca medidos o medidos una sola vez y valores extremos. El desempate por ID no se
+prueba con un solo usuario, porque `MedicionController` impide dos mediciones suyas con la misma fecha y hora.
 
 Las secciones 142–151 siembran rutinas que repiten identificadores locales de ejercicios y el nombre
 "Press de banca", una rutina eliminada y asignaciones activas, finalizadas, programadas, ajenas, de una rutina
@@ -188,6 +194,14 @@ sus comprobaciones y resultados esperados no cambiaron.
   proceden de un respaldo. Sin libras, cargas negativas de ejercicios asistidos, estadísticas, récords ni catálogo
   de ejercicios; la evolución entre rutinas distintas queda para el catálogo del proyecto #2. Concurrencia, zonas
   horarias y paginación pendientes.
+- Las estadísticas de progreso físico (PBI 1.8.1) quedan listas para Blazor mediante `EstadisticasProgresoController`,
+  de solo lectura: `ObtenerEstadisticas` devuelve los nueve indicadores con valor inicial, final, diferencia y cantidad
+  de valores, y `ObtenerEvolucion` alimenta la gráfica con un punto por medición, incluidos los nulos. La interfaz debe
+  usar el usuario autenticado, calcular los períodos de 7, 30 o 90 días con `desde` y `hasta`, distinguir el historial
+  vacío del período sin coincidencias con `MedicionController.HayMediciones`, mostrar `MensajeDatosInsuficientes`
+  cuando la diferencia es null y `MensajeDatosDeRespaldo` si los datos proceden de un respaldo. La diferencia de grasa
+  se expresa en puntos porcentuales y la del IMC usa valores ya redondeados. Sin clasificaciones, diagnósticos,
+  predicciones ni estadísticas de otros módulos; formularios y gráficas pendientes.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
   por un bloqueo del archivo; basta con volver a ejecutar.
