@@ -24,10 +24,15 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 102–109 | 1.6.2 Notificaciones de logros | 56 |
 | 110–116 | 1.6.3 Consulta del historial de notificaciones | 40 |
 | 117–124 | 1.7.1 Registro y consulta del historial de visitas | 85 |
-| **Total** | | **1130** |
+| 125–132 | 1.7.2 Consulta del historial de rutinas | 59 |
+| **Total** | | **1189** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 1129.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1188.
+
+Las secciones 125–132 siembran entrenadores, rutinas y asignaciones con fechas de asignación controladas,
+rutinas modificadas antes, después y en el mismo instante de la asignación, una rutina eliminada y
+referencias a una rutina y un entrenador inexistentes.
 
 Las secciones 117–124 siembran visitas pasadas, abiertas, futuras y que cruzan la medianoche, porque
 `RegistrarEntrada` siempre usa la hora actual. Ninguna comprobación depende de que transcurra un tiempo
@@ -137,6 +142,14 @@ sus comprobaciones y resultados esperados no cambiaron.
   aunque exista un respaldo válido. Dos sesiones simultáneas podrían registrar dos entradas abiertas
   del mismo usuario, lo que bloquearía la siguiente carga (concurrencia pendiente). Sin paginación
   ni conversiones de zona horaria; las estadísticas de asistencia quedan para su PBI.
+- El historial de rutinas (PBI 1.7.2) queda listo para Blazor mediante `HistorialRutinasController`, de solo
+  lectura: `ObtenerHistorial` con filtros por usuario, fecha de asignación y estado, `ObtenerEntrada`,
+  `ObtenerEjercicios` y el mensaje según `HayAsignaciones`. Un usuario común solo debe ver su propio historial;
+  la consulta general queda para el personal autorizado. No hay versiones históricas de las rutinas: los
+  ejercicios son los actuales y `RutinaModificadaDespuesDeAsignar` solo refleja las fechas disponibles, que pueden
+  verse afectadas por respaldos antiguos o cambios del reloj. Los nombres de rutinas y entrenadores son los actuales.
+  `Finalizada` indica que terminó el período, no que el usuario completó los entrenamientos.
+  `DatosRecuperadosDelRespaldo` advierte la procedencia de los datos, pero no su consistencia entre archivos.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
   por un bloqueo del archivo; basta con volver a ejecutar.

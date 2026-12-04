@@ -101,6 +101,12 @@ namespace Buddy.Controllers
                 : 1;
         }
 
+        /// <summary>
+        /// Indica si las asignaciones se recuperaron desde la copia de respaldo.
+        /// En ese caso el repositorio no permite guardar cambios.
+        /// </summary>
+        public bool DatosRecuperadosDelRespaldo => repositorio.DatosRecuperadosDelRespaldo;
+
         private static Func<int, Usuario?> CrearBusquedaUsuarios(UsuarioController usuarioController)
         {
             ArgumentNullException.ThrowIfNull(usuarioController);

@@ -99,6 +99,12 @@ namespace Buddy.Controllers
                 : 1;
         }
 
+        /// <summary>
+        /// Indica si las rutinas se recuperaron desde la copia de respaldo.
+        /// En ese caso el repositorio no permite guardar cambios.
+        /// </summary>
+        public bool DatosRecuperadosDelRespaldo => repositorio.DatosRecuperadosDelRespaldo;
+
 
         /// <summary>
         /// Crea una nueva rutina de entrenamiento y valida

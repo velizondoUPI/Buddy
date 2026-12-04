@@ -4232,6 +4232,260 @@ Comprobar(EstadoVisitas18(carpeta120) == estado120 && Archivos17(carpeta120) == 
 Comprobar(!File.Exists(Path.Combine(rutaReal, "visitas.json")),
     "Las pruebas no crean visitas.json en la carpeta real");
 
+// ===================== PBI 1.7.2 =====================
+// Las asignaciones se siembran con fechas de asignación controladas, porque AsignarRutina no acepta fechas pasadas.
+string carpeta19 = Path.Combine(carpeta, "pbi-1-7-2");
+DateTime dia19 = hoy.AddDays(-20);
+DateTime creacionRutinas19 = dia19.AddDays(-30);
+Entrenador Entrenador19(int id, string nombre, string apellido, TipoEntrenador tipo, EstadoCuenta estado) =>
+    new(id, $"ID-{id}", nombre, apellido, null, new DateTime(1990, 1, 1), $"entrenador{id}@buddy.com", $"entrenador{id}",
+        "88881234", "hash", "sal", tipo, EspecialidadEntrenador.EntrenamientoFuerza, null, 2, Entrenador.RolEntrenador, estado, DateTime.Now);
+// Se entregan desordenados para comprobar que la rutina los ordena por día y orden.
+List<EjercicioRutina> Ejercicios19() => new()
+{
+    new(3, "Peso muerto", "Descripción", DiaSemana.Jueves, 1, 3, 8, 120, null, null),
+    new(2, "Press de banca", "Descripción", DiaSemana.Lunes, 2, 3, 12, 60, null, null),
+    new(1, "Sentadilla", "Descripción", DiaSemana.Lunes, 1, 4, 10, 90, 40m, "Espalda recta")
+};
+// Todas las rutinas las creó el entrenador 2, que no es quien realiza las asignaciones del usuario 1.
+Rutina Rutina19(int id, string nombre, DateTime? modificacion = null, EstadoRutina estado = EstadoRutina.Activa,
+    DateTime? eliminacion = null) =>
+    new(id, nombre, ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 45,
+        new[] { DiaSemana.Lunes, DiaSemana.Jueves }, Ejercicios19(), 2, creacionRutinas19, estado, modificacion, 0, eliminacion);
+List<Entrenador> Entrenadores19() => new()
+{
+    Entrenador19(1, "Laura", "Rojas", TipoEntrenador.EntrenadorPersonal, EstadoCuenta.Activo),
+    Entrenador19(2, "Mario", "Vega", TipoEntrenador.EntrenadorPersonal, EstadoCuenta.Inactivo),
+    Entrenador19(3, "Sofía", "Mora", TipoEntrenador.InstructorClasesGrupales, EstadoCuenta.Activo)
+};
+// La 1 nunca se modificó, la 2 se modificó antes de asignarse, la 3 después, la 4 está eliminada
+// y la 5 se modificó exactamente en el instante de su asignación. La rutina 9 y el entrenador 4 no existen.
+List<Rutina> Rutinas19(DateTime? modificacionMovilidad = null) => new()
+{
+    Rutina19(1, "Fuerza"),
+    Rutina19(2, "Cardio", dia19.AddDays(-5)),
+    Rutina19(3, "Movilidad", modificacionMovilidad),
+    Rutina19(4, "Retirada", null, EstadoRutina.Eliminada, dia19.AddDays(4)),
+    Rutina19(5, "Igual", dia19.AddDays(1))
+};
+// La 2 y la 3 se asignaron en la misma fecha y hora; la 4 en el último instante del día y la 6 en el primero del siguiente.
+List<AsignacionRutina> Asignaciones19() => new()
+{
+    new(1, 1, 1, 1, dia19.AddDays(1), dia19.AddDays(10), 2, "Calentar antes", dia19.AddHours(8)),
+    new(2, 1, 2, 3, dia19.AddDays(3), hoy.AddDays(5), 3, null, dia19.AddHours(17).AddMinutes(30)),
+    new(3, 1, 3, 2, hoy.AddDays(3), hoy.AddDays(10), 1, null, dia19.AddHours(17).AddMinutes(30)),
+    new(4, 1, 4, 9, dia19.AddDays(1), dia19.AddDays(2), 2, null, dia19.AddDays(1).AddTicks(-1)),
+    new(5, 1, 1, 4, dia19.AddDays(-2), dia19.AddDays(-1), 2, null, dia19.AddDays(-3).AddHours(10)),
+    new(6, 1, 1, 5, dia19.AddDays(5), dia19.AddDays(6), 2, null, dia19.AddDays(1)),
+    new(7, 2, 1, 1, hoy, hoy.AddDays(7), 2, null, dia19.AddHours(12)),
+    new(8, 3, 1, 1, dia19.AddDays(-9), dia19.AddDays(-8), 2, null, dia19.AddDays(-10).AddHours(9))
+};
+// Cada archivo se guarda dos veces para que también exista su respaldo.
+void Sembrar19(string ruta, List<Rutina>? rutinasRespaldo = null)
+{
+    for (int i = 0; i < 2; i++)
+    {
+        new EntrenadorRepository(ruta).GuardarEntrenadores(Entrenadores19());
+        new RutinaRepository(ruta).GuardarRutinas(i == 0 && rutinasRespaldo != null ? rutinasRespaldo : Rutinas19(dia19.AddDays(2)));
+        new AsignacionRutinaRepository(ruta).GuardarAsignaciones(Asignaciones19());
+    }
+}
+(HistorialRutinasController Historial, AsignacionRutinaController Asignaciones, RutinaController Rutinas, EntrenadorController Entrenadores)
+    Entorno19(string ruta)
+{
+    var entrenadores = new EntrenadorController(new EntrenadorRepository(ruta), usuariosFicticios);
+    var rutinas = new RutinaController(new RutinaRepository(ruta), entrenadores);
+    var asignaciones = new AsignacionRutinaController(new AsignacionRutinaRepository(ruta),
+        id => usuariosPrueba.GetValueOrDefault(id), entrenadores, rutinas);
+    return (new HistorialRutinasController(asignaciones, rutinas, entrenadores), asignaciones, rutinas, entrenadores);
+}
+bool SonAsignaciones(IEnumerable<EntradaHistorialRutina> lista, params int[] ids) => lista.Select(e => e.IdAsignacion).SequenceEqual(ids);
+string ArchivosRutinas19(string ruta) => Archivos17(ruta) + string.Concat(
+    new[] { "entrenadores.json", "rutinas.json", "asignaciones_rutinas.json" }
+        .SelectMany(n => new[] { n, n + ".bak" }).Select(n => Marca(Path.Combine(ruta, n))));
+string carpeta125 = Path.Combine(carpeta19, "historial");
+Sembrar19(carpeta125);
+string estado125 = ArchivosRutinas19(carpeta125);
+var entorno125 = Entorno19(carpeta125);
+var historial125 = entorno125.Historial;
+
+Console.WriteLine("125. Historial de rutinas de un usuario (PBI 1.7.2)");
+Comprobar(LanzaNulo18(() => new HistorialRutinasController(null!, entorno125.Rutinas, entorno125.Entrenadores)) &&
+          LanzaNulo18(() => new HistorialRutinasController(entorno125.Asignaciones, null!, entorno125.Entrenadores)) &&
+          LanzaNulo18(() => new HistorialRutinasController(entorno125.Asignaciones, entorno125.Rutinas, null!)),
+    "El constructor rechaza cada una de las tres dependencias nulas");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(1), 6, 4, 3, 2, 1, 5),
+    "El historial va de la fecha de asignación más reciente a la más antigua, incluidas horas distintas del mismo día");
+Comprobar(historial125.ObtenerHistorial(1)[2].FechaAsignacion == historial125.ObtenerHistorial(1)[3].FechaAsignacion,
+    "Con la misma fecha y hora de asignación se desempata por ID descendente");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(2), 7) && SonAsignaciones(historial125.ObtenerHistorial(3), 8),
+    "Cada usuario ve solo sus asignaciones, también un usuario que ya no está registrado");
+Comprobar(historial125.ObtenerHistorial(9).Count == 0, "Un usuario sin asignaciones obtiene una lista vacía");
+DebeFallar(() => historial125.ObtenerHistorial(0), "El usuario seleccionado no es válido", "Historial de un usuario cero");
+DebeFallar(() => historial125.ObtenerHistorial(-1), "El usuario seleccionado no es válido", "Historial de un usuario negativo");
+EntradaHistorialRutina primera125 = historial125.ObtenerHistorial(1).Single(e => e.IdAsignacion == 1);
+Comprobar(primera125.IdUsuario == 1 && primera125.IdRutina == 1 && primera125.NombreRutina == "Fuerza" &&
+          primera125.EstadoRutina == EstadoRutina.Activa && primera125.FrecuenciaSemanal == 2 && primera125.Indicaciones == "Calentar antes",
+    "La entrada muestra el nombre de la rutina, su estado, la frecuencia y las indicaciones");
+Comprobar(primera125.IdEntrenador == 1 && primera125.NombreEntrenador == "Laura Rojas",
+    "Se muestra el entrenador de la asignación, no el entrenador creador de la rutina");
+Comprobar(primera125.FechaAsignacion == dia19.AddHours(8) && primera125.FechaInicio == dia19.AddDays(1) &&
+          primera125.FechaFin == dia19.AddDays(10) && primera125.FechaAsignacion.Date != primera125.FechaInicio,
+    "La fecha de asignación conserva su hora y es distinta de la fecha de inicio");
+Comprobar(historial125.ObtenerHistorial(1).Single(e => e.IdAsignacion == 3).Estado == EstadoAsignacion.Programada &&
+          historial125.ObtenerHistorial(1).Single(e => e.IdAsignacion == 2).Estado == EstadoAsignacion.Activa &&
+          primera125.Estado == EstadoAsignacion.Finalizada,
+    "Se incluyen las asignaciones programadas, activas y finalizadas");
+List<EntradaHistorialRutina> modificable125 = historial125.ObtenerHistorial(1);
+modificable125.Clear();
+Comprobar(historial125.ObtenerHistorial(1).Count == 6 && entorno125.Asignaciones.ObtenerAsignaciones().Count == 8,
+    "Modificar la colección devuelta no afecta al estado interno de los controladores");
+
+Console.WriteLine("126. Filtro por fecha de asignación");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(1, dia19, dia19), 4, 3, 2, 1),
+    "Un único día incluye las asignaciones de distintas horas y la del último instante representable");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(1, dia19.AddDays(1), dia19.AddDays(1)), 6),
+    "Se filtra por fecha de asignación: las de ese día de inicio, pero asignadas antes, no se incluyen");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(1, desde: dia19.AddDays(1)), 6) &&
+          SonAsignaciones(historial125.ObtenerHistorial(1, hasta: dia19), 4, 3, 2, 1, 5),
+    "Los límites son independientes e incluyen su día completo");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(1, dia19.AddHours(20), dia19.AddHours(7)), 4, 3, 2, 1),
+    "Se ignora la hora de los parámetros");
+DebeFallar(() => historial125.ObtenerHistorial(1, dia19.AddDays(1), dia19),
+    "La fecha inicial no puede ser posterior a la fecha final", "Rango invertido");
+Comprobar(historial125.ObtenerHistorial(1, DateTime.MinValue, DateTime.MaxValue).Count == 6 &&
+          historial125.ObtenerHistorial(1, desde: DateTime.MaxValue).Count == 0 && historial125.ObtenerHistorial(1, hasta: DateTime.MinValue).Count == 0,
+    "Las fechas extremas no producen desbordamientos");
+
+Console.WriteLine("127. Filtro por estado, combinación y consulta general");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(1, estado: EstadoAsignacion.Finalizada), 6, 4, 1, 5) &&
+          SonAsignaciones(historial125.ObtenerHistorial(1, estado: EstadoAsignacion.Activa), 2) &&
+          SonAsignaciones(historial125.ObtenerHistorial(1, estado: EstadoAsignacion.Programada), 3),
+    "Se filtra por estado del período");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(1, dia19, dia19, EstadoAsignacion.Finalizada), 4, 1) &&
+          historial125.ObtenerHistorial(2, dia19, dia19, EstadoAsignacion.Programada).Count == 0,
+    "Usuario, fechas y estado se combinan");
+Comprobar(SonAsignaciones(historial125.ObtenerHistorial(), 6, 4, 3, 2, 7, 1, 5, 8) &&
+          SonAsignaciones(historial125.ObtenerHistorial(null, dia19, dia19), 4, 3, 2, 7, 1),
+    "La consulta general incluye a todos los usuarios con el mismo orden y filtros");
+DebeFallar(() => historial125.ObtenerHistorial(1, estado: (EstadoAsignacion)9), "El estado seleccionado no es válido", "Estado no definido");
+DebeFallar(() => historial125.ObtenerHistorial(0, dia19.AddDays(1), dia19, (EstadoAsignacion)9), "El usuario seleccionado no es válido",
+    "Con todos los filtros inválidos, primero se valida el usuario");
+DebeFallar(() => historial125.ObtenerHistorial(1, dia19.AddDays(1), dia19, (EstadoAsignacion)9), "El estado seleccionado no es válido",
+    "Con estado y rango inválidos, se valida el estado antes que el rango");
+
+Console.WriteLine("128. Consulta individual y propiedad de la asignación");
+Comprobar(historial125.ObtenerEntrada(1, 1) == primera125, "La consulta individual devuelve la misma entrada que el historial");
+Comprobar(historial125.ObtenerEntrada(2, 7).NombreRutina == "Fuerza", "Cada usuario consulta sus propias asignaciones");
+foreach ((int usuario, int asignacion, string esperado, string caso) in new[] {
+    (1, 7, "La asignación seleccionada no existe.", "de otro usuario"),
+    (1, 99, "La asignación seleccionada no existe.", "inexistente"),
+    (1, 0, "La asignación seleccionada no es válida.", "con ID cero"),
+    (0, 1, "El usuario seleccionado no es válido.", "con usuario cero") })
+    Comprobar(MensajeDeError17(() => historial125.ObtenerEntrada(usuario, asignacion)) == esperado &&
+              MensajeDeError17(() => historial125.ObtenerEjercicios(usuario, asignacion)) == esperado,
+        $"Entrada y ejercicios de una asignación {caso} -> \"{esperado}\"");
+
+Console.WriteLine("129. Ejercicios de una asignación");
+IReadOnlyList<EjercicioRutina> ejercicios129 = historial125.ObtenerEjercicios(1, 1);
+Comprobar(ejercicios129.Select(e => (e.Dia, e.Orden, e.Nombre)).SequenceEqual(new[] {
+              (DiaSemana.Lunes, 1, "Sentadilla"), (DiaSemana.Lunes, 2, "Press de banca"), (DiaSemana.Jueves, 1, "Peso muerto") }),
+    "Los ejercicios se ordenan por día y orden");
+EjercicioRutina sentadilla129 = ejercicios129[0];
+Comprobar(sentadilla129.Id == 1 && sentadilla129.Series == 4 && sentadilla129.Repeticiones == 10 && sentadilla129.DescansoSegundos == 90 &&
+          sentadilla129.PesoRecomendadoKg == 40m && sentadilla129.Indicaciones == "Espalda recta" && sentadilla129.Descripcion == "Descripción",
+    "Se conservan las series, repeticiones, descanso, peso, indicaciones y descripción");
+bool soloLectura129;
+try { ((IList<EjercicioRutina>)ejercicios129).Add(sentadilla129); soloLectura129 = false; }
+catch (NotSupportedException) { soloLectura129 = true; }
+Comprobar(soloLectura129 && historial125.ObtenerEjercicios(1, 1).Count == 3 && entorno125.Rutinas.ObtenerRutinaPorId(1)!.Ejercicios.Count == 3,
+    "La colección de ejercicios no permite modificar la rutina");
+Comprobar(historial125.ObtenerEjercicios(1, 5).Count == 3, "Se consultan los ejercicios de una rutina eliminada");
+IReadOnlyList<EjercicioRutina> sinRutina129 = historial125.ObtenerEjercicios(1, 4);
+Comprobar(sinRutina129 != null && sinRutina129.Count == 0, "Si la rutina no existe se devuelve una colección vacía, nunca null");
+
+Console.WriteLine("130. Rutinas modificadas, eliminadas y referencias inexistentes");
+EntradaHistorialRutina Entrada130(int id) => historial125.ObtenerEntrada(1, id);
+Comprobar(!Entrada130(1).RutinaModificadaDespuesDeAsignar, "Una rutina sin fecha de modificación no se marca como modificada");
+Comprobar(!Entrada130(3).RutinaModificadaDespuesDeAsignar, "Una rutina modificada antes de la asignación no se marca");
+Comprobar(!Entrada130(6).RutinaModificadaDespuesDeAsignar, "Una modificación en el mismo instante de la asignación no se marca");
+Comprobar(Entrada130(2).RutinaModificadaDespuesDeAsignar, "Una rutina modificada después de la asignación se marca");
+Comprobar(Entrada130(5).EstadoRutina == EstadoRutina.Eliminada && Entrada130(5).NombreRutina == "Retirada" &&
+          !Entrada130(5).RutinaModificadaDespuesDeAsignar,
+    "Una rutina eliminada conserva su nombre y la eliminación no cuenta como modificación");
+EntradaHistorialRutina inexistente130 = Entrada130(4);
+Comprobar(inexistente130.NombreRutina == null && inexistente130.EstadoRutina == null && !inexistente130.RutinaModificadaDespuesDeAsignar &&
+          inexistente130.NombreEntrenador == null && inexistente130.IdRutina == 9 && inexistente130.IdEntrenador == 4,
+    "Una rutina y un entrenador inexistentes quedan en null y conservan sus identificadores");
+Comprobar(Entrada130(2).NombreEntrenador == "Mario Vega" && Entrada130(3).NombreEntrenador == "Sofía Mora",
+    "Se muestran el entrenador inactivo y el entrenador que cambió de tipo");
+Comprobar(historial125.ObtenerHistorial().Count == entorno125.Asignaciones.ObtenerAsignaciones().Count,
+    "Ninguna asignación queda oculta por referencias inexistentes");
+Comprobar(HistorialRutinasController.MensajeRutinaNoDisponible == "La información de la rutina de esta asignación no está disponible." &&
+          HistorialRutinasController.MensajeRutinaEliminada == "Esta rutina fue eliminada; se conserva para el historial." &&
+          HistorialRutinasController.MensajeRutinaModificada ==
+              "La rutina se modificó después de esta asignación; los ejercicios corresponden a su versión actual.",
+    "Mensajes para rutinas no disponibles, eliminadas y modificadas");
+
+Console.WriteLine("131. Mensajes, privacidad y reinicio");
+Comprobar(historial125.HayAsignaciones() && historial125.HayAsignaciones(1) && historial125.HayAsignaciones(3) &&
+          !historial125.HayAsignaciones(9) && !Entorno19(Path.Combine(carpeta19, "vacio")).Historial.HayAsignaciones(),
+    "HayAsignaciones distingue un historial vacío de una búsqueda sin coincidencias");
+Comprobar(historial125.HayAsignaciones(2) && historial125.ObtenerHistorial(2, estado: EstadoAsignacion.Programada).Count == 0,
+    "Historial con asignaciones pero sin coincidencias: corresponde MensajeSinCoincidencias");
+DebeFallar(() => historial125.HayAsignaciones(0), "El usuario seleccionado no es válido", "HayAsignaciones con usuario cero");
+Comprobar(HistorialRutinasController.MensajeSinHistorial == "No hay rutinas asignadas en el historial." &&
+          HistorialRutinasController.MensajeSinCoincidencias == "No hay rutinas asignadas que coincidan con los filtros seleccionados.",
+    "Los mensajes de historial vacío y búsqueda sin coincidencias son distintos");
+var propiedades131 = typeof(EntradaHistorialRutina).GetProperties();
+string[] sensibles131 = { "Contrasena", "Hash", "Salt", "Correo", "Telefono", "Identificacion" };
+Type[] modelos131 = { typeof(Entrenador), typeof(Usuario), typeof(Rutina), typeof(AsignacionRutina), typeof(EjercicioRutina) };
+Comprobar(propiedades131.Length == 14 && !propiedades131.Any(p => sensibles131.Any(s => p.Name.Contains(s, StringComparison.OrdinalIgnoreCase))) &&
+          !propiedades131.Any(p => modelos131.Contains(p.PropertyType) ||
+                                   (p.PropertyType != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(p.PropertyType))),
+    "La proyección no expone datos sensibles, modelos completos ni colecciones");
+Comprobar(Entorno19(carpeta125).Historial.ObtenerHistorial().SequenceEqual(historial125.ObtenerHistorial()),
+    "Después de reiniciar los controladores el historial es idéntico");
+
+Console.WriteLine("132. Respaldos y ausencia de escrituras");
+Comprobar(!historial125.DatosRecuperadosDelRespaldo, "Sin respaldos, el indicador combinado es false");
+foreach ((string archivo, Func<(HistorialRutinasController Historial, AsignacionRutinaController Asignaciones, RutinaController Rutinas,
+    EntrenadorController Entrenadores), bool> propio) in new (string, Func<(HistorialRutinasController, AsignacionRutinaController,
+    RutinaController, EntrenadorController), bool>)[] {
+    ("asignaciones_rutinas.json", e => e.Item2.DatosRecuperadosDelRespaldo && !e.Item3.DatosRecuperadosDelRespaldo && !e.Item4.DatosRecuperadosDelRespaldo),
+    ("rutinas.json", e => e.Item3.DatosRecuperadosDelRespaldo && !e.Item2.DatosRecuperadosDelRespaldo && !e.Item4.DatosRecuperadosDelRespaldo),
+    ("entrenadores.json", e => e.Item4.DatosRecuperadosDelRespaldo && !e.Item2.DatosRecuperadosDelRespaldo && !e.Item3.DatosRecuperadosDelRespaldo) })
+{
+    string ruta132 = Path.Combine(carpeta19, "respaldo-" + Path.GetFileNameWithoutExtension(archivo));
+    Sembrar19(ruta132);
+    File.WriteAllText(Path.Combine(ruta132, archivo), "[ dañado");
+    string estadoRespaldo132 = ArchivosRutinas19(ruta132);
+    var respaldo132 = Entorno19(ruta132);
+    Comprobar(propio(respaldo132) && respaldo132.Historial.DatosRecuperadosDelRespaldo &&
+              respaldo132.Historial.ObtenerHistorial().SequenceEqual(historial125.ObtenerHistorial()) &&
+              respaldo132.Historial.ObtenerEjercicios(1, 1).Count == 3 && ArchivosRutinas19(ruta132) == estadoRespaldo132,
+        $"Con {archivo} recuperado del respaldo se activa su indicador y el combinado, y las consultas funcionan sin escribir");
+}
+var bloqueado132 = Entorno19(Path.Combine(carpeta19, "respaldo-asignaciones_rutinas"));
+DebeFallarOperacion(() => bloqueado132.Asignaciones.AsignarRutina(1, 1, 1, hoy.AddDays(30), hoy.AddDays(40), 2, null),
+    "copia de respaldo", "Con asignaciones del respaldo la escritura sigue bloqueada");
+string carpetaAntigua132 = Path.Combine(carpeta19, "respaldo-antiguo");
+Sembrar19(carpetaAntigua132, rutinasRespaldo: Rutinas19());
+File.WriteAllText(Path.Combine(carpetaAntigua132, "rutinas.json"), "[ dañado");
+var antiguo132 = Entorno19(carpetaAntigua132).Historial;
+Comprobar(antiguo132.DatosRecuperadosDelRespaldo && !antiguo132.ObtenerEntrada(1, 2).RutinaModificadaDespuesDeAsignar,
+    "Con un respaldo antiguo, el indicador de modificación solo refleja las fechas disponibles en el respaldo");
+Rutina movilidad132 = entorno125.Rutinas.ObtenerRutinaPorId(3)!;
+Rutina retirada132 = entorno125.Rutinas.ObtenerRutinaPorId(4)!;
+Comprobar(ArchivosRutinas19(carpeta125) == estado125 && movilidad132.FechaModificacion == dia19.AddDays(2) &&
+          retirada132.FechaEliminacion == dia19.AddDays(4) && retirada132.Estado == EstadoRutina.Eliminada,
+    "Las consultas de las secciones 125 a 131 no modificaron archivos, respaldos, fechas de modificación ni rutinas");
+Comprobar(Archivos17(carpeta125) == "asignaciones_rutinas.json|asignaciones_rutinas.json.bak|entrenadores.json|entrenadores.json.bak|" +
+          "rutinas.json|rutinas.json.bak",
+    "Las consultas no crean archivos JSON adicionales, temporales ni notificaciones");
+Comprobar(entorno125.Asignaciones.AsignarRutina(1, 1, 1, hoy.AddDays(30), hoy.AddDays(40), 2, null).Id == 9,
+    "Las consultas no alteran el contador de identificadores de las asignaciones");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
