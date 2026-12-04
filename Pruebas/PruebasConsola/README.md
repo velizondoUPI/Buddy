@@ -26,10 +26,18 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 117–124 | 1.7.1 Registro y consulta del historial de visitas | 85 |
 | 125–132 | 1.7.2 Consulta del historial de rutinas | 59 |
 | 133–141 | 1.7.3 Registro y consulta de mediciones físicas | 135 |
-| **Total** | | **1324** |
+| 142–151 | 1.7.4 Seguimiento de cambios en los pesos de entrenamiento | 123 |
+| **Total** | | **1447** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 1323.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1446.
+
+Las secciones 142–151 siembran rutinas que repiten identificadores locales de ejercicios y el nombre
+"Press de banca", una rutina eliminada y asignaciones activas, finalizadas, programadas, ajenas, de una rutina
+inexistente y de un usuario nacido durante su asignación, porque `AsignarRutina` no acepta fechas pasadas.
+También siembran registros con fechas de registro controladas, porque `RegistrarPesoEntrenamiento` siempre usa
+la hora actual. La sección 146 renombra, elimina y vuelve a crear ejercicios con `ModificarRutina` y elimina
+lógicamente una rutina con `EliminarRutina`, siempre en carpetas temporales.
 
 Las secciones 133–141 siembran mediciones con fechas de registro controladas, porque `RegistrarMedicion`
 siempre usa la hora actual: una medición registrada después que las demás, pero medida antes, y dos
@@ -168,6 +176,18 @@ sus comprobaciones y resultados esperados no cambiaron.
   no se clasifica. Con mediciones del respaldo las consultas funcionan, pero el registro y la sincronización de
   notificaciones quedan bloqueados. Un archivo con identificadores repetidos o dos mediciones de un usuario en el
   mismo instante impide cargarlo aunque exista un respaldo válido. Concurrencia, zonas horarias y paginación pendientes.
+- Los pesos de entrenamiento (PBI 1.7.4) quedan listos para Blazor mediante `RegistroPesoEntrenamientoController`:
+  elegir una asignación del usuario y un ejercicio de su rutina (`HistorialRutinasController.ObtenerEjercicios`),
+  registrar cada grupo de series con `RegistrarPesoEntrenamiento`, consultar con `ObtenerRegistros` y mostrar la
+  tabla o gráfica con `ObtenerEvolucion`. Un ejercicio se identifica por su rutina y su ID local, nunca por su nombre;
+  el nombre guardado es el del momento del registro. Se admiten registros idénticos, por lo que la interfaz debe
+  deshabilitar el botón mientras se procesa, mostrar lo guardado y consultar el historial antes de repetir una
+  operación de resultado incierto; esto no garantiza idempotencia y un duplicado guardado todavía no se puede
+  corregir. No se registran pesos de rutinas eliminadas, de ejercicios que ya no están en la rutina ni fuera del
+  período de la asignación, y el registro se bloquea si las rutinas, las asignaciones o los propios registros
+  proceden de un respaldo. Sin libras, cargas negativas de ejercicios asistidos, estadísticas, récords ni catálogo
+  de ejercicios; la evolución entre rutinas distintas queda para el catálogo del proyecto #2. Concurrencia, zonas
+  horarias y paginación pendientes.
 - Si una prueba se interrumpe antes de terminar, su carpeta en `datos-prueba` no se borra.
   Con el proyecto dentro de OneDrive, `File.Replace` puede fallar de forma ocasional
   por un bloqueo del archivo; basta con volver a ejecutar.

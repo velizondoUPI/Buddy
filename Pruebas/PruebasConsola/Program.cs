@@ -4967,6 +4967,541 @@ Comprobar(entorno141.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotifica
 Comprobar(!File.Exists(Path.Combine(rutaReal, "mediciones_fisicas.json")),
     "Las pruebas no crean mediciones_fisicas.json en la carpeta real");
 
+// ===================== PBI 1.7.4 =====================
+// Las asignaciones se siembran con fechas pasadas, porque AsignarRutina no las acepta, y los registros con fechas de
+// registro controladas también se siembran, porque el registro siempre usa la hora actual.
+string carpeta21 = Path.Combine(carpeta, "pbi-1-7-4");
+DateTime dia21 = hoy.AddDays(-30);
+DateTime creacion21 = dia21.AddDays(-90);
+// El usuario 3 nació durante su asignación; el usuario 4 no está registrado.
+Usuario reciente21 = new(3, "Bebé Prueba", "bebep", dia21.AddDays(5), 4m, 0.55m, "bebe@correo.com");
+Usuario? Usuario21(int id) => id == 3 ? reciente21 : usuariosPrueba.GetValueOrDefault(id);
+EjercicioRutina Ejercicio21(int id, string nombre, DiaSemana dia, int orden, int series = 3, int repeticiones = 10, decimal? peso = null) =>
+    new(id, nombre, "Descripción", dia, orden, series, repeticiones, 60, peso, null);
+Rutina Rutina21(int id, string nombre, EstadoRutina estado, params EjercicioRutina[] ejercicios) =>
+    new(id, nombre, ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 60,
+        ejercicios.Select(e => e.Dia).Distinct().ToList(), ejercicios, 1, creacion21, estado, null, 0,
+        estado == EstadoRutina.Eliminada ? (DateTime?)dia21.AddDays(-25) : null);
+// Las rutinas 1 y 2 repiten identificadores locales y el nombre "Press de banca"; la 3 está eliminada.
+List<Rutina> Rutinas21() => new()
+{
+    Rutina21(1, "Fuerza A", EstadoRutina.Activa, Ejercicio21(1, "Sentadilla", DiaSemana.Lunes, 1, 4, 10, 40m),
+        Ejercicio21(2, "Press de banca", DiaSemana.Lunes, 2, 3, 12), Ejercicio21(3, "Peso muerto", DiaSemana.Jueves, 1, 3, 8, 60m)),
+    Rutina21(2, "Fuerza B", EstadoRutina.Activa, Ejercicio21(1, "Press de banca", DiaSemana.Martes, 1),
+        Ejercicio21(2, "Remo", DiaSemana.Martes, 2)),
+    Rutina21(3, "Retirada", EstadoRutina.Eliminada, Ejercicio21(1, "Plancha", DiaSemana.Viernes, 1))
+};
+// 1: activa; 2: finalizada; 3: de otro usuario; 4: programada; 5: de la rutina eliminada; 6: de una rutina inexistente;
+// 7: del usuario 3, iniciada antes de su nacimiento.
+List<AsignacionRutina> Asignaciones21() => new()
+{
+    new(1, 1, 1, 1, dia21, hoy.AddDays(2), 2, null, dia21.AddDays(-1)),
+    new(2, 1, 1, 2, dia21.AddDays(-20), dia21.AddDays(-5), 1, null, dia21.AddDays(-21)),
+    new(3, 2, 1, 1, dia21, hoy.AddDays(2), 2, null, dia21.AddDays(-1)),
+    new(4, 1, 1, 1, hoy.AddDays(3), hoy.AddDays(20), 2, null, dia21),
+    new(5, 1, 1, 3, dia21.AddDays(-40), dia21.AddDays(-30), 1, null, dia21.AddDays(-41)),
+    new(6, 1, 1, 9, dia21, hoy, 1, null, dia21.AddDays(-1)),
+    new(7, 3, 1, 1, dia21, hoy, 2, null, dia21.AddDays(-1))
+};
+// Cada archivo se guarda dos veces para que también exista su respaldo.
+void Sembrar21(string ruta)
+{
+    for (int i = 0; i < 2; i++)
+    {
+        new EntrenadorRepository(ruta).GuardarEntrenadores(Entrenadores19());
+        new RutinaRepository(ruta).GuardarRutinas(Rutinas21());
+        new AsignacionRutinaRepository(ruta).GuardarAsignaciones(Asignaciones21());
+    }
+}
+void SembrarRegistros21(string ruta, params RegistroPesoEntrenamiento[] lista)
+{
+    new RegistroPesoEntrenamientoRepository(ruta).GuardarRegistros(lista.ToList());
+    new RegistroPesoEntrenamientoRepository(ruta).GuardarRegistros(lista.ToList());
+}
+(RegistroPesoEntrenamientoController Pesos, RutinaController Rutinas, AsignacionRutinaController Asignaciones) Entorno21(string ruta)
+{
+    var entrenadores = new EntrenadorController(new EntrenadorRepository(ruta), usuariosFicticios);
+    var rutinas = new RutinaController(new RutinaRepository(ruta), entrenadores);
+    var asignaciones = new AsignacionRutinaController(new AsignacionRutinaRepository(ruta), Usuario21, entrenadores, rutinas);
+    rutinas.ConfigurarAsignaciones(asignaciones);
+    return (new RegistroPesoEntrenamientoController(new RegistroPesoEntrenamientoRepository(ruta), Usuario21, rutinas, asignaciones),
+        rutinas, asignaciones);
+}
+RegistroPesoEntrenamiento Modelo21(int id = 1, int usuario = 1, int asignacion = 1, int rutina = 1, int ejercicio = 1,
+    string nombre = "Sentadilla", DateTime? entrenamiento = null, DateTime? registro = null, decimal peso = 40m, int series = 3,
+    int repeticiones = 10) =>
+    new(id, usuario, asignacion, rutina, ejercicio, nombre, entrenamiento ?? dia21.AddHours(8), registro ?? dia21.AddHours(9),
+        peso, series, repeticiones);
+RegistroPesoEntrenamiento Registro21(int id, int usuario, int rutina, int ejercicio, DateTime fecha, DateTime? registro = null,
+    decimal peso = 40m, string nombre = "Sentadilla") =>
+    new(id, usuario, 1, rutina, ejercicio, nombre, fecha, registro ?? fecha.AddMinutes(30), peso, 3, 10);
+DatosPesoEntrenamiento Datos21(int ejercicio = 1, DateTime? fecha = null, decimal peso = 40m, int series = 3, int repeticiones = 10,
+    int asignacion = 1) => new(asignacion, ejercicio, fecha ?? dia21.AddDays(1).AddHours(8), peso, series, repeticiones);
+bool SonRegistros(IEnumerable<RegistroPesoEntrenamiento> lista, params int[] ids) => lista.Select(r => r.Id).SequenceEqual(ids);
+string Referencias21(string ruta) => string.Concat(new[] { "entrenadores.json", "rutinas.json", "asignaciones_rutinas.json" }
+    .SelectMany(n => new[] { n, n + ".bak" }).Select(n => Marca(Path.Combine(ruta, n))));
+string EstadoPesos21(string ruta) => ArchivosRutinas19(ruta) +
+    Marca(Path.Combine(ruta, "pesos_entrenamiento.json")) + Marca(Path.Combine(ruta, "pesos_entrenamiento.json.bak"));
+bool FueraDeRango21(Action accion)
+{
+    try { accion(); return false; }
+    catch (ArgumentOutOfRangeException) { return true; }
+}
+
+Console.WriteLine("142. Modelo RegistroPesoEntrenamiento (PBI 1.7.4)");
+DateTime entrenamiento142 = dia21.AddDays(1).AddHours(7);
+DateTime registro142 = dia21.AddDays(3).AddHours(20);
+var completo142 = new RegistroPesoEntrenamiento(5, 2, 3, 4, 6, "Sentadilla", entrenamiento142, registro142, 62.5m, 4, 8);
+Comprobar(completo142.Id == 5 && completo142.IdUsuario == 2 && completo142.IdAsignacionRutina == 3 && completo142.IdRutina == 4 &&
+          completo142.IdEjercicioRutina == 6 && completo142.NombreEjercicio == "Sentadilla" && completo142.PesoKg == 62.5m &&
+          completo142.Series == 4 && completo142.Repeticiones == 8,
+    "Un registro conserva sus identificadores, el nombre del ejercicio, el peso, las series y las repeticiones");
+Comprobar(completo142.FechaEntrenamiento == entrenamiento142 && completo142.FechaRegistro == registro142 &&
+          Modelo21(entrenamiento: entrenamiento142, registro: entrenamiento142).FechaRegistro == entrenamiento142,
+    "La fecha del entrenamiento y la de registro se conservan por separado y con su hora, y pueden coincidir");
+Comprobar(Modelo21(nombre: "  Sentadilla  ").NombreEjercicio == "Sentadilla",
+    "El nombre del ejercicio se guarda sin espacios al inicio ni al final");
+Comprobar(FueraDeRango21(() => Modelo21(id: 0)) && FueraDeRango21(() => Modelo21(id: -1)),
+    "Un registro con ID cero o negativo lanza ArgumentOutOfRangeException");
+foreach ((string dato142, Func<int, RegistroPesoEntrenamiento> crear142, string mensaje142) in
+    new (string, Func<int, RegistroPesoEntrenamiento>, string)[] {
+    ("el usuario", v => Modelo21(usuario: v), "El registro debe pertenecer a un usuario."),
+    ("la asignación", v => Modelo21(asignacion: v), "El registro debe pertenecer a una asignación de rutina."),
+    ("la rutina", v => Modelo21(rutina: v), "El registro debe pertenecer a una rutina."),
+    ("el ejercicio", v => Modelo21(ejercicio: v), "El registro debe pertenecer a un ejercicio de la rutina.") })
+    Comprobar(MensajeDeError17(() => crear142(0)) == mensaje142 && MensajeDeError17(() => crear142(-1)) == mensaje142,
+        $"Se rechazan cero y los negativos como identificador de {dato142}");
+Comprobar(new string[] { null!, "", "   " }.All(n => MensajeDeError17(() => Modelo21(nombre: n)) == "El nombre del ejercicio es obligatorio."),
+    "El nombre del ejercicio es obligatorio");
+string nombre142 = new string('a', 100);
+Comprobar(Modelo21(nombre: nombre142).NombreEjercicio == nombre142 && Modelo21(nombre: $"  {nombre142}  ").NombreEjercicio == nombre142 &&
+          MensajeDeError17(() => Modelo21(nombre: nombre142 + "a")) == "El nombre del ejercicio no puede superar 100 caracteres.",
+    "El nombre histórico admite 100 caracteres sin contar los espacios extremos y rechaza 101");
+Comprobar(RegistroPesoEntrenamiento.LongitudMaximaNombreEjercicio == RutinaController.LongitudMaximaNombreEjercicio,
+    "El límite del nombre histórico coincide con el permitido al crear o modificar rutinas");
+Comprobar(Modelo21(peso: 0m).PesoKg == 0m && Modelo21(peso: 0.01m).PesoKg == 0.01m && Modelo21(peso: 1000m).PesoKg == 1000m,
+    "El peso admite 0 (sin carga externa adicional), 0.01 y 1000");
+Comprobar(new[] { -0.01m, -1m, 1000.01m }.All(v => MensajeDeError17(() => Modelo21(peso: v)) == "El peso debe estar entre 0 y 1000 kg."),
+    "El peso rechaza los negativos y 1000.01");
+Comprobar(MensajeDeError17(() => Modelo21(peso: 40.125m)) == "El peso admite como máximo 2 decimales." &&
+          MensajeDeError17(() => Modelo21(peso: 0.001m)) == "El peso admite como máximo 2 decimales." &&
+          Modelo21(peso: 40.25m).PesoKg == 40.25m && Modelo21(peso: 40.500m).PesoKg == 40.5m,
+    "El peso admite dos decimales significativos y rechaza más en lugar de redondearlos");
+Comprobar(Modelo21(series: 1).Series == 1 && Modelo21(series: 50).Series == 50 &&
+          new[] { 0, -1, 51 }.All(v => MensajeDeError17(() => Modelo21(series: v)) == "Las series deben estar entre 1 y 50."),
+    "Las series admiten de 1 a 50 y rechazan 0, los negativos y 51");
+Comprobar(Modelo21(repeticiones: 1).Repeticiones == 1 && Modelo21(repeticiones: 500).Repeticiones == 500 &&
+          new[] { 0, -1, 501 }.All(v => MensajeDeError17(() => Modelo21(repeticiones: v)) == "Las repeticiones deben estar entre 1 y 500."),
+    "Las repeticiones admiten de 1 a 500 y rechazan 0, los negativos y 501");
+DebeFallar(() => Modelo21(entrenamiento: default(DateTime)), "La fecha del entrenamiento es obligatoria", "Registro con fecha de entrenamiento vacía");
+DebeFallar(() => Modelo21(registro: default(DateTime)), "La fecha de registro es obligatoria", "Registro con fecha de registro vacía");
+DebeFallar(() => Modelo21(entrenamiento: dia21.AddHours(9), registro: dia21.AddHours(9).AddTicks(-1)),
+    "no puede ser posterior a su fecha de registro", "Fecha de entrenamiento posterior a la de registro");
+DateTime futuro142 = DateTime.Now.AddYears(1);
+Comprobar(Modelo21(entrenamiento: futuro142, registro: futuro142).FechaEntrenamiento == futuro142,
+    "El constructor no depende del reloj: acepta fechas futuras para poder validar los datos cargados");
+Comprobar(RegistroPesoEntrenamiento.PesoMaximoKg == 1000m && RegistroPesoEntrenamiento.DecimalesMaximos == 2 &&
+          RegistroPesoEntrenamiento.SeriesMaximas == 50 && RegistroPesoEntrenamiento.RepeticionesMaximas == 500 &&
+          RegistroPesoEntrenamiento.LongitudMaximaNombreEjercicio == 100,
+    "Las constantes públicas exponen los límites aprobados para la interfaz");
+using (System.Text.Json.JsonDocument json142 = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(completo142)))
+    Comprobar(json142.RootElement.EnumerateObject().Select(p => p.Name).SequenceEqual(new[] { "Id", "IdUsuario", "IdAsignacionRutina",
+        "IdRutina", "IdEjercicioRutina", "NombreEjercicio", "FechaEntrenamiento", "FechaRegistro", "PesoKg", "Series", "Repeticiones" }),
+        "El JSON contiene exactamente las once propiedades aprobadas, sin datos calculados");
+
+Console.WriteLine("143. Registro de pesos y validación del contexto");
+string carpeta143 = Path.Combine(carpeta21, "registro");
+Sembrar21(carpeta143);
+string referencias143 = Referencias21(carpeta143);
+var entorno143 = Entorno21(carpeta143);
+var pesos143 = entorno143.Pesos;
+var repositorio143 = new RegistroPesoEntrenamientoRepository(carpeta143);
+Comprobar(LanzaNulo18(() => new RegistroPesoEntrenamientoController(null!, Usuario21, entorno143.Rutinas, entorno143.Asignaciones)) &&
+          LanzaNulo18(() => new RegistroPesoEntrenamientoController(repositorio143, null!, entorno143.Rutinas, entorno143.Asignaciones)) &&
+          LanzaNulo18(() => new RegistroPesoEntrenamientoController(repositorio143, Usuario21, null!, entorno143.Asignaciones)) &&
+          LanzaNulo18(() => new RegistroPesoEntrenamientoController(repositorio143, Usuario21, entorno143.Rutinas, null!)),
+    "El constructor rechaza cada una de las cuatro dependencias nulas");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(null, Datos21())) == "Debe seleccionar un usuario." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(0, Datos21())) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(-1, Datos21())) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(99, Datos21())) == "El usuario seleccionado no existe.",
+    "Se rechazan el usuario sin seleccionar, cero, negativo o inexistente");
+Comprobar(LanzaNulo18(() => pesos143.RegistrarPesoEntrenamiento(1, null!)), "Los datos nulos lanzan ArgumentNullException");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 0))) == "La asignación seleccionada no es válida." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: -1))) == "La asignación seleccionada no es válida.",
+    "Se rechaza la asignación cero o negativa");
+string inexistente143 = MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 99)));
+Comprobar(inexistente143 == "La asignación seleccionada no existe." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 3))) == inexistente143,
+    "Una asignación de otro usuario recibe el mismo mensaje que una inexistente");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 6))) == "La rutina de la asignación no está disponible.",
+    "Se rechaza una asignación cuya rutina no existe");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 5, fecha: dia21.AddDays(-35)))) ==
+          "La rutina de la asignación fue eliminada y no admite nuevos registros.",
+    "Se rechaza un registro tardío de una rutina eliminada, aunque la fecha corresponda a su asignación");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 0))) == "El ejercicio seleccionado no es válido." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 4))) ==
+          "El ejercicio seleccionado no pertenece a la rutina asignada.",
+    "Se rechazan el ejercicio cero y uno que no pertenece a la rutina");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 3, asignacion: 2, fecha: dia21.AddDays(-10)))) ==
+          "El ejercicio seleccionado no pertenece a la rutina asignada.",
+    "El ejercicio 3 de la rutina 1 no existe en la rutina 2 de la asignación: los identificadores son locales");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 4, fecha: DateTime.Now.AddMinutes(-1))))
+          .StartsWith("La fecha del entrenamiento debe estar dentro del período de la asignación"),
+    "Una asignación programada no admite registros, porque el entrenamiento no puede ser futuro");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(peso: -1m))) == "El peso debe estar entre 0 y 1000 kg." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(peso: 40.125m))) == "El peso admite como máximo 2 decimales." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(series: 0))) == "Las series deben estar entre 1 y 50." &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(repeticiones: 501))) == "Las repeticiones deben estar entre 1 y 500.",
+    "El registro aplica las reglas del modelo sin duplicarlas");
+Comprobar(Archivos17(carpeta143) == "asignaciones_rutinas.json|asignaciones_rutinas.json.bak|entrenadores.json|entrenadores.json.bak|" +
+          "rutinas.json|rutinas.json.bak" && !pesos143.HayRegistros(),
+    "Los registros rechazados no quedan en memoria ni crean archivos");
+DateTime antes143 = DateTime.Now;
+RegistroPesoEntrenamiento primero143 = pesos143.RegistrarPesoEntrenamiento(1, Datos21(peso: 55.5m, series: 2, repeticiones: 6));
+DateTime despues143 = DateTime.Now;
+Comprobar(primero143.Id == 1 && primero143.IdUsuario == 1 && primero143.IdAsignacionRutina == 1 && primero143.IdRutina == 1 &&
+          primero143.IdEjercicioRutina == 1 && primero143.NombreEjercicio == "Sentadilla",
+    "Los rechazos no consumen identificadores, y la rutina y el nombre del ejercicio se obtienen del sistema");
+Comprobar(primero143.FechaEntrenamiento == dia21.AddDays(1).AddHours(8) && primero143.FechaRegistro >= antes143 &&
+          primero143.FechaRegistro <= despues143 && primero143.FechaRegistro != primero143.FechaEntrenamiento,
+    "La fecha de registro es la hora actual y se conserva separada de la fecha del entrenamiento");
+EjercicioRutina prescrito143 = entorno143.Rutinas.ObtenerRutinaPorId(1)!.Ejercicios.First(e => e.Id == 1);
+Comprobar(primero143.PesoKg == 55.5m && primero143.Series == 2 && primero143.Repeticiones == 6 &&
+          prescrito143.PesoRecomendadoKg == 40m && prescrito143.Series == 4 && prescrito143.Repeticiones == 10,
+    "Se guardan los valores realizados, distintos de los prescritos, sin copiarlos ni modificar la rutina");
+DateTime noJueves143 = dia21.AddDays(1).DayOfWeek == DayOfWeek.Thursday ? dia21.AddDays(2) : dia21.AddDays(1);
+RegistroPesoEntrenamiento pesoMuerto143 = pesos143.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 3, fecha: noJueves143.AddHours(18)));
+Comprobar(pesoMuerto143.NombreEjercicio == "Peso muerto" && pesoMuerto143.FechaEntrenamiento.DayOfWeek != DayOfWeek.Thursday,
+    "Un ejercicio prescrito para el jueves puede registrarse otro día de la semana");
+RegistroPesoEntrenamiento otraRutina143 = pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 2, fecha: dia21.AddDays(-10)));
+Comprobar(otraRutina143.IdEjercicioRutina == primero143.IdEjercicioRutina && otraRutina143.IdRutina == 2 &&
+          otraRutina143.NombreEjercicio == "Press de banca" && primero143.NombreEjercicio == "Sentadilla",
+    "El mismo identificador local en rutinas distintas corresponde a ejercicios distintos");
+Comprobar(pesos143.RegistrarPesoEntrenamiento(2, Datos21(asignacion: 3)).IdUsuario == 2,
+    "Otro usuario registra en su propia asignación de la misma rutina");
+
+Console.WriteLine("144. Fechas del entrenamiento y vigencia de la asignación");
+DebeFallar(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(fecha: DateTime.Now.AddMinutes(5))), "no puede ser futura", "Entrenamiento futuro");
+DebeFallar(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(fecha: default(DateTime))), "La fecha del entrenamiento es obligatoria",
+    "Entrenamiento con fecha vacía");
+string periodo144 = $"La fecha del entrenamiento debe estar dentro del período de la asignación ({Fecha15(dia21)} al {Fecha15(hoy.AddDays(2))}).";
+Comprobar(pesos143.RegistrarPesoEntrenamiento(1, Datos21(fecha: dia21)).FechaEntrenamiento == dia21 &&
+          MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(fecha: dia21.AddTicks(-1)))) == periodo144,
+    "El primer día de la asignación se admite desde las 00:00 y el instante anterior se rechaza indicando el período");
+DateTime fin144 = dia21.AddDays(-5);
+RegistroPesoEntrenamiento tardio144 = pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 2, fecha: fin144.AddDays(1).AddTicks(-1)));
+Comprobar(tardio144.IdAsignacionRutina == 2 && entorno143.Asignaciones.ObtenerAsignacionPorId(2)!.Estado == EstadoAsignacion.Finalizada,
+    "Se admite un registro tardío de una asignación finalizada, hasta el último instante de su último día");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 2, fecha: fin144.AddDays(1))))
+          .StartsWith("La fecha del entrenamiento debe estar dentro del período de la asignación"),
+    "El día siguiente al final de la asignación se rechaza");
+Comprobar(MensajeDeError17(() => pesos143.RegistrarPesoEntrenamiento(3, Datos21(asignacion: 7, fecha: dia21.AddDays(5).AddTicks(-1)))) ==
+          "La fecha del entrenamiento no puede ser anterior a la fecha de nacimiento del usuario.",
+    "Se rechaza un entrenamiento anterior al nacimiento, aunque esté dentro de la asignación");
+Comprobar(pesos143.RegistrarPesoEntrenamiento(3, Datos21(asignacion: 7, fecha: dia21.AddDays(5))).IdUsuario == 3,
+    "Se admite un entrenamiento el mismo día del nacimiento");
+DateTime ahora144 = DateTime.Now;
+Comprobar(pesos143.RegistrarPesoEntrenamiento(1, Datos21(fecha: ahora144)).FechaEntrenamiento == ahora144,
+    "Se admite un entrenamiento en el instante actual");
+
+Console.WriteLine("145. Grupos de series y registros idénticos");
+string carpeta145 = Path.Combine(carpeta21, "granularidad");
+Sembrar21(carpeta145);
+var pesos145 = Entorno21(carpeta145).Pesos;
+DateTime sesion145 = dia21.AddDays(2).AddHours(18);
+List<RegistroPesoEntrenamiento> grupos145 = new[] { (40m, 12), (50m, 10), (60m, 8) }
+    .Select(g => pesos145.RegistrarPesoEntrenamiento(1, Datos21(fecha: sesion145, peso: g.Item1, series: 1, repeticiones: g.Item2))).ToList();
+Comprobar(SonRegistros(grupos145, 1, 2, 3) &&
+          grupos145.Select(r => (r.PesoKg, r.Repeticiones)).SequenceEqual(new[] { (40m, 12), (50m, 10), (60m, 8) }) &&
+          grupos145.All(r => r.FechaEntrenamiento == sesion145 && r.IdEjercicioRutina == 1 && r.Series == 1),
+    "Un ejercicio admite varios grupos de series con cargas y repeticiones distintas en el mismo entrenamiento");
+RegistroPesoEntrenamiento igual145 = pesos145.RegistrarPesoEntrenamiento(1, Datos21(fecha: sesion145));
+RegistroPesoEntrenamiento repetido145 = pesos145.RegistrarPesoEntrenamiento(1, Datos21(fecha: sesion145));
+Comprobar(igual145.Id == 4 && repetido145.Id == 5 && (igual145.FechaEntrenamiento, igual145.PesoKg, igual145.Series, igual145.Repeticiones) ==
+          (repetido145.FechaEntrenamiento, repetido145.PesoKg, repetido145.Series, repetido145.Repeticiones),
+    "Dos registros idénticos, con la misma fecha y hora, se admiten como grupos legítimos con identificadores distintos");
+Comprobar(new[] { 2, 3 }.Select(e => pesos145.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: e, fecha: sesion145)).NombreEjercicio)
+          .SequenceEqual(new[] { "Press de banca", "Peso muerto" }) && pesos145.ObtenerRegistros(1, desde: sesion145, hasta: sesion145).Count == 7,
+    "Un mismo entrenamiento admite registros de varios ejercicios");
+RegistroPesoEntrenamiento sinCarga145 = pesos145.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 2, fecha: sesion145, peso: 0m));
+Comprobar(sinCarga145.PesoKg == 0m && usuariosPrueba[1].PesoKg == 60m,
+    "Un peso de cero se registra como ausencia de carga externa, sin sumar el peso corporal del usuario");
+Comprobar(SonRegistros(pesos145.ObtenerEvolucion(1, 1, 1), 1, 2, 3, 4, 5),
+    "La evolución conserva todos los grupos del entrenamiento, incluidos los idénticos, sin agruparlos");
+
+Console.WriteLine("146. Conservación del historial ante cambios en las rutinas");
+string carpeta146 = Path.Combine(carpeta21, "historico");
+Sembrar21(carpeta146);
+var entorno146 = Entorno21(carpeta146);
+var pesos146 = entorno146.Pesos;
+RegistroPesoEntrenamiento sentadilla146 = pesos146.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 1));
+RegistroPesoEntrenamiento press146 = pesos146.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 2));
+RegistroPesoEntrenamiento pressOtraRutina146 = pesos146.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 2, fecha: dia21.AddDays(-10)));
+Comprobar(press146.NombreEjercicio == pressOtraRutina146.NombreEjercicio && SonRegistros(pesos146.ObtenerEvolucion(1, 1, 2), press146.Id) &&
+          SonRegistros(pesos146.ObtenerEvolucion(1, 2, 1), pressOtraRutina146.Id),
+    "Dos ejercicios con el mismo nombre en rutinas distintas mantienen historiales separados");
+// Se renombra el ejercicio 1, se elimina el 2 y se vuelve a crear "Press de banca" como ejercicio nuevo.
+entorno146.Rutinas.ModificarRutina(1, 1, "Fuerza A", ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 60,
+    new[] { DiaSemana.Lunes, DiaSemana.Jueves }, new List<DatosEjercicio> {
+        new("Sentadilla profunda", "Descripción", DiaSemana.Lunes, 1, 4, 10, 60, 40m, null, 1),
+        new("Press de banca", "Descripción", DiaSemana.Lunes, 2, 3, 12, 60, null, null),
+        new("Peso muerto", "Descripción", DiaSemana.Jueves, 1, 3, 8, 60, 60m, null, 3) });
+Comprobar(entorno146.Rutinas.ObtenerRutinaPorId(1)!.Ejercicios.Select(e => (e.Id, e.Nombre)).OrderBy(e => e.Id)
+          .SequenceEqual(new[] { (1, "Sentadilla profunda"), (3, "Peso muerto"), (4, "Press de banca") }),
+    "Preparación: la rutina renombra el ejercicio 1, elimina el 2 y crea de nuevo \"Press de banca\" con el ID 4");
+RegistroPesoEntrenamiento renombrado146 = pesos146.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 1, fecha: dia21.AddDays(2)));
+Comprobar(renombrado146.NombreEjercicio == "Sentadilla profunda" && pesos146.ObtenerRegistro(1, sentadilla146.Id).NombreEjercicio == "Sentadilla" &&
+          SonRegistros(pesos146.ObtenerEvolucion(1, 1, 1), sentadilla146.Id, renombrado146.Id),
+    "Al renombrar un ejercicio se conserva el nombre registrado y su historial continúa con el mismo ID");
+Comprobar(SonRegistros(pesos146.ObtenerRegistros(1, 1, 2), press146.Id) && pesos146.ObtenerRegistro(1, press146.Id).NombreEjercicio == "Press de banca" &&
+          MensajeDeError17(() => pesos146.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 2))) ==
+          "El ejercicio seleccionado no pertenece a la rutina asignada.",
+    "Un ejercicio eliminado conserva su historial, pero ya no admite nuevos registros");
+RegistroPesoEntrenamiento recreado146 = pesos146.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 4, fecha: dia21.AddDays(2)));
+Comprobar(recreado146.NombreEjercicio == "Press de banca" && SonRegistros(pesos146.ObtenerEvolucion(1, 1, 4), recreado146.Id) &&
+          SonRegistros(pesos146.ObtenerEvolucion(1, 1, 2), press146.Id),
+    "Un ejercicio eliminado y vuelto a crear con otro ID tiene un historial separado, aunque conserve el nombre");
+entorno146.Rutinas.EliminarRutina(2, 1);
+Comprobar(entorno146.Rutinas.ObtenerRutinaPorId(2)!.Estado == EstadoRutina.Eliminada &&
+          SonRegistros(pesos146.ObtenerRegistros(1, 2), pressOtraRutina146.Id) &&
+          pesos146.ObtenerRegistro(1, pressOtraRutina146.Id).NombreEjercicio == "Press de banca" &&
+          pesos146.ObtenerUltimoRegistro(1, 2, 1)?.Id == pressOtraRutina146.Id,
+    "Una rutina eliminada lógicamente conserva su historial de pesos");
+Comprobar(MensajeDeError17(() => pesos146.RegistrarPesoEntrenamiento(1, Datos21(asignacion: 2, fecha: dia21.AddDays(-10)))) ==
+          "La rutina de la asignación fue eliminada y no admite nuevos registros.",
+    "Una rutina eliminada no admite nuevos registros, aunque el entrenamiento sea anterior a su eliminación");
+var reinicio146 = Entorno21(carpeta146).Pesos;
+Comprobar(reinicio146.ObtenerRegistro(1, sentadilla146.Id).NombreEjercicio == "Sentadilla" &&
+          reinicio146.ObtenerRegistro(1, press146.Id).NombreEjercicio == "Press de banca" &&
+          reinicio146.ObtenerRegistro(1, renombrado146.Id).NombreEjercicio == "Sentadilla profunda" && reinicio146.ObtenerRegistros(1).Count == 5,
+    "Después de reiniciar, cada registro conserva el nombre que tenía el ejercicio al registrarse");
+
+Console.WriteLine("147. Historial de pesos y filtros");
+string carpeta147 = Path.Combine(carpeta21, "consultas");
+Sembrar21(carpeta147);
+DateTime dia147 = dia21.AddDays(2);
+// La 3 se entrenó al inicio del día, pero se registró después que todas; la 2, la 4, la 8 y la 10 comparten fecha y hora
+// (la 4 es de otro usuario, la 8 de otro ejercicio y la 10 es idéntica a la 2); la 5 es del último instante del día y
+// la 6 del primero del siguiente; la 7 usa el mismo ID local en la rutina 2; la 9 es de un usuario no registrado.
+SembrarRegistros21(carpeta147,
+    Registro21(1, 1, 1, 1, dia147.AddHours(8)),
+    Registro21(2, 1, 1, 1, dia147.AddHours(18), peso: 45m),
+    Registro21(3, 1, 1, 1, dia147, dia147.AddDays(3)),
+    Registro21(4, 2, 1, 1, dia147.AddHours(18)),
+    Registro21(5, 1, 1, 1, dia147.AddDays(1).AddTicks(-1)),
+    Registro21(6, 1, 1, 1, dia147.AddDays(1)),
+    Registro21(7, 1, 2, 1, dia147.AddHours(10), nombre: "Press de banca"),
+    Registro21(8, 1, 1, 2, dia147.AddHours(18), nombre: "Press de banca"),
+    Registro21(9, 4, 1, 1, dia147.AddDays(-1)),
+    Registro21(10, 1, 1, 1, dia147.AddHours(18), peso: 45m));
+string estado147 = EstadoPesos21(carpeta147);
+var pesos147 = Entorno21(carpeta147).Pesos;
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(1), 6, 5, 10, 8, 2, 7, 1, 3),
+    "El historial va de la fecha de entrenamiento más reciente a la más antigua, incluidas horas distintas del mismo día");
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(1).Where(r => r.FechaEntrenamiento == dia147.AddHours(18)), 10, 8, 2),
+    "Con la misma fecha y hora de entrenamiento se desempata por ID descendente");
+Comprobar(pesos147.ObtenerRegistros(1).Last().Id == 3 &&
+          pesos147.ObtenerRegistros().Where(r => r.Id != 3).All(r => r.FechaRegistro < pesos147.ObtenerRegistro(1, 3).FechaRegistro),
+    "El orden usa la fecha del entrenamiento, no la de registro");
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(2), 4) && SonRegistros(pesos147.ObtenerRegistros(4), 9) &&
+          pesos147.ObtenerRegistros(3).Count == 0 && pesos147.ObtenerRegistros().Count == 10,
+    "Se filtra por usuario, incluido uno que ya no está registrado, y sin usuario se obtienen todos");
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(1, 2), 7) && SonRegistros(pesos147.ObtenerRegistros(idRutina: 1), 6, 5, 10, 8, 4, 2, 1, 3, 9),
+    "Se filtra por rutina, con o sin usuario");
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(1, 1, 1), 6, 5, 10, 2, 1, 3) && SonRegistros(pesos147.ObtenerRegistros(1, 1, 2), 8) &&
+          SonRegistros(pesos147.ObtenerRegistros(1, 2, 1), 7),
+    "Se filtra por ejercicio dentro de su rutina, sin mezclar el mismo ID local ni el mismo nombre de otras rutinas");
+Comprobar(MensajeDeError17(() => pesos147.ObtenerRegistros(1, idEjercicioRutina: 1)) == "Debe seleccionar la rutina del ejercicio.",
+    "Filtrar por ejercicio sin indicar su rutina se rechaza");
+Comprobar(MensajeDeError17(() => pesos147.ObtenerRegistros(0)) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => pesos147.ObtenerRegistros(-1)) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => pesos147.ObtenerRegistros(1, 0)) == "La rutina seleccionada no es válida." &&
+          MensajeDeError17(() => pesos147.ObtenerRegistros(1, 1, 0)) == "El ejercicio seleccionado no es válido.",
+    "Se rechazan los identificadores cero o negativos");
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(1, desde: dia147, hasta: dia147), 5, 10, 8, 2, 7, 1, 3),
+    "Un rango de un solo día incluye desde las 00:00 hasta el último instante");
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(1, desde: dia147.AddHours(23), hasta: dia147.AddHours(1)), 5, 10, 8, 2, 7, 1, 3),
+    "Se ignoran las horas de los límites, sin considerar invertido un rango del mismo día");
+Comprobar(SonRegistros(pesos147.ObtenerRegistros(1, desde: dia147.AddDays(1)), 6) && SonRegistros(pesos147.ObtenerRegistros(1, hasta: dia147.AddDays(-1))) &&
+          SonRegistros(pesos147.ObtenerRegistros(idRutina: 1, hasta: dia147.AddDays(-1)), 9),
+    "Los límites inicial y final funcionan por separado");
+Comprobar(pesos147.ObtenerRegistros(1, desde: dia147.AddDays(3)).Count == 0,
+    "Se filtra por la fecha del entrenamiento, no por la de registro");
+Comprobar(MensajeDeError17(() => pesos147.ObtenerRegistros(1, desde: dia147.AddDays(1), hasta: dia147)) ==
+          "La fecha inicial no puede ser posterior a la fecha final.",
+    "Se rechaza un rango invertido");
+Comprobar(pesos147.ObtenerRegistros(desde: DateTime.MinValue, hasta: DateTime.MaxValue).Count == 10 &&
+          pesos147.ObtenerRegistros(1, 1, 1, DateTime.MaxValue, DateTime.MaxValue).Count == 0 &&
+          pesos147.ObtenerEvolucion(1, 1, 1, DateTime.MinValue, DateTime.MinValue).Count == 0,
+    "Las fechas extremas no producen desbordamientos");
+pesos147.ObtenerRegistros(1).Clear();
+pesos147.ObtenerEvolucion(1, 1, 1).Clear();
+Comprobar(pesos147.ObtenerRegistros(1).Count == 8 && pesos147.ObtenerEvolucion(1, 1, 1).Count == 6 &&
+          !ReferenceEquals(pesos147.ObtenerRegistros(), pesos147.ObtenerRegistros()),
+    "Cada consulta devuelve una colección nueva e independiente");
+
+Console.WriteLine("148. Consulta individual, último registro, evolución y mensajes");
+RegistroPesoEntrenamiento individual148 = pesos147.ObtenerRegistro(1, 2);
+Comprobar(individual148.IdRutina == 1 && individual148.IdEjercicioRutina == 1 && individual148.PesoKg == 45m &&
+          individual148.FechaEntrenamiento == dia147.AddHours(18) && individual148.NombreEjercicio == "Sentadilla",
+    "La consulta individual devuelve todos los datos del registro del usuario");
+string ajeno148 = MensajeDeError17(() => pesos147.ObtenerRegistro(1, 4));
+Comprobar(ajeno148 == "El registro seleccionado no existe." && MensajeDeError17(() => pesos147.ObtenerRegistro(1, 99)) == ajeno148,
+    "Un registro de otro usuario recibe el mismo mensaje que uno inexistente");
+Comprobar(MensajeDeError17(() => pesos147.ObtenerRegistro(0, 1)) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => pesos147.ObtenerRegistro(1, 0)) == "El registro seleccionado no es válido." &&
+          MensajeDeError17(() => pesos147.ObtenerRegistro(1, -1)) == "El registro seleccionado no es válido.",
+    "La consulta individual rechaza identificadores cero o negativos");
+Comprobar(pesos147.ObtenerRegistro(4, 9).IdUsuario == 4, "Se consulta el registro de un usuario que ya no está registrado");
+Comprobar(pesos147.ObtenerUltimoRegistro(1, 1, 1)?.Id == 6 && pesos147.ObtenerUltimoRegistro(1, 2, 1)?.Id == 7 &&
+          pesos147.ObtenerUltimoRegistro(1, 1, 3) == null && pesos147.ObtenerUltimoRegistro(3, 1, 1) == null,
+    "El último registro usa el orden del historial por ejercicio y es null si no hay registros");
+Comprobar(MensajeDeError17(() => pesos147.ObtenerUltimoRegistro(0, 1, 1)) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => pesos147.ObtenerUltimoRegistro(1, 0, 1)) == "La rutina seleccionada no es válida." &&
+          MensajeDeError17(() => pesos147.ObtenerUltimoRegistro(1, 1, 0)) == "El ejercicio seleccionado no es válido.",
+    "El último registro exige los tres identificadores positivos");
+Comprobar(SonRegistros(pesos147.ObtenerEvolucion(1, 1, 1), 3, 1, 2, 10, 5, 6),
+    "La evolución va en orden cronológico ascendente y desempata por ID ascendente");
+Comprobar(pesos147.ObtenerEvolucion(1, 1, 1).Count(r => r.FechaEntrenamiento.Date == dia147) == 5 &&
+          pesos147.ObtenerRegistro(1, 10).PesoKg == pesos147.ObtenerRegistro(1, 2).PesoKg,
+    "La evolución devuelve todos los registros del día, sin agruparlos ni eliminar los idénticos");
+Comprobar(SonRegistros(pesos147.ObtenerEvolucion(1, 1, 1, dia147, dia147), 3, 1, 2, 10, 5) && SonRegistros(pesos147.ObtenerEvolucion(1, 2, 1), 7) &&
+          MensajeDeError17(() => pesos147.ObtenerEvolucion(1, 1, 1, dia147.AddDays(1), dia147)) ==
+          "La fecha inicial no puede ser posterior a la fecha final.",
+    "La evolución aplica los filtros de fechas y no mezcla ejercicios de otras rutinas");
+Comprobar(MensajeDeError17(() => pesos147.ObtenerEvolucion(0, 1, 1)) == "El usuario seleccionado no es válido." &&
+          MensajeDeError17(() => pesos147.ObtenerEvolucion(1, 0, 1)) == "La rutina seleccionada no es válida." &&
+          MensajeDeError17(() => pesos147.ObtenerEvolucion(1, 1, 0)) == "El ejercicio seleccionado no es válido.",
+    "La evolución exige los tres identificadores positivos");
+Comprobar(pesos147.HayRegistros() && pesos147.HayRegistros(1) && pesos147.HayRegistros(4) && !pesos147.HayRegistros(3) &&
+          MensajeDeError17(() => pesos147.HayRegistros(0)) == "El usuario seleccionado no es válido.",
+    "HayRegistros distingue los usuarios con y sin registros");
+string Mensaje148(int usuario, DateTime desde) => pesos147.ObtenerRegistros(usuario, desde: desde).Count > 0 ? "" :
+    pesos147.HayRegistros(usuario) ? RegistroPesoEntrenamientoController.MensajeSinCoincidencias : RegistroPesoEntrenamientoController.MensajeSinRegistros;
+Comprobar(Mensaje148(3, dia147) == "No hay pesos de entrenamiento registrados." &&
+          Mensaje148(1, hoy) == "No hay pesos de entrenamiento que coincidan con los filtros seleccionados.",
+    "Los mensajes distinguen un historial vacío de una búsqueda sin coincidencias");
+
+Console.WriteLine("149. Persistencia, registros inválidos e identificadores repetidos");
+string carpeta149 = Path.Combine(carpeta21, "persistencia");
+Sembrar21(carpeta149);
+var pesos149 = Entorno21(carpeta149).Pesos;
+RegistroPesoEntrenamiento guardado149 = pesos149.RegistrarPesoEntrenamiento(1, Datos21(peso: 42.25m));
+pesos149.RegistrarPesoEntrenamiento(1, Datos21(ejercicio: 2, peso: 0m));
+var reinicio149 = Entorno21(carpeta149).Pesos;
+RegistroPesoEntrenamiento recuperado149 = reinicio149.ObtenerRegistro(1, 1);
+Comprobar(!reinicio149.DatosRecuperadosDelRespaldo && reinicio149.ObtenerRegistros().Count == 2 && recuperado149.PesoKg == 42.25m &&
+          recuperado149.NombreEjercicio == "Sentadilla" && recuperado149.FechaEntrenamiento == guardado149.FechaEntrenamiento &&
+          recuperado149.FechaRegistro == guardado149.FechaRegistro && reinicio149.ObtenerRegistro(1, 2).PesoKg == 0m,
+    "Después de reiniciar se recuperan los registros con sus valores, nombres y fechas");
+Comprobar(reinicio149.RegistrarPesoEntrenamiento(1, Datos21()).Id == 3, "Después de reiniciar, el contador continúa desde el ID más alto");
+string json149 = File.ReadAllText(Path.Combine(carpeta149, "pesos_entrenamiento.json"));
+Comprobar(json149.Contains("\"IdEjercicioRutina\": 1") && json149.Contains("\"NombreEjercicio\": \"Sentadilla\"") &&
+          json149.Contains("\"PesoKg\": 42.25"),
+    "pesos_entrenamiento.json guarda el ID local del ejercicio, el nombre histórico y el peso exacto");
+string repetidos149 = Path.Combine(carpeta149, "repetidos");
+SembrarRegistros21(repetidos149, Registro21(1, 1, 1, 1, dia21.AddHours(8)), Registro21(1, 2, 1, 1, dia21.AddHours(9)));
+string marca149 = Marca(Path.Combine(repetidos149, "pesos_entrenamiento.json"));
+DebeFallarOperacion(() => Entorno21(repetidos149), "identificadores repetidos", "Un archivo con identificadores repetidos");
+Comprobar(Marca(Path.Combine(repetidos149, "pesos_entrenamiento.json")) == marca149,
+    "Los identificadores repetidos no provocan una recuperación ni una escritura automática");
+string respaldoRepetido149 = Path.Combine(carpeta149, "respaldo-repetido");
+SembrarRegistros21(respaldoRepetido149, Registro21(1, 1, 1, 1, dia21.AddHours(8)), Registro21(1, 1, 1, 1, dia21.AddHours(9)));
+File.WriteAllText(Path.Combine(respaldoRepetido149, "pesos_entrenamiento.json"), "[ dañado");
+DebeFallarOperacion(() => Entorno21(respaldoRepetido149), "identificadores repetidos", "Un respaldo con identificadores repetidos");
+RegistroPesoEntrenamiento base149 = Registro21(1, 1, 1, 1, dia21.AddHours(8));
+string Iso149(DateTime fecha) => System.Text.Json.JsonSerializer.Serialize(fecha);
+string fechaBase149 = $"\"FechaEntrenamiento\": {Iso149(base149.FechaEntrenamiento)}";
+foreach ((string caso149, string original149, string invalido149) in new[] {
+    ("series en cero", "\"Series\": 3", "\"Series\": 0"),
+    ("repeticiones superiores al máximo", "\"Repeticiones\": 10", "\"Repeticiones\": 501"),
+    ("peso negativo", "\"PesoKg\": 40,", "\"PesoKg\": -1,"),
+    ("peso superior al máximo", "\"PesoKg\": 40,", "\"PesoKg\": 1000.01,"),
+    ("peso con tres decimales", "\"PesoKg\": 40,", "\"PesoKg\": 40.125,"),
+    ("nombre vacío", "\"NombreEjercicio\": \"Sentadilla\"", "\"NombreEjercicio\": \"  \""),
+    ("nombre de 101 caracteres", "\"NombreEjercicio\": \"Sentadilla\"", $"\"NombreEjercicio\": \"{new string('a', 101)}\""),
+    ("asignación en cero", "\"IdAsignacionRutina\": 1", "\"IdAsignacionRutina\": 0"),
+    ("rutina en cero", "\"IdRutina\": 1", "\"IdRutina\": 0"),
+    ("ejercicio en cero", "\"IdEjercicioRutina\": 1", "\"IdEjercicioRutina\": 0"),
+    ("fecha de entrenamiento vacía", fechaBase149, $"\"FechaEntrenamiento\": {Iso149(default)}"),
+    ("entrenamiento posterior al registro", fechaBase149, $"\"FechaEntrenamiento\": {Iso149(base149.FechaRegistro.AddTicks(1))}") })
+{
+    string ruta149 = Path.Combine(carpeta149, "invalido-" + caso149.Replace(' ', '-'));
+    SembrarRegistros21(ruta149, base149);
+    string archivo149 = Path.Combine(ruta149, "pesos_entrenamiento.json");
+    string valido149 = File.ReadAllText(archivo149);
+    File.WriteAllText(archivo149, valido149.Replace(original149, invalido149));
+    var invalidos149 = Entorno21(ruta149).Pesos;
+    Comprobar(valido149.Contains(original149) && File.ReadAllText(archivo149) != valido149 && invalidos149.DatosRecuperadosDelRespaldo &&
+              SonRegistros(invalidos149.ObtenerRegistros(), 1),
+        $"Un registro con {caso149} en el JSON se rechaza al cargarlo y se consulta el respaldo");
+}
+
+Console.WriteLine("150. Fallos de almacenamiento, respaldos y ausencia de escrituras");
+string carpeta150 = Path.Combine(carpeta21, "fallos");
+Sembrar21(carpeta150);
+SembrarRegistros21(carpeta150, Registro21(1, 2, 1, 1, dia21.AddHours(8)));
+string rutaJson150 = Path.Combine(carpeta150, "pesos_entrenamiento.json");
+var pesos150 = Entorno21(carpeta150).Pesos;
+string estado150 = EstadoPesos21(carpeta150);
+DatosPesoEntrenamiento datos150 = Datos21();
+bool fallo150 = false;
+ConArchivoBloqueado16(rutaJson150, () => fallo150 = FallaAlmacenamiento18(() => pesos150.RegistrarPesoEntrenamiento(1, datos150)));
+Comprobar(fallo150 && !pesos150.HayRegistros(1) && pesos150.ObtenerRegistros().Count == 1 && EstadoPesos21(carpeta150) == estado150,
+    "Si falla el guardado, el registro no queda en memoria, el archivo no cambia y no quedan temporales");
+Comprobar(pesos150.RegistrarPesoEntrenamiento(1, datos150).Id == 2 && Entorno21(carpeta150).Pesos.ObtenerRegistros(1).Count == 1,
+    "El reintento tras un fallo confirmado usa el identificador no consumido y se guarda una sola vez");
+string carpetaRespaldo150 = Path.Combine(carpeta21, "respaldo");
+Sembrar21(carpetaRespaldo150);
+SembrarRegistros21(carpetaRespaldo150, Registro21(1, 1, 1, 1, dia21.AddHours(8)), Registro21(2, 1, 1, 1, dia21.AddDays(1).AddHours(8)),
+    Registro21(3, 2, 1, 1, dia21.AddHours(9)));
+File.WriteAllText(Path.Combine(carpetaRespaldo150, "pesos_entrenamiento.json"), "[ dañado");
+string estadoRespaldo150 = EstadoPesos21(carpetaRespaldo150);
+var respaldo150 = Entorno21(carpetaRespaldo150).Pesos;
+Comprobar(respaldo150.DatosRecuperadosDelRespaldo && SonRegistros(respaldo150.ObtenerRegistros(1), 2, 1) &&
+          respaldo150.ObtenerRegistro(2, 3).Id == 3 && SonRegistros(respaldo150.ObtenerEvolucion(1, 1, 1), 1, 2) &&
+          respaldo150.ObtenerUltimoRegistro(1, 1, 1)?.Id == 2 && respaldo150.HayRegistros(2),
+    "Con registros válidos del respaldo funcionan el historial, la evolución y las consultas individuales");
+DebeFallarOperacion(() => respaldo150.RegistrarPesoEntrenamiento(1, Datos21()), "copia de respaldo",
+    "Con registros propios del respaldo el registro está bloqueado");
+Comprobar(respaldo150.ObtenerRegistros().Count == 3 && EstadoPesos21(carpetaRespaldo150) == estadoRespaldo150,
+    "El registro bloqueado no cambia la memoria, el archivo principal ni el respaldo");
+foreach ((string archivo150, string datosDependencia150, string mensaje150) in new[] {
+    ("rutinas.json", "las rutinas", "Las rutinas se recuperaron desde una copia de respaldo"),
+    ("asignaciones_rutinas.json", "las asignaciones", "Las asignaciones de rutinas se recuperaron desde una copia de respaldo") })
+{
+    string ruta150 = Path.Combine(carpeta21, "dependencia-" + archivo150);
+    Sembrar21(ruta150);
+    SembrarRegistros21(ruta150, Registro21(1, 1, 1, 1, dia21.AddHours(8)));
+    File.WriteAllText(Path.Combine(ruta150, archivo150), "[ dañado");
+    string estadoDependencia150 = EstadoPesos21(ruta150);
+    var entornoDependencia150 = Entorno21(ruta150);
+    Comprobar(entornoDependencia150.Rutinas.DatosRecuperadosDelRespaldo == (archivo150 == "rutinas.json") &&
+              entornoDependencia150.Asignaciones.DatosRecuperadosDelRespaldo == (archivo150 != "rutinas.json") &&
+              !entornoDependencia150.Pesos.DatosRecuperadosDelRespaldo,
+        $"Preparación: solo {datosDependencia150} proceden del respaldo");
+    DebeFallarOperacion(() => entornoDependencia150.Pesos.RegistrarPesoEntrenamiento(1, Datos21()), mensaje150,
+        $"Si {datosDependencia150} proceden del respaldo, el registro se bloquea");
+    Comprobar(SonRegistros(entornoDependencia150.Pesos.ObtenerRegistros(1), 1) &&
+              entornoDependencia150.Pesos.ObtenerUltimoRegistro(1, 1, 1)?.Id == 1 && EstadoPesos21(ruta150) == estadoDependencia150,
+        $"Con {datosDependencia150} del respaldo las consultas funcionan y no se escribe ningún archivo");
+}
+Comprobar(!pesos147.DatosRecuperadosDelRespaldo, "Sin respaldos, el indicador es false");
+Comprobar(EstadoPesos21(carpeta147) == estado147 && Archivos17(carpeta147) == "asignaciones_rutinas.json|asignaciones_rutinas.json.bak|" +
+          "entrenadores.json|entrenadores.json.bak|pesos_entrenamiento.json|pesos_entrenamiento.json.bak|rutinas.json|rutinas.json.bak",
+    "Las consultas de las secciones 147 y 148 no modificaron archivos, respaldos ni fechas, ni crearon otros archivos");
+Comprobar(pesos147.RegistrarPesoEntrenamiento(1, Datos21()).Id == 11, "Las consultas no alteran el contador de identificadores");
+
+Console.WriteLine("151. Compatibilidad con los módulos existentes");
+Comprobar(Referencias21(carpeta143) == referencias143,
+    "Registrar pesos no modifica las rutinas, las asignaciones ni los entrenadores, ni sus respaldos");
+Comprobar(Archivos17(carpeta143) == "asignaciones_rutinas.json|asignaciones_rutinas.json.bak|entrenadores.json|entrenadores.json.bak|" +
+          "pesos_entrenamiento.json|pesos_entrenamiento.json.bak|rutinas.json|rutinas.json.bak",
+    "Registrar pesos no genera notificaciones, metas, insignias ni otros archivos");
+Comprobar(!File.Exists(Path.Combine(rutaReal, "pesos_entrenamiento.json")),
+    "Las pruebas no crean pesos_entrenamiento.json en la carpeta real");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
