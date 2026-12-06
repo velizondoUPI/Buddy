@@ -28,10 +28,15 @@ Son temporales: se reemplazarán por la metodología de pruebas que se defina en
 | 133–141 | 1.7.3 Registro y consulta de mediciones físicas | 135 |
 | 142–151 | 1.7.4 Seguimiento de cambios en los pesos de entrenamiento | 123 |
 | 152–160 | 1.8.1 Estadísticas de progreso físico | 65 |
-| **Total** | | **1512** |
+| 161–163 | Etapa 2: aislamiento, registro y persistencia de usuarios | 18 |
+| **Total** | | **1530** |
 
 La sección 35 incluye una comprobación que lee una copia temporal del
-`rutinas.json` real; si ese archivo no existe, se omite y el total es 1511.
+`rutinas.json` real; si ese archivo no existe, se omite y el total es 1529.
+
+Las secciones 161–163 usan `UsuarioController` con usuarios ficticios en una carpeta única de `%TEMP%`, fuera de
+OneDrive. Antes de escribir comprueban que la carpeta no sea la real y que el repositorio la utilice. De los datos
+reales solo leen los nombres y las huellas de los archivos, para confirmar que no cambian.
 
 Las secciones 152–160 siembran el ejemplo aprobado de mediciones opcionales (peso 85, 83, 82 y 81 kg con cintura
 ausente, 92, 90 y ausente), con IDs que no siguen el orden cronológico, dos mediciones del mismo día, una registrada
@@ -208,7 +213,7 @@ sus comprobaciones y resultados esperados no cambiaron.
 - El orden de las consultas de rutinas y clases usa la cultura del equipo
   (`CurrentCultureIgnoreCase`); las pruebas usan nombres cuyo orden no depende de ella.
 
-No hay comprobaciones de usuarios (PBI 1.1.x).
+Las comprobaciones de usuarios (PBI 1.1.x) cubren lo principal; las validaciones campo por campo se harán con MSTest.
 
 ## Cómo ejecutarlas
 
@@ -227,9 +232,12 @@ El código de salida es 0 solo si todas pasan.
 - Cada ejecución crea una carpeta nueva en `bin\...\datos-prueba\<guid>` y la borra al terminar.
   La carpeta `bin` está excluida de Git.
 - Nunca escriben en `%LocalAppData%\Buddy`.
-- **Excepción de solo lectura:** la sección 10 lee los usuarios reales,
-  porque `UsuarioController` no tiene un constructor que reciba otra carpeta.
-  No los modifica. Si no hay usuarios reales, esas 3 comprobaciones se omiten.
+- Las secciones 161–163 crean su carpeta en `%TEMP%\BuddyPruebas-<guid>` y borran solo esa carpeta. Si la ejecución
+  se interrumpe, puede quedar sin borrar; contiene únicamente datos ficticios.
+- **Excepciones de solo lectura:** la sección 10 lee los usuarios reales y la sección 35 copia el `rutinas.json` real
+  a la carpeta de prueba. No modifican los originales. Si no hay usuarios reales, se omiten 3 comprobaciones de la sección 10.
+- Las futuras pruebas de MSTest deberán ser completamente independientes de los datos reales: no los leerán ni los
+  copiarán, y usarán siempre los constructores que reciben un repositorio con una carpeta temporal.
 
 ## Origen
 

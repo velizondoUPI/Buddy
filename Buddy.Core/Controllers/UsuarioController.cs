@@ -24,12 +24,35 @@ namespace Buddy.Controllers
         private ICuentasRegistradas? cuentasExternas;
 
         /// <summary>
-        /// Inicializa el controlador, carga los usuarios almacenados
-        /// y determina el siguiente identificador disponible.
+        /// Inicializa el controlador con el repositorio predeterminado,
+        /// que utiliza la carpeta de datos de Buddy.
         /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando no es posible recuperar los usuarios almacenados.
+        /// </exception>
         public UsuarioController()
+            : this(new UsuarioRepository())
         {
-            repositorio = new UsuarioRepository();
+        }
+
+        /// <summary>
+        /// Inicializa el controlador con el repositorio indicado,
+        /// carga los usuarios almacenados y determina
+        /// el siguiente identificador disponible.
+        /// </summary>
+        /// <param name="repositorio">
+        /// Repositorio utilizado para cargar y guardar los usuarios.
+        /// </param>
+        /// <exception cref="ArgumentNullException">
+        /// Se produce cuando el repositorio es nulo.
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Se produce cuando no es posible recuperar los usuarios almacenados.
+        /// </exception>
+        public UsuarioController(UsuarioRepository repositorio)
+        {
+            this.repositorio = repositorio
+                ?? throw new ArgumentNullException(nameof(repositorio));
 
             
             usuarios = repositorio.CargarUsuarios();

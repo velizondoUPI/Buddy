@@ -29,12 +29,16 @@ namespace Buddy.Data
 
         /// <summary>
         /// Inicializa el repositorio de usuarios, crea la carpeta
-        /// de almacenamiento local si no existe y establece
+        /// de almacenamiento si no existe y establece
         /// la ruta del archivo usuarios.json.
         /// </summary>
-        public UsuarioRepository()
+        /// <param name="carpetaDatos">
+        /// Ruta opcional de la carpeta donde se almacenarán los datos.
+        /// Si es null, se utiliza la ubicación predeterminada de Buddy.
+        /// </param>
+        public UsuarioRepository(string? carpetaDatos = null)
         {
-            string carpetaDatos = Path.Combine(
+            carpetaDatos ??= Path.Combine(
                 Environment.GetFolderPath(
                     Environment.SpecialFolder.LocalApplicationData),
                 "Buddy"

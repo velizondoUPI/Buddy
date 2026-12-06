@@ -5774,6 +5774,167 @@ Comprobar(mediciones152.RegistrarMedicion(1, new DatosMedicion(dia22.AddDays(8).
 Comprobar(!File.Exists(Path.Combine(rutaReal, "estadisticas_progreso.json")) && !File.Exists(Path.Combine(rutaReal, "mediciones_fisicas.json")),
     "Las pruebas no crean estadisticas_progreso.json ni mediciones en la carpeta real");
 
+// ===================== Etapa 2: UsuarioController con carpeta independiente =====================
+// Datos ficticios en una carpeta única de %TEMP%. Los datos reales solo se leen para comparar sus huellas.
+string carpeta23 = Path.Combine(Path.GetTempPath(), "BuddyPruebas-" + Guid.NewGuid().ToString("N"));
+string carpetaReal23 = Path.GetFullPath(rutaReal) + Path.DirectorySeparatorChar;
+DateTime nacimiento23 = new(1995, 1, 1);
+string EstadoReal23() => string.Join("|", Directory.GetFiles(rutaReal).Order(StringComparer.Ordinal)
+    .Select(ruta => Path.GetFileName(ruta) + ":" + Huella(ruta)));
+UsuarioRepository NuevoUsuarioRepository23(string ruta)
+{
+    // Barreras de seguridad: si algo falla, la ejecución se detiene antes de escribir.
+    if ((Path.GetFullPath(ruta) + Path.DirectorySeparatorChar).StartsWith(carpetaReal23, StringComparison.OrdinalIgnoreCase))
+        throw new InvalidOperationException("Las pruebas de usuarios no pueden utilizar la carpeta real.");
+    var repositorio = new UsuarioRepository(ruta);
+    if (!Directory.Exists(ruta))
+        throw new InvalidOperationException("UsuarioRepository no está utilizando la carpeta indicada.");
+    return repositorio;
+}
+UsuarioController NuevoUsuarioController23(string ruta) => new(NuevoUsuarioRepository23(ruta));
+Usuario RegistrarUsuario23(UsuarioController c, string nombreUsuario, string correo, string nombre = "Persona Ficticia") =>
+    c.RegistrarUsuario(nombre, nombreUsuario, nacimiento23, 60m, 1.65m, correo);
+string estadoReal23 = EstadoReal23();
+
+Console.WriteLine("161. Aislamiento de los datos de usuarios (etapa 2)");
+Comprobar(!(carpeta23 + Path.DirectorySeparatorChar).StartsWith(carpetaReal23, StringComparison.OrdinalIgnoreCase),
+    "La carpeta temporal de usuarios no es la carpeta real");
+Comprobar(LanzaNulo18(() => new UsuarioController(null!)), "El constructor rechaza un repositorio nulo");
+{
+    // Arrange
+    string carpetaA = Path.Combine(carpeta23, "aislamiento-a");
+    string carpetaB = Path.Combine(carpeta23, "aislamiento-b");
+    var controladorA = NuevoUsuarioController23(carpetaA);
+    var controladorB = NuevoUsuarioController23(carpetaB);
+    Comprobar(controladorA.ObtenerUsuarios().Count == 0 && Directory.GetFiles(carpetaA).Length == 0,
+        "Una carpeta nueva comienza sin usuarios y sin archivos");
+
+    // Act
+    RegistrarUsuario23(controladorA, "ficticio.a", "a@ejemplo.com");
+
+    // Assert
+    Comprobar(Directory.GetFiles(carpetaA).Select(Path.GetFileName).SequenceEqual(new[] { "usuarios.json" }),
+        "El primer registro crea únicamente usuarios.json en la carpeta indicada");
+    Comprobar(controladorB.ObtenerUsuarios().Count == 0 && Directory.GetFiles(carpetaB).Length == 0 &&
+              NuevoUsuarioController23(carpetaB).ObtenerUsuarios().Count == 0,
+        "Dos carpetas distintas no comparten usuarios");
+}
+
+Console.WriteLine("162. Registro y actualización de usuarios");
+{
+    // Arrange
+    var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "registro"));
+
+    // Act
+    Usuario registrado = RegistrarUsuario23(controladorUsuarios, "  ficticia.uno  ", "  uno@ejemplo.com  ", "  Persona Uno  ");
+
+    // Assert
+    Comprobar(registrado.Id == 1 && registrado.Nombre == "Persona Uno" && registrado.NombreUsuario == "ficticia.uno" &&
+              registrado.CorreoElectronico == "uno@ejemplo.com",
+        "El registro asigna el ID 1 y elimina los espacios sobrantes");
+}
+{
+    // Arrange
+    var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "duplicados"));
+    RegistrarUsuario23(controladorUsuarios, "ficticia.uno", "uno@ejemplo.com");
+
+    // Act y Assert
+    DebeFallar(() => RegistrarUsuario23(controladorUsuarios, "FICTICIA.UNO", "otro@ejemplo.com"),
+        "nombre de usuario ya está registrado", "Nombre de usuario duplicado, sin distinguir mayúsculas");
+    DebeFallar(() => RegistrarUsuario23(controladorUsuarios, "otro", "UNO@EJEMPLO.COM"),
+        "correo electrónico ya está registrado", "Correo duplicado, sin distinguir mayúsculas");
+}
+{
+    // Arrange
+    var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "externas"));
+    controladorUsuarios.ConfigurarCuentasExternas(new UsuariosFicticios(("entrenador.ficticio", "entrenador@ejemplo.com")));
+
+    // Act y Assert
+    DebeFallar(() => RegistrarUsuario23(controladorUsuarios, "entrenador.ficticio", "nuevo@ejemplo.com"),
+        "nombre de usuario ya está registrado", "Un usuario no puede usar el nombre de una cuenta externa");
+}
+{
+    // Arrange
+    var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "actualizacion"));
+    RegistrarUsuario23(controladorUsuarios, "ficticia.uno", "uno@ejemplo.com");
+    RegistrarUsuario23(controladorUsuarios, "ficticio.dos", "dos@ejemplo.com");
+
+    // Act
+    controladorUsuarios.ActualizarUsuario(1, "Nombre Nuevo", "ficticia.uno", nacimiento23, 62.5m, 1.66m, "nuevo@ejemplo.com");
+
+    // Assert
+    List<Usuario> usuarios = controladorUsuarios.ObtenerUsuarios();
+    Comprobar(usuarios.Select(u => u.Id).SequenceEqual(new[] { 1, 2 }) && usuarios[0].Nombre == "Nombre Nuevo" &&
+              usuarios[0].PesoKg == 62.5m && usuarios[0].AlturaMetros == 1.66m && usuarios[0].CorreoElectronico == "nuevo@ejemplo.com" &&
+              usuarios[1].NombreUsuario == "ficticio.dos",
+        "La actualización cambia solo al usuario indicado y conserva su ID");
+    DebeFallar(() => controladorUsuarios.ActualizarUsuario(99, "Nadie", "nadie", nacimiento23, 60m, 1.65m, "nadie@ejemplo.com"),
+        "El usuario no existe", "No se puede actualizar un usuario inexistente");
+}
+
+Console.WriteLine("163. Persistencia, fallos de guardado y respaldo de usuarios");
+{
+    // Arrange
+    string carpetaReinicio = Path.Combine(carpeta23, "reinicio");
+    var original = NuevoUsuarioController23(carpetaReinicio);
+    RegistrarUsuario23(original, "ficticia.uno", "uno@ejemplo.com");
+    original.ActualizarUsuario(1, "Nombre Guardado", "ficticia.uno", nacimiento23, 61m, 1.65m, "uno@ejemplo.com");
+
+    // Act
+    var reiniciado = NuevoUsuarioController23(carpetaReinicio);
+
+    // Assert
+    Comprobar(reiniciado.ObtenerUsuarios().Single().Nombre == "Nombre Guardado" &&
+              RegistrarUsuario23(reiniciado, "ficticio.dos", "dos@ejemplo.com").Id == 2,
+        "Al reiniciar se conservan los usuarios y continúa la numeración");
+}
+{
+    // Arrange
+    string carpetaFallo = Path.Combine(carpeta23, "fallo");
+    string archivoFallo = Path.Combine(carpetaFallo, "usuarios.json");
+    var controladorUsuarios = NuevoUsuarioController23(carpetaFallo);
+    RegistrarUsuario23(controladorUsuarios, "ficticia.uno", "uno@ejemplo.com");
+    string huellaAntes = Huella(archivoFallo);
+    bool fallaRegistro = false, fallaActualizacion = false;
+
+    // Act
+    ConArchivoBloqueado16(archivoFallo, () =>
+    {
+        fallaRegistro = FallaAlmacenamiento18(() => RegistrarUsuario23(controladorUsuarios, "ficticio.dos", "dos@ejemplo.com"));
+        fallaActualizacion = FallaAlmacenamiento18(() => controladorUsuarios.ActualizarUsuario(
+            1, "No Guardado", "ficticia.uno", nacimiento23, 60m, 1.65m, "uno@ejemplo.com"));
+    });
+
+    // Assert
+    Comprobar(fallaRegistro && fallaActualizacion && Huella(archivoFallo) == huellaAntes &&
+              controladorUsuarios.ObtenerUsuarios().Single().Nombre == "Persona Ficticia",
+        "Si falla el guardado, la memoria y el archivo conservan los datos anteriores");
+    Comprobar(RegistrarUsuario23(controladorUsuarios, "ficticio.dos", "dos@ejemplo.com").Id == 2,
+        "Un registro fallido no consume el identificador");
+}
+{
+    // Arrange: el segundo guardado crea el respaldo con el primer usuario.
+    string carpetaRespaldo = Path.Combine(carpeta23, "respaldo");
+    var original = NuevoUsuarioController23(carpetaRespaldo);
+    RegistrarUsuario23(original, "ficticia.uno", "uno@ejemplo.com");
+    RegistrarUsuario23(original, "ficticio.dos", "dos@ejemplo.com");
+    File.WriteAllText(Path.Combine(carpetaRespaldo, "usuarios.json"), "[ dañado");
+
+    // Act
+    UsuarioRepository repositorioRespaldo = NuevoUsuarioRepository23(carpetaRespaldo);
+    var recuperado = new UsuarioController(repositorioRespaldo);
+
+    // Assert
+    Comprobar(repositorioRespaldo.DatosRecuperadosDelRespaldo && recuperado.ObtenerUsuarios().Single().NombreUsuario == "ficticia.uno",
+        "Con el archivo principal dañado se recuperan los usuarios del respaldo");
+    DebeFallarOperacion(() => RegistrarUsuario23(recuperado, "ficticio.tres", "tres@ejemplo.com"),
+        "copia de respaldo", "Con datos del respaldo se bloquea el registro");
+    Comprobar(recuperado.ObtenerUsuarios().Count == 1, "El registro bloqueado no queda en memoria");
+}
+Directory.Delete(carpeta23, recursive: true);
+Comprobar(!Directory.Exists(carpeta23) && EstadoReal23() == estadoReal23,
+    "Se elimina la carpeta temporal y los archivos reales conservan sus nombres y huellas");
+
 Directory.Delete(carpeta, recursive: true);
 
 Console.WriteLine();
