@@ -1,4 +1,5 @@
 ﻿using Buddy.Controllers;
+using Buddy.Data;
 using Buddy.Models;
 
 namespace Buddy.Tests.Infraestructura;
@@ -10,9 +11,21 @@ namespace Buddy.Tests.Infraestructura;
 public static class DatosFicticios
 {
     /// <summary>
-    /// Fecha de nacimiento válida para los usuarios ficticios.
+    /// Fecha de nacimiento válida para los usuarios y entrenadores ficticios.
     /// </summary>
     public static DateTime Nacimiento { get; } = new(1995, 1, 1);
+
+    /// <summary>
+    /// Contraseña válida de los entrenadores ficticios.
+    /// </summary>
+    public const string Contrasena = "Ficticia123";
+
+    // El hash usa 600 000 iteraciones: se calcula una sola vez por ejecución
+    // y lo comparten los entrenadores guardados directamente en el repositorio.
+    private static readonly Lazy<(string Hash, string Sal)> credenciales =
+        new(() => ServicioContrasenas.GenerarHash(Contrasena));
+
+    // ===================== Usuarios =====================
 
     /// <summary>
     /// Registra un usuario ficticio con datos válidos, salvo los que se indiquen.
@@ -41,4 +54,150 @@ public static class DatosFicticios
         decimal pesoKg = 60m,
         decimal alturaMetros = 1.65m) =>
         controlador.ActualizarUsuario(id, nombre, nombreUsuario, Nacimiento, pesoKg, alturaMetros, correo);
+
+    // ===================== Entrenadores =====================
+
+    /// <summary>
+    /// Registra un entrenador ficticio mediante el controlador, con datos válidos salvo los que se indiquen.
+    /// Calcula el hash de la contraseña, por lo que solo debe usarse en pruebas del registro.
+    /// </summary>
+    /// <returns>El entrenador registrado.</returns>
+    public static Entrenador RegistrarEntrenador(
+        EntrenadorController controlador,
+        string identificacion = "1-1111-1111",
+        string nombreUsuario = "entrenador.uno",
+        string correo = "entrenador.uno@ejemplo.com",
+        string telefono = "8888-1234",
+        string nombre = "Entrenador",
+        string primerApellido = "Ficticio",
+        DateTime? fechaNacimiento = null,
+        string contrasena = Contrasena,
+        string? confirmacion = null,
+        TipoEntrenador? tipo = TipoEntrenador.EntrenadorPersonal,
+        EspecialidadEntrenador? especialidad = EspecialidadEntrenador.EntrenamientoFuerza,
+        int aniosExperiencia = 3) =>
+        controlador.RegistrarEntrenador(
+            identificacion, nombre, primerApellido, segundoApellido: null, fechaNacimiento ?? Nacimiento,
+            correo, nombreUsuario, telefono, contrasena, confirmacion ?? contrasena,
+            tipo, especialidad, certificaciones: null, aniosExperiencia);
+
+    /// <summary>
+    /// Actualiza un entrenador con datos válidos, salvo los que se indiquen.
+    /// </summary>
+    /// <returns>El entrenador actualizado.</returns>
+    public static Entrenador ActualizarEntrenador(
+        EntrenadorController controlador,
+        int id,
+        string nombreUsuario = "entrenador.uno",
+        string correo = "entrenador.uno@ejemplo.com",
+        string telefono = "8888-1234",
+        string nombre = "Entrenador",
+        TipoEntrenador? tipo = TipoEntrenador.EntrenadorPersonal,
+        int aniosExperiencia = 3) =>
+        controlador.ActualizarEntrenador(
+            id, nombre, "Ficticio", segundoApellido: null, Nacimiento, correo, nombreUsuario, telefono,
+            tipo, EspecialidadEntrenador.EntrenamientoFuerza, certificaciones: null, aniosExperiencia);
+
+    /// <summary>
+    /// Crea un entrenador ficticio sin pasar por el registro, para preparar escenarios
+    /// (por ejemplo, cuentas inactivas). Sus datos de acceso se derivan del identificador
+    /// y su contraseña es <see cref="Contrasena"/>.
+    /// </summary>
+    public static Entrenador EntrenadorFicticio(
+        int id,
+        TipoEntrenador tipo = TipoEntrenador.EntrenadorPersonal,
+        EstadoCuenta estado = EstadoCuenta.Activo,
+        string nombre = "Entrenador") =>
+        new(id, $"ID-{id}", nombre, "Ficticio", null, Nacimiento,
+            $"entrenador{id}@ejemplo.com", $"entrenador.{id}", "88881234",
+            credenciales.Value.Hash, credenciales.Value.Sal, tipo,
+            tipo == TipoEntrenador.EntrenadorPersonal
+                ? EspecialidadEntrenador.EntrenamientoFuerza
+                : EspecialidadEntrenador.Yoga,
+            null, 3, Buddy.Models.Entrenador.RolEntrenador, estado, new DateTime(2025, 1, 1));
+
+    /// <summary>
+    /// Guarda entrenadores ficticios en la carpeta temporal indicada.
+    /// </summary>
+    public static void GuardarEntrenadores(string carpeta, params Entrenador[] entrenadores) =>
+        new EntrenadorRepository(carpeta).GuardarEntrenadores(entrenadores.ToList());
+
+    // ===================== Rutinas =====================
+
+    /// <summary>
+    /// Datos válidos de un ejercicio, salvo los que se indiquen.
+    /// </summary>
+    public static DatosEjercicio Ejercicio(
+        DiaSemana? dia = DiaSemana.Lunes,
+        int orden = 1,
+        string nombre = "Sentadilla",
+        int? id = null,
+        string descripcion = "Mantener la espalda recta.",
+        int series = 3,
+        int repeticiones = 12,
+        int descansoSegundos = 60,
+        decimal? pesoKg = 20m,
+        string? indicaciones = null) =>
+        new(nombre, descripcion, dia, orden, series, repeticiones, descansoSegundos, pesoKg, indicaciones, id);
+
+    /// <summary>
+    /// Crea una rutina ficticia válida. Por defecto se entrena el lunes con un ejercicio.
+    /// </summary>
+    /// <returns>La rutina creada.</returns>
+    public static Rutina CrearRutina(
+        RutinaController controlador,
+        int? idEntrenador = 1,
+        string nombre = "Rutina Ficticia",
+        ObjetivoRutina? objetivo = ObjetivoRutina.AcondicionamientoGeneral,
+        IEnumerable<DiaSemana>? dias = null,
+        IReadOnlyList<DatosEjercicio>? ejercicios = null,
+        string descripcion = "Rutina de prueba.",
+        int duracionMinutos = 45,
+        NivelDificultad? dificultad = NivelDificultad.Principiante) =>
+        controlador.CrearRutina(
+            idEntrenador, nombre, objetivo, dificultad, descripcion, duracionMinutos,
+            dias ?? [DiaSemana.Lunes], ejercicios ?? [Ejercicio()]);
+
+    /// <summary>
+    /// Modifica una rutina con datos válidos, salvo los que se indiquen.
+    /// </summary>
+    /// <returns>La rutina modificada.</returns>
+    public static Rutina ModificarRutina(
+        RutinaController controlador,
+        int idRutina,
+        IReadOnlyList<DatosEjercicio> ejercicios,
+        int? idEntrenador = 1,
+        string nombre = "Rutina Modificada",
+        IEnumerable<DiaSemana>? dias = null) =>
+        controlador.ModificarRutina(
+            idRutina, idEntrenador, nombre, ObjetivoRutina.DesarrolloFuerza, NivelDificultad.Intermedio,
+            "Descripción modificada.", 60, dias ?? [DiaSemana.Lunes], ejercicios);
+
+    /// <summary>
+    /// Crea una asignación con fechas indicadas, sin pasar por el controlador,
+    /// para simular las respuestas de <see cref="IAsignacionesRutina"/>.
+    /// </summary>
+    public static AsignacionRutina Asignacion(
+        int id, int idRutina, DateTime inicio, DateTime fin, int frecuencia = 1, int idUsuario = 1) =>
+        new(id, idUsuario, 1, idRutina, inicio, fin, frecuencia, null, new DateTime(2025, 1, 1));
+
+    // ===================== Clases =====================
+
+    /// <summary>
+    /// Horario de clase con horas exactas.
+    /// </summary>
+    public static DatosHorario Horario(DiaSemana dia, int horaInicio, int horaFin) =>
+        new(dia, new TimeOnly(horaInicio, 0), new TimeOnly(horaFin, 0));
+
+    /// <summary>
+    /// Registra una clase ficticia válida. Por defecto se imparte el lunes de 8:00 a 9:00.
+    /// </summary>
+    /// <returns>La clase registrada.</returns>
+    public static ClaseGimnasio RegistrarClase(
+        ClaseController controlador,
+        string nombre = "Yoga Ficticio",
+        IReadOnlyList<DatosHorario>? horarios = null,
+        int capacidad = 20,
+        string descripcion = "Clase de prueba.") =>
+        controlador.RegistrarClase(nombre, descripcion, horarios ?? [Horario(DiaSemana.Lunes, 8, 9)], capacidad);
 }
