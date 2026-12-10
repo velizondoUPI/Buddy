@@ -47,10 +47,10 @@ public static class CatalogoModulos
         ]),
         new("Entrenamiento",
         [
-            new("Rutinas", "Creación y modificación de rutinas de ejercicio.", "entrenamiento/rutinas", PoliticasAcceso.Entrenamiento),
-            new("Asignación de rutinas", "Rutinas asignadas a cada socio y su vigencia.", "entrenamiento/asignaciones", PoliticasAcceso.Entrenamiento),
-            new("Cargas de entrenamiento", "Peso, series y repeticiones por ejercicio.", "entrenamiento/cargas", PoliticasAcceso.Seguimiento),
-            new("Historial de rutinas", "Rutinas asignadas anteriormente a cada socio.", "entrenamiento/historial", PoliticasAcceso.Seguimiento)
+            new("Rutinas", "Creación y modificación de rutinas de ejercicio.", "entrenamiento/rutinas", PoliticasAcceso.Entrenamiento, Disponible: true),
+            new("Asignación de rutinas", "Rutinas asignadas a cada socio y su vigencia.", "entrenamiento/asignaciones", PoliticasAcceso.Entrenamiento, Disponible: true),
+            new("Cargas de entrenamiento", "Peso, series y repeticiones por ejercicio.", "entrenamiento/cargas", PoliticasAcceso.Seguimiento, Disponible: true),
+            new("Historial de rutinas", "Rutinas asignadas anteriormente a cada socio.", "entrenamiento/historial", PoliticasAcceso.Seguimiento, Disponible: true)
         ]),
         new("Seguimiento",
         [

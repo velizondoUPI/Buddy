@@ -1,0 +1,208 @@
+﻿@page "/entrenamiento/historial"
+@attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
+@inherits PaginaBuddy
+
+@* Historial de rutinas asignadas a un socio. El socio consulta solo el suyo; el entrenador, el de sus socios;
+   el administrador, el de cualquier socio. El acceso se comprueba en cada consulta con ControlAccesoDatos. *@
+
+<PageTitle>Historial de rutinas · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Historial de rutinas</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end mb-3">
+            @if (Sesion.Rol != RolAcceso.Usuario)
+            {
+                <div class="col-md-4">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="BuscarAsync" />
+                </div>
+            }
+            <div class="col-md-2">
+                <label class="form-label" for="desde">Asignada desde</label>
+                <input id="desde" type="date" class="form-control" @bind="filtroDesde" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="hasta">Asignada hasta</label>
+                <input id="hasta" type="date" class="form-control" @bind="filtroHasta" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="estado">Estado</label>
+                <select id="estado" class="form-select" @bind="filtroEstado">
+                    <option value="">Todos</option>
+                    @foreach (EstadoAsignacion estado in Enum.GetValues<EstadoAsignacion>())
+                    {
+                        <option value="@estado">@TextosBuddy.Texto(estado)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarAsync">Buscar</button>
+            </div>
+        </div>
+
+        @if (idSocio == null)
+        {
+            <p class="mb-0 text-body-secondary">Seleccione un socio para consultar su historial.</p>
+        }
+        else if (entradas.Count == 0)
+        {
+            <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Rutina</th>
+                            <th>Entrenador</th>
+                            <th>Asignada</th>
+                            <th>Período</th>
+                            <th>Estado</th>
+                            <th class="text-end">Días por semana</th>
+                            <th>Indicaciones</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (EntradaHistorialRutina entrada in entradas)
+                        {
+                            <tr>
+                                <td>
+                                    @(entrada.NombreRutina ?? "Rutina no disponible")
+                                    @if (entrada.EstadoRutina == EstadoRutina.Eliminada)
+                                    {
+                                        <span class="badge text-bg-secondary ms-1">Eliminada</span>
+                                    }
+                                    @if (entrada.RutinaModificadaDespuesDeAsignar)
+                                    {
+                                        <span class="badge text-bg-warning ms-1">Modificada</span>
+                                    }
+                                </td>
+                                <td>@(entrada.NombreEntrenador ?? "Entrenador no disponible")</td>
+                                <td class="text-nowrap">@entrada.FechaAsignacion.ToString("dd/MM/yyyy")</td>
+                                <td class="text-nowrap">@TextosBuddy.Periodo(entrada.FechaInicio, entrada.FechaFin)</td>
+                                <td>@TextosBuddy.Texto(entrada.Estado)</td>
+                                <td class="text-end">@entrada.FrecuenciaSemanal</td>
+                                <td>@entrada.Indicaciones</td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" @onclick="() => VerEjerciciosAsync(entrada)">Ver ejercicios</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@if (seleccionada != null)
+{
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+                <h2 class="h5 mb-2">Ejercicios de @(seleccionada.NombreRutina ?? "la rutina")</h2>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => seleccionada = null">Cerrar</button>
+            </div>
+
+            @foreach (string aviso in AvisosDe(seleccionada))
+            {
+                <div class="alert alert-info py-2">@aviso</div>
+            }
+
+            <TablaEjercicios Ejercicios="ejercicios" />
+        </div>
+    </div>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private sealed record ResultadoHistorial(List<EntradaHistorialRutina> Entradas, bool HayAsignaciones);
+
+    private int? idSocio;
+    private DateTime? filtroDesde;
+    private DateTime? filtroHasta;
+    private EstadoAsignacion? filtroEstado;
+
+    private List<EntradaHistorialRutina> entradas = [];
+    private string mensajeSinResultados = string.Empty;
+
+    private EntradaHistorialRutina? seleccionada;
+    private List<EjercicioRutina> ejercicios = [];
+
+    protected override Task CargarAsync()
+    {
+        // El socio siempre consulta su propio historial.
+        if (Sesion.Rol == RolAcceso.Usuario)
+            idSocio = Sesion.IdPersona;
+
+        return BuscarAsync();
+    }
+
+    private async Task BuscarAsync()
+    {
+        LimpiarMensajes();
+        seleccionada = null;
+        entradas = [];
+
+        if (idSocio is not int socio)
+            return;
+
+        DateTime? desde = filtroDesde;
+        DateTime? hasta = filtroHasta;
+        EstadoAsignacion? estado = filtroEstado;
+        SesionIniciada sesion = Sesion;
+
+        ResultadoHistorial? resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return new ResultadoHistorial(
+                c.HistorialRutinas.ObtenerHistorial(socio, desde, hasta, estado),
+                c.HistorialRutinas.HayAsignaciones(socio));
+        });
+
+        if (resultado == null)
+            return;
+
+        entradas = resultado.Entradas;
+        mensajeSinResultados = resultado.HayAsignaciones
+            ? HistorialRutinasController.MensajeSinCoincidencias
+            : HistorialRutinasController.MensajeSinHistorial;
+    }
+
+    private async Task VerEjerciciosAsync(EntradaHistorialRutina entrada)
+    {
+        LimpiarMensajes();
+        int socio = entrada.IdUsuario;
+        int idAsignacion = entrada.IdAsignacion;
+        SesionIniciada sesion = Sesion;
+
+        List<EjercicioRutina>? encontrados = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return c.HistorialRutinas.ObtenerEjercicios(socio, idAsignacion).ToList();
+        });
+
+        if (encontrados == null)
+            return;
+
+        ejercicios = encontrados;
+        seleccionada = entrada;
+    }
+
+    // Avisos de Buddy.Core sobre la versión de la rutina que se muestra.
+    private static IEnumerable<string> AvisosDe(EntradaHistorialRutina entrada)
+    {
+        if (entrada.EstadoRutina == null)
+            yield return HistorialRutinasController.MensajeRutinaNoDisponible;
+        if (entrada.EstadoRutina == EstadoRutina.Eliminada)
+            yield return HistorialRutinasController.MensajeRutinaEliminada;
+        if (entrada.RutinaModificadaDespuesDeAsignar)
+            yield return HistorialRutinasController.MensajeRutinaModificada;
+    }
+}

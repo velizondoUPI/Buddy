@@ -1,0 +1,257 @@
+﻿@page "/entrenamiento/asignaciones"
+@attribute [Authorize(Policy = PoliticasAcceso.Entrenamiento)]
+@inherits PaginaBuddy
+
+@* Asignación de rutinas a socios y consulta de las asignaciones.
+   Se asigna con NotificadorRutinas, que también genera la notificación del socio. *@
+
+<PageTitle>Asignación de rutinas · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Asignación de rutinas</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (advertencia != null)
+{
+    <div class="alert alert-warning" role="alert">
+        <div>@advertencia</div>
+        <div class="mt-3">
+            <button type="button" class="btn btn-warning me-2" @onclick="ConfirmarAdvertenciaAsync">Asignar de todos modos</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => advertencia = null">Cancelar</button>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Asignar rutina</h2>
+
+        <EditForm Model="formulario" OnSubmit="AsignarAsync">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <SelectorSocio Id="socioAsignacion" ParaAsignar="true" @bind-IdUsuario="formulario.IdUsuario" />
+                </div>
+                @if (Sesion.Rol == RolAcceso.Administrador)
+                {
+                    <div class="col-md-4">
+                        <SelectorEntrenador Id="entrenadorAsignacion" Etiqueta="Entrenador" @bind-IdEntrenador="formulario.IdEntrenador" />
+                    </div>
+                }
+                <div class="col-md-4">
+                    <label class="form-label" for="rutina">Rutina</label>
+                    <InputSelect id="rutina" class="form-select" @bind-Value="formulario.IdRutina">
+                        <option value="">Seleccione una rutina</option>
+                        @foreach (Rutina rutina in rutinasDisponibles)
+                        {
+                            <option value="@rutina.Id">@rutina.Nombre (@TextosBuddy.Dias(rutina.DiasEntrenamiento))</option>
+                        }
+                    </InputSelect>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="inicio">Fecha de inicio</label>
+                    <InputDate id="inicio" class="form-control" @bind-Value="formulario.FechaInicio" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="fin">Fecha de finalización</label>
+                    <InputDate id="fin" class="form-control" @bind-Value="formulario.FechaFin" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="frecuencia">Días por semana</label>
+                    <InputNumber id="frecuencia" class="form-control" @bind-Value="formulario.FrecuenciaSemanal" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="indicaciones">Indicaciones (opcional)</label>
+                    <InputText id="indicaciones" class="form-control" @bind-Value="formulario.Indicaciones" />
+                </div>
+            </div>
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">Asignar rutina</button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">@(Sesion.Rol == RolAcceso.Entrenador ? "Mis asignaciones" : "Asignaciones registradas")</h2>
+
+        <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-5">
+                @* La clave cambia después de cada asignación para que el filtro incluya a los socios nuevos. *@
+                <SelectorSocio @key="versionFiltro" Id="socioFiltro" TextoTodos="Todos los socios" @bind-IdUsuario="filtroSocio" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="estado">Estado</label>
+                <select id="estado" class="form-select" @bind="filtroEstado">
+                    <option value="">Todos los estados</option>
+                    @foreach (EstadoAsignacion estado in Enum.GetValues<EstadoAsignacion>())
+                    {
+                        <option value="@estado">@TextosBuddy.Texto(estado)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarAsync">Buscar</button>
+            </div>
+        </div>
+
+        @if (filas.Count == 0)
+        {
+            <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Socio</th>
+                            <th>Rutina</th>
+                            <th>Entrenador</th>
+                            <th>Período</th>
+                            <th class="text-end">Días por semana</th>
+                            <th>Estado</th>
+                            <th>Indicaciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaAsignacion fila in filas)
+                        {
+                            <tr>
+                                <td>@fila.Socio</td>
+                                <td>@fila.Rutina</td>
+                                <td>@fila.Entrenador</td>
+                                <td class="text-nowrap">@TextosBuddy.Periodo(fila.Asignacion.FechaInicio, fila.Asignacion.FechaFin)</td>
+                                <td class="text-end">@fila.Asignacion.FrecuenciaSemanal</td>
+                                <td>@TextosBuddy.Texto(fila.Estado)</td>
+                                <td>@fila.Asignacion.Indicaciones</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.Entrenamiento;
+
+    private sealed record FilaAsignacion(AsignacionRutina Asignacion, string Socio, string Rutina, string Entrenador,
+        EstadoAsignacion Estado);
+
+    private sealed class FormularioAsignacion
+    {
+        public int? IdUsuario { get; set; }
+        public int? IdEntrenador { get; set; }
+        public int? IdRutina { get; set; }
+        public DateTime? FechaInicio { get; set; } = DateTime.Today;
+        public DateTime? FechaFin { get; set; } = DateTime.Today.AddMonths(1);
+        public int? FrecuenciaSemanal { get; set; }
+        public string? Indicaciones { get; set; }
+    }
+
+    private FormularioAsignacion formulario = new();
+    private List<Rutina> rutinasDisponibles = [];
+
+    // Aviso de frecuencia de Buddy.Core y el aviso que la persona ya aceptó.
+    private string? advertencia;
+    private string? advertenciaAceptada;
+
+    private int? filtroSocio;
+    private EstadoAsignacion? filtroEstado;
+    private int versionFiltro;
+    private List<FilaAsignacion> filas = [];
+    private string mensajeSinResultados = string.Empty;
+
+    protected override async Task CargarAsync()
+    {
+        rutinasDisponibles = await ConsultarAsync(c => c.Rutinas.ObtenerRutinasDisponibles()
+            .OrderBy(r => r.Nombre)
+            .ToList()) ?? [];
+
+        await BuscarAsync();
+    }
+
+    private Task ConfirmarAdvertenciaAsync()
+    {
+        advertenciaAceptada = advertencia;
+        return AsignarAsync();
+    }
+
+    // Los valores vacíos se envían como valores no válidos para que Buddy.Core muestre sus propios mensajes.
+    private async Task AsignarAsync()
+    {
+        FormularioAsignacion f = formulario;
+        int? entrenador = PermisosEntrenamiento.Responsable(Sesion, f.IdEntrenador);
+        int frecuencia = f.FrecuenciaSemanal ?? 0;
+        string? aceptada = advertenciaAceptada;
+
+        ResultadoAsignacion? resultado = null;
+        string? nuevaAdvertencia = null;
+        advertencia = null;
+
+        // El aviso de frecuencia y la asignación ocurren en una sola operación.
+        await EjecutarAsync(c =>
+        {
+            string? aviso = f.IdRutina == null ? null : c.Asignaciones.ObtenerAdvertenciaFrecuencia(f.IdRutina.Value, frecuencia);
+            if (aviso != null && aviso != aceptada)
+            {
+                nuevaAdvertencia = aviso;
+                return;
+            }
+
+            resultado = c.NotificadorRutinas.AsignarRutina(f.IdUsuario, entrenador, f.IdRutina,
+                f.FechaInicio ?? default, f.FechaFin ?? default, frecuencia, f.Indicaciones);
+        });
+
+        advertencia = nuevaAdvertencia;
+
+        if (resultado == null)
+        {
+            // NotificadorRutinas puede fallar al notificar después de guardar la asignación;
+            // la tabla se actualiza para mostrar lo que realmente quedó guardado.
+            await BuscarAsync();
+            return;
+        }
+
+        advertenciaAceptada = null;
+        MensajeExito = resultado.NotificacionPendiente
+            ? NotificadorRutinas.AvisoNotificacionPendiente
+            : "Rutina asignada correctamente. Se notificó al socio.";
+        formulario = new FormularioAsignacion();
+        versionFiltro++;
+        await BuscarAsync();
+    }
+
+    private async Task BuscarAsync()
+    {
+        int? socio = filtroSocio;
+        EstadoAsignacion? estado = filtroEstado;
+        SesionIniciada sesion = Sesion;
+        DateTime hoy = DateTime.Today;
+
+        List<FilaAsignacion>? encontradas = await ConsultarAsync(c =>
+        {
+            List<AsignacionRutina> visibles = PermisosEntrenamiento.AsignacionesVisibles(c, sesion);
+            Dictionary<int, string> socios = c.Usuarios.ObtenerUsuarios().ToDictionary(u => u.Id, u => u.Nombre);
+
+            return visibles
+                .Where(a => socio == null || a.IdUsuario == socio)
+                .Where(a => estado == null || a.CalcularEstado(hoy) == estado)
+                .OrderByDescending(a => a.FechaInicio).ThenByDescending(a => a.Id)
+                .Select(a => new FilaAsignacion(
+                    a,
+                    socios.GetValueOrDefault(a.IdUsuario, "Usuario no encontrado"),
+                    c.Rutinas.ObtenerRutinaPorId(a.IdRutina)?.Nombre ?? "Rutina no disponible",
+                    c.Entrenadores.ObtenerEntrenadorPorId(a.IdEntrenador)?.NombreCompleto ?? "Entrenador no disponible",
+                    a.CalcularEstado(hoy)))
+                .ToList();
+        });
+
+        filas = encontradas ?? [];
+        mensajeSinResultados = socio == null && estado == null
+            ? "No hay asignaciones registradas."
+            : "No hay asignaciones que coincidan con los filtros seleccionados.";
+    }
+}

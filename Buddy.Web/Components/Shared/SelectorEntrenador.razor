@@ -1,0 +1,45 @@
+﻿@inject AccesoBuddy Acceso
+
+@* Lista para que el administrador elija al entrenador responsable de una rutina o asignación.
+   Solo incluye entrenadores personales con la cuenta activa, los únicos que Buddy.Core acepta.
+   Muestra únicamente el nombre y el usuario de cada entrenador. *@
+
+<label class="form-label" for="@Id">@Etiqueta</label>
+<select id="@Id" class="form-select" value="@(IdEntrenador?.ToString() ?? string.Empty)" @onchange="CambiarAsync">
+    <option value="">Seleccione un entrenador</option>
+    @foreach (OpcionEntrenador entrenador in entrenadores)
+    {
+        <option value="@entrenador.Id">@entrenador.Texto</option>
+    }
+</select>
+
+@code {
+    /// <summary>Entrenador seleccionado; null si no hay selección.</summary>
+    [Parameter]
+    public int? IdEntrenador { get; set; }
+
+    [Parameter]
+    public EventCallback<int?> IdEntrenadorChanged { get; set; }
+
+    [Parameter]
+    public string Etiqueta { get; set; } = "Entrenador responsable";
+
+    [Parameter]
+    public string Id { get; set; } = "selectorEntrenador";
+
+    private List<OpcionEntrenador> entrenadores = [];
+
+    private sealed record OpcionEntrenador(int Id, string Texto);
+
+    protected override async Task OnInitializedAsync()
+    {
+        entrenadores = await Acceso.EjecutarAsync(c => c.Entrenadores.ObtenerEntrenadores()
+            .Where(e => e.Tipo == TipoEntrenador.EntrenadorPersonal && e.Estado == EstadoCuenta.Activo)
+            .OrderBy(e => e.NombreCompleto)
+            .Select(e => new OpcionEntrenador(e.Id, $"{e.NombreCompleto} ({e.NombreUsuario})"))
+            .ToList());
+    }
+
+    private Task CambiarAsync(ChangeEventArgs e) =>
+        IdEntrenadorChanged.InvokeAsync(int.TryParse(e.Value?.ToString(), out int id) ? id : null);
+}

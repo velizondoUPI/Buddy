@@ -1,0 +1,45 @@
+﻿@* Ejercicios de una rutina agrupados por día y ordenados por su orden de ejecución.
+   Se usa en la consulta de rutinas y en el historial. *@
+
+@foreach (IGrouping<DiaSemana, EjercicioRutina> dia in Ejercicios.OrderBy(e => e.Dia).ThenBy(e => e.Orden).GroupBy(e => e.Dia))
+{
+    <h3 class="h6 mt-3 text-capitalize">@TextosBuddy.Texto(dia.Key)</h3>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-2">
+            <thead>
+                <tr>
+                    <th class="text-end">Orden</th>
+                    <th>Ejercicio</th>
+                    <th class="text-end">Series</th>
+                    <th class="text-end">Repeticiones</th>
+                    <th class="text-end">Descanso</th>
+                    <th class="text-end">Peso recomendado</th>
+                    <th>Indicaciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (EjercicioRutina ejercicio in dia)
+                {
+                    <tr>
+                        <td class="text-end">@ejercicio.Orden</td>
+                        <td>
+                            <div class="fw-medium">@ejercicio.Nombre</div>
+                            <div class="small text-body-secondary">@ejercicio.Descripcion</div>
+                        </td>
+                        <td class="text-end">@ejercicio.Series</td>
+                        <td class="text-end">@ejercicio.Repeticiones</td>
+                        <td class="text-end text-nowrap">@ejercicio.DescansoSegundos s</td>
+                        <td class="text-end text-nowrap">@TextosBuddy.Peso(ejercicio.PesoRecomendadoKg)</td>
+                        <td>@ejercicio.Indicaciones</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    /// <summary>Ejercicios que se muestran.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<EjercicioRutina> Ejercicios { get; set; } = [];
+}

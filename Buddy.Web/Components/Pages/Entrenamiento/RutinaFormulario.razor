@@ -1,0 +1,349 @@
+﻿@page "/entrenamiento/rutinas/nueva"
+@page "/entrenamiento/rutinas/{IdRutina:int}/editar"
+@attribute [Authorize(Policy = PoliticasAcceso.Entrenamiento)]
+@inherits PaginaBuddy
+
+@* Creación y modificación de rutinas con sus ejercicios.
+   Al modificar, cada ejercicio existente conserva su identificador, para no separar su historial de cargas. *@
+
+<PageTitle>@Titulo · Buddy</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">@Titulo</h1>
+    <a class="btn btn-outline-secondary" href="entrenamiento/rutinas">Volver a rutinas</a>
+</div>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (advertencia != null)
+{
+    <div class="alert alert-warning" role="alert">
+        @foreach (string linea in advertencia.Split('\n'))
+        {
+            <div>@linea</div>
+        }
+        <div class="mt-3">
+            <button type="button" class="btn btn-warning me-2" @onclick="ConfirmarAdvertenciaAsync">Guardar de todos modos</button>
+            <button type="button" class="btn btn-outline-secondary" @onclick="() => advertencia = null">Cancelar</button>
+        </div>
+    </div>
+}
+
+@if (formulario != null)
+{
+    <EditForm Model="formulario" OnSubmit="GuardarAsync">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Datos generales</h2>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="nombre">Nombre</label>
+                        <InputText id="nombre" class="form-control" @bind-Value="formulario.Nombre" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="objetivo">Objetivo</label>
+                        <InputSelect id="objetivo" class="form-select" @bind-Value="formulario.Objetivo">
+                            <option value="">Seleccione el objetivo</option>
+                            @foreach (ObjetivoRutina objetivo in Enum.GetValues<ObjetivoRutina>())
+                            {
+                                <option value="@objetivo">@TextosBuddy.Texto(objetivo)</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="dificultad">Dificultad</label>
+                        <InputSelect id="dificultad" class="form-select" @bind-Value="formulario.Dificultad">
+                            <option value="">Seleccione la dificultad</option>
+                            @foreach (NivelDificultad dificultad in Enum.GetValues<NivelDificultad>())
+                            {
+                                <option value="@dificultad">@TextosBuddy.Texto(dificultad)</option>
+                            }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-9">
+                        <label class="form-label" for="descripcion">Descripción</label>
+                        <InputTextArea id="descripcion" class="form-control" rows="2" @bind-Value="formulario.Descripcion" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="duracion">Duración (minutos)</label>
+                        <InputNumber id="duracion" class="form-control" @bind-Value="formulario.DuracionMinutos" />
+                    </div>
+                    <div class="col-md-8">
+                        <span class="form-label d-block">Días de entrenamiento</span>
+                        @foreach (DiaSemana dia in Enum.GetValues<DiaSemana>())
+                        {
+                            <div class="form-check form-check-inline">
+                                <input id="dia-@dia" type="checkbox" class="form-check-input"
+                                       checked="@formulario.Dias.Contains(dia)" @onchange="e => CambiarDia(dia, e)" />
+                                <label class="form-check-label text-capitalize" for="dia-@dia">@TextosBuddy.Texto(dia)</label>
+                            </div>
+                        }
+                    </div>
+                    @if (Sesion.Rol == RolAcceso.Administrador)
+                    {
+                        <div class="col-md-4">
+                            <SelectorEntrenador Id="responsable"
+                                                Etiqueta="@(IdRutina == null ? "Entrenador creador" : "Entrenador responsable")"
+                                                @bind-IdEntrenador="formulario.IdResponsable" />
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Ejercicios</h2>
+
+                @for (int i = 0; i < formulario.Ejercicios.Count; i++)
+                {
+                    int indice = i;
+                    FilaEjercicio ejercicio = formulario.Ejercicios[i];
+                    <div class="border rounded p-3 mb-3 @(indice == filaConError ? "border-danger border-2" : "")">
+                        <div class="row g-2">
+                            <div class="col-md-2">
+                                <label class="form-label" for="ej-dia-@indice">Día</label>
+                                <select id="ej-dia-@indice" class="form-select" @bind="ejercicio.Dia">
+                                    <option value="">Día</option>
+                                    @foreach (DiaSemana dia in Enum.GetValues<DiaSemana>())
+                                    {
+                                        <option value="@dia">@TextosBuddy.Texto(dia)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-1">
+                                <label class="form-label" for="ej-orden-@indice">Orden</label>
+                                <input id="ej-orden-@indice" type="number" class="form-control" @bind="ejercicio.Orden" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="ej-nombre-@indice">Ejercicio</label>
+                                <input id="ej-nombre-@indice" class="form-control" @bind="ejercicio.Nombre" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label" for="ej-descripcion-@indice">Descripción o indicación de ejecución</label>
+                                <input id="ej-descripcion-@indice" class="form-control" @bind="ejercicio.Descripcion" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label" for="ej-series-@indice">Series</label>
+                                <input id="ej-series-@indice" type="number" class="form-control" @bind="ejercicio.Series" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label" for="ej-repeticiones-@indice">Repeticiones</label>
+                                <input id="ej-repeticiones-@indice" type="number" class="form-control" @bind="ejercicio.Repeticiones" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label" for="ej-descanso-@indice">Descanso (s)</label>
+                                <input id="ej-descanso-@indice" type="number" class="form-control" @bind="ejercicio.DescansoSegundos" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label" for="ej-peso-@indice">Peso recomendado (kg)</label>
+                                <input id="ej-peso-@indice" type="number" step="any" class="form-control" @bind="ejercicio.PesoRecomendadoKg" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label" for="ej-indicaciones-@indice">Indicaciones (opcional)</label>
+                                <input id="ej-indicaciones-@indice" class="form-control" @bind="ejercicio.Indicaciones" />
+                            </div>
+                            <div class="col-md-1 d-flex align-items-end">
+                                <button type="button" class="btn btn-outline-danger w-100" title="Quitar ejercicio"
+                                        @onclick="() => QuitarEjercicio(ejercicio)">Quitar</button>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="AgregarEjercicio">Agregar ejercicio</button>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">@(IdRutina == null ? "Crear rutina" : "Guardar cambios")</button>
+    </EditForm>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.Entrenamiento;
+
+    /// <summary>Rutina que se modifica; null cuando se crea una nueva.</summary>
+    [Parameter]
+    public int? IdRutina { get; set; }
+
+    /// <summary>Ejercicio tal como se edita en pantalla. Id es null para los ejercicios nuevos.</summary>
+    private sealed class FilaEjercicio
+    {
+        public int? Id { get; set; }
+        public DiaSemana? Dia { get; set; }
+        public int? Orden { get; set; }
+        public string? Nombre { get; set; }
+        public string? Descripcion { get; set; }
+        public int? Series { get; set; }
+        public int? Repeticiones { get; set; }
+        public int? DescansoSegundos { get; set; }
+        public decimal? PesoRecomendadoKg { get; set; }
+        public string? Indicaciones { get; set; }
+    }
+
+    private sealed class FormularioRutina
+    {
+        public string? Nombre { get; set; }
+        public ObjetivoRutina? Objetivo { get; set; }
+        public NivelDificultad? Dificultad { get; set; }
+        public string? Descripcion { get; set; }
+        public int? DuracionMinutos { get; set; }
+        public HashSet<DiaSemana> Dias { get; set; } = [];
+        public int? IdResponsable { get; set; }
+        public List<FilaEjercicio> Ejercicios { get; set; } = [new FilaEjercicio { Orden = 1 }];
+    }
+
+    // Es null mientras se carga, o si la rutina no existe o pertenece a otro entrenador.
+    private FormularioRutina? formulario;
+    private int? filaConError;
+
+    // Aviso de Buddy.Core sobre las asignaciones afectadas y el aviso que la persona ya aceptó.
+    private string? advertencia;
+    private string? advertenciaAceptada;
+
+    private string Titulo => IdRutina == null ? "Crear rutina" : "Modificar rutina";
+
+    protected override async Task CargarAsync()
+    {
+        if (IdRutina == null)
+        {
+            formulario = new FormularioRutina();
+            return;
+        }
+
+        int idRutina = IdRutina.Value;
+        SesionIniciada sesion = Sesion;
+        Rutina? rutina = await ConsultarAsync(c =>
+        {
+            Rutina actual = c.Rutinas.ObtenerRutinaPorId(idRutina)
+                ?? throw new ArgumentException("La rutina seleccionada no existe.");
+            PermisosEntrenamiento.VerificarEdicionRutina(sesion, actual);
+            return actual;
+        });
+
+        if (rutina != null)
+            formulario = CrearFormulario(rutina);
+    }
+
+    // Los ejercicios existentes se copian con su identificador para que Buddy.Core los conserve.
+    private static FormularioRutina CrearFormulario(Rutina rutina) => new()
+    {
+        Nombre = rutina.Nombre,
+        Objetivo = rutina.Objetivo,
+        Dificultad = rutina.Dificultad,
+        Descripcion = rutina.Descripcion,
+        DuracionMinutos = rutina.DuracionMinutos,
+        Dias = rutina.DiasEntrenamiento.ToHashSet(),
+        IdResponsable = rutina.IdEntrenadorCreador,
+        Ejercicios = rutina.Ejercicios.Select(e => new FilaEjercicio
+        {
+            Id = e.Id,
+            Dia = e.Dia,
+            Orden = e.Orden,
+            Nombre = e.Nombre,
+            Descripcion = e.Descripcion,
+            Series = e.Series,
+            Repeticiones = e.Repeticiones,
+            DescansoSegundos = e.DescansoSegundos,
+            PesoRecomendadoKg = e.PesoRecomendadoKg,
+            Indicaciones = e.Indicaciones
+        }).ToList()
+    };
+
+    private void CambiarDia(DiaSemana dia, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+            formulario!.Dias.Add(dia);
+        else
+            formulario!.Dias.Remove(dia);
+    }
+
+    private void AgregarEjercicio() =>
+        formulario!.Ejercicios.Add(new FilaEjercicio { Orden = formulario.Ejercicios.Count + 1 });
+
+    private void QuitarEjercicio(FilaEjercicio ejercicio)
+    {
+        formulario!.Ejercicios.Remove(ejercicio);
+        filaConError = null;
+    }
+
+    private Task ConfirmarAdvertenciaAsync()
+    {
+        advertenciaAceptada = advertencia;
+        return GuardarAsync();
+    }
+
+    // Los valores vacíos se envían como valores no válidos para que Buddy.Core muestre sus propios mensajes.
+    private static DatosEjercicio Convertir(FilaEjercicio e) => new(
+        e.Nombre ?? "", e.Descripcion ?? "", e.Dia, e.Orden ?? 0, e.Series ?? 0, e.Repeticiones ?? 0,
+        e.DescansoSegundos ?? 0, e.PesoRecomendadoKg, e.Indicaciones, e.Id);
+
+    private async Task GuardarAsync()
+    {
+        FormularioRutina f = formulario!;
+        int? idRutina = IdRutina;
+        SesionIniciada sesion = Sesion;
+        int? responsable = PermisosEntrenamiento.Responsable(sesion, f.IdResponsable);
+        List<DiaSemana> dias = f.Dias.ToList();
+        List<DatosEjercicio> ejercicios = f.Ejercicios.Select(Convertir).ToList();
+        string? aceptada = advertenciaAceptada;
+
+        Rutina? guardada = null;
+        string? nuevaAdvertencia = null;
+        int? indiceConError = null;
+        advertencia = null;
+
+        // La comprobación del permiso, el aviso y el guardado ocurren en una sola operación.
+        await EjecutarAsync(c =>
+        {
+            try
+            {
+                if (idRutina == null)
+                {
+                    guardada = c.Rutinas.CrearRutina(responsable, f.Nombre ?? "", f.Objetivo, f.Dificultad,
+                        f.Descripcion ?? "", f.DuracionMinutos ?? 0, dias, ejercicios);
+                    return;
+                }
+
+                Rutina actual = c.Rutinas.ObtenerRutinaPorId(idRutina.Value)
+                    ?? throw new ArgumentException("La rutina seleccionada no existe.");
+                PermisosEntrenamiento.VerificarEdicionRutina(sesion, actual);
+
+                string? aviso = c.Rutinas.ObtenerAdvertenciaModificacion(idRutina.Value, dias);
+                if (aviso != null && aviso != aceptada)
+                {
+                    nuevaAdvertencia = aviso;
+                    return;
+                }
+
+                guardada = c.Rutinas.ModificarRutina(idRutina.Value, responsable, f.Nombre ?? "", f.Objetivo,
+                    f.Dificultad, f.Descripcion ?? "", f.DuracionMinutos ?? 0, dias, ejercicios);
+            }
+            catch (ValidacionEjercicioException ex)
+            {
+                indiceConError = ex.IndiceEjercicio;
+                throw;
+            }
+        });
+
+        filaConError = indiceConError;
+        advertencia = nuevaAdvertencia;
+
+        if (guardada == null)
+            return;
+
+        advertenciaAceptada = null;
+
+        if (idRutina == null)
+        {
+            MensajeExito = $"Rutina \"{guardada.Nombre}\" creada correctamente.";
+            formulario = new FormularioRutina();
+        }
+        else
+        {
+            // Se recarga desde la rutina guardada para que los ejercicios nuevos tengan ya su identificador.
+            MensajeExito = "Rutina modificada correctamente.";
+            formulario = CrearFormulario(guardada);
+        }
+    }
+}

@@ -1,0 +1,377 @@
+﻿@page "/entrenamiento/cargas"
+@attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
+@inherits PaginaBuddy
+
+@* Registro y consulta de las cargas (peso, series y repeticiones) de los ejercicios de las rutinas asignadas.
+   Solo el socio registra sus propias cargas; el administrador y el entrenador consultan las de los socios
+   a los que tienen acceso. Los permisos se comprueban dentro de cada operación. *@
+
+<PageTitle>Cargas de entrenamiento · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Cargas de entrenamiento</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (Sesion.Rol != RolAcceso.Usuario)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="CargarSocioAsync" />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Registrar carga</h2>
+
+            @if (asignaciones.Count == 0)
+            {
+                <p class="mb-0 text-body-secondary">No tiene rutinas asignadas en curso o finalizadas para registrar cargas.</p>
+            }
+            else
+            {
+                <EditForm Model="formulario" OnSubmit="RegistrarAsync">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label" for="asignacion">Rutina asignada</label>
+                            <InputSelect id="asignacion" class="form-select" @bind-Value="formulario.IdAsignacion"
+                                         @bind-Value:after="CargarEjerciciosAsignacionAsync">
+                                <option value="">Seleccione una rutina</option>
+                                @foreach (EntradaHistorialRutina asignacion in asignaciones)
+                                {
+                                    <option value="@asignacion.IdAsignacion">
+                                        @asignacion.NombreRutina (@TextosBuddy.Periodo(asignacion.FechaInicio, asignacion.FechaFin))
+                                    </option>
+                                }
+                            </InputSelect>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" for="ejercicio">Ejercicio</label>
+                            <InputSelect id="ejercicio" class="form-select" @bind-Value="formulario.IdEjercicio">
+                                <option value="">Seleccione un ejercicio</option>
+                                @foreach (EjercicioRutina ejercicio in ejerciciosAsignacion)
+                                {
+                                    <option value="@ejercicio.Id">@TextosBuddy.Texto(ejercicio.Dia) · @ejercicio.Orden. @ejercicio.Nombre</option>
+                                }
+                            </InputSelect>
+                            @if (EjercicioElegido is EjercicioRutina indicado)
+                            {
+                                <div class="form-text">
+                                    Indicado en la rutina: @indicado.Series series × @indicado.Repeticiones repeticiones,
+                                    peso recomendado @TextosBuddy.Peso(indicado.PesoRecomendadoKg). Es solo una referencia.
+                                </div>
+                            }
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="fecha">Fecha del entrenamiento</label>
+                            <InputDate id="fecha" class="form-control" @bind-Value="formulario.Fecha" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="peso">Peso (kg)</label>
+                            <InputNumber id="peso" class="form-control" @bind-Value="formulario.PesoKg" />
+                            <div class="form-text">0 si no se usó carga externa.</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="series">Series</label>
+                            <InputNumber id="series" class="form-control" @bind-Value="formulario.Series" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label" for="repeticiones">Repeticiones por serie</label>
+                            <InputNumber id="repeticiones" class="form-control" @bind-Value="formulario.Repeticiones" />
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        @* Se desactiva mientras se guarda para no registrar dos veces la misma carga. *@
+                        <button type="submit" class="btn btn-primary" disabled="@registrando">Registrar carga</button>
+                    </div>
+                </EditForm>
+            }
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Consultar cargas</h2>
+
+        @if (idSocio == null)
+        {
+            <p class="mb-0 text-body-secondary">Seleccione un socio para consultar sus cargas.</p>
+        }
+        else
+        {
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="filtroRutina">Rutina</label>
+                    <select id="filtroRutina" class="form-select" @bind="filtroRutina" @bind:after="CargarEjerciciosFiltroAsync">
+                        <option value="">Todas las rutinas</option>
+                        @foreach (OpcionRutina rutina in rutinasSocio)
+                        {
+                            <option value="@rutina.Id">@rutina.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="filtroEjercicio">Ejercicio</label>
+                    <select id="filtroEjercicio" class="form-select" @bind="filtroEjercicio" disabled="@(filtroRutina == null)">
+                        <option value="">Todos los ejercicios</option>
+                        @foreach (EjercicioRutina ejercicio in ejerciciosFiltro)
+                        {
+                            <option value="@ejercicio.Id">@ejercicio.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="desde">Desde</label>
+                    <input id="desde" type="date" class="form-control" @bind="filtroDesde" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="hasta">Hasta</label>
+                    <input id="hasta" type="date" class="form-control" @bind="filtroHasta" />
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarConFiltrosAsync">Buscar</button>
+                </div>
+            </div>
+
+            @if (registros.Count == 0)
+            {
+                <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Rutina</th>
+                                <th>Ejercicio</th>
+                                <th class="text-end">Peso</th>
+                                <th class="text-end">Series</th>
+                                <th class="text-end">Repeticiones</th>
+                                <th>Registrada</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (RegistroPesoEntrenamiento registro in registros)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@registro.FechaEntrenamiento.ToString("dd/MM/yyyy")</td>
+                                    <td>@NombreRutina(registro.IdRutina)</td>
+                                    <td>@registro.NombreEjercicio</td>
+                                    <td class="text-end text-nowrap">@TextosBuddy.Peso(registro.PesoKg)</td>
+                                    <td class="text-end">@registro.Series</td>
+                                    <td class="text-end">@registro.Repeticiones</td>
+                                    <td class="text-nowrap small text-body-secondary">@registro.FechaRegistro.ToString("dd/MM/yyyy HH:mm")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private sealed record OpcionRutina(int Id, string Nombre);
+
+    private sealed record DatosSocio(List<EntradaHistorialRutina> Historial, List<OpcionRutina> Rutinas);
+
+    private sealed record ResultadoCargas(List<RegistroPesoEntrenamiento> Registros, bool HayRegistros);
+
+    private sealed class FormularioCarga
+    {
+        public int? IdAsignacion { get; set; }
+        public int? IdEjercicio { get; set; }
+        public DateTime? Fecha { get; set; } = DateTime.Today;
+        public decimal? PesoKg { get; set; }
+        public int? Series { get; set; }
+        public int? Repeticiones { get; set; }
+    }
+
+    private int? idSocio;
+
+    // Registro (solo el socio)
+    private FormularioCarga formulario = new();
+    private List<EntradaHistorialRutina> asignaciones = [];
+    private List<EjercicioRutina> ejerciciosAsignacion = [];
+    private bool registrando;
+
+    // Consulta
+    private List<OpcionRutina> rutinasSocio = [];
+    private int? filtroRutina;
+    private int? filtroEjercicio;
+    private List<EjercicioRutina> ejerciciosFiltro = [];
+    private DateTime? filtroDesde;
+    private DateTime? filtroHasta;
+    private List<RegistroPesoEntrenamiento> registros = [];
+    private string mensajeSinResultados = string.Empty;
+
+    private EjercicioRutina? EjercicioElegido =>
+        ejerciciosAsignacion.FirstOrDefault(e => e.Id == formulario.IdEjercicio);
+
+    private string NombreRutina(int idRutina) =>
+        rutinasSocio.FirstOrDefault(r => r.Id == idRutina)?.Nombre ?? "Rutina no disponible";
+
+    protected override Task CargarAsync()
+    {
+        // El socio siempre trabaja con sus propias cargas.
+        if (Sesion.Rol == RolAcceso.Usuario)
+            idSocio = Sesion.IdPersona;
+
+        return CargarSocioAsync();
+    }
+
+    // Carga las rutinas asignadas del socio (para el registro y los filtros) y sus cargas.
+    private async Task CargarSocioAsync()
+    {
+        LimpiarMensajes();
+        asignaciones = [];
+        rutinasSocio = [];
+        ejerciciosAsignacion = [];
+        ejerciciosFiltro = [];
+        registros = [];
+        formulario = new FormularioCarga();
+        filtroRutina = null;
+        filtroEjercicio = null;
+
+        if (idSocio is not int socio)
+            return;
+
+        SesionIniciada sesion = Sesion;
+        DatosSocio? datos = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            List<EntradaHistorialRutina> historial = c.HistorialRutinas.ObtenerHistorial(socio);
+            List<OpcionRutina> rutinas = historial
+                .Where(h => h.NombreRutina != null)
+                .Select(h => new OpcionRutina(h.IdRutina, h.NombreRutina!))
+                .DistinctBy(r => r.Id)
+                .OrderBy(r => r.Nombre)
+                .ToList();
+            return new DatosSocio(historial, rutinas);
+        });
+
+        if (datos == null)
+            return;
+
+        rutinasSocio = datos.Rutinas;
+        // Buddy.Core solo admite cargas dentro del período de la asignación y de rutinas no eliminadas.
+        asignaciones = datos.Historial
+            .Where(h => h.EstadoRutina == EstadoRutina.Activa && h.Estado != EstadoAsignacion.Programada)
+            .ToList();
+
+        await BuscarAsync();
+    }
+
+    // ===================== Registro =====================
+
+    private async Task CargarEjerciciosAsignacionAsync()
+    {
+        formulario.IdEjercicio = null;
+        ejerciciosAsignacion = [];
+
+        if (formulario.IdAsignacion is not int idAsignacion)
+            return;
+
+        SesionIniciada sesion = Sesion;
+        ejerciciosAsignacion = await ConsultarAsync(c =>
+            c.HistorialRutinas.ObtenerEjercicios(sesion.IdPersona, idAsignacion).ToList()) ?? [];
+    }
+
+    // Los valores vacíos se envían como valores no válidos para que Buddy.Core muestre sus propios mensajes.
+    // El peso vacío se envía como -1, porque 0 es un valor válido (sin carga externa).
+    private async Task RegistrarAsync()
+    {
+        FormularioCarga f = formulario;
+        SesionIniciada sesion = Sesion;
+        DatosPesoEntrenamiento datos = new(
+            f.IdAsignacion ?? 0, f.IdEjercicio ?? 0, f.Fecha ?? default, f.PesoKg ?? -1m, f.Series ?? 0, f.Repeticiones ?? 0);
+
+        registrando = true;
+        try
+        {
+            // El socio se toma de la sesión, nunca del formulario.
+            bool registrada = await EjecutarAsync(c =>
+            {
+                if (sesion.Rol != RolAcceso.Usuario)
+                    throw new UnauthorizedAccessException(CuentaController.MensajeSinPermiso);
+                c.RegistrosPeso.RegistrarPesoEntrenamiento(sesion.IdPersona, datos);
+            }, "Carga registrada correctamente.");
+
+            if (registrada)
+            {
+                // Se conservan la rutina, el ejercicio y la fecha para registrar el siguiente grupo de series.
+                f.PesoKg = null;
+                f.Series = null;
+                f.Repeticiones = null;
+                await BuscarAsync();
+            }
+        }
+        finally
+        {
+            registrando = false;
+        }
+    }
+
+    // ===================== Consulta =====================
+
+    private async Task CargarEjerciciosFiltroAsync()
+    {
+        filtroEjercicio = null;
+        ejerciciosFiltro = [];
+
+        if (filtroRutina is not int idRutina)
+            return;
+
+        ejerciciosFiltro = await ConsultarAsync(c =>
+            c.Rutinas.ObtenerRutinaPorId(idRutina)?.Ejercicios.OrderBy(e => e.Nombre).ToList()) ?? [];
+    }
+
+    private Task BuscarConFiltrosAsync()
+    {
+        LimpiarMensajes();
+        return BuscarAsync();
+    }
+
+    // No borra los mensajes, para conservar el resultado del registro anterior.
+    private async Task BuscarAsync()
+    {
+        registros = [];
+
+        if (idSocio is not int socio)
+            return;
+
+        int? rutina = filtroRutina;
+        int? ejercicio = filtroEjercicio;
+        DateTime? desde = filtroDesde;
+        DateTime? hasta = filtroHasta;
+        SesionIniciada sesion = Sesion;
+
+        ResultadoCargas? resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return new ResultadoCargas(
+                c.RegistrosPeso.ObtenerRegistros(socio, rutina, ejercicio, desde, hasta),
+                c.RegistrosPeso.HayRegistros(socio));
+        });
+
+        if (resultado == null)
+            return;
+
+        registros = resultado.Registros;
+        mensajeSinResultados = resultado.HayRegistros
+            ? RegistroPesoEntrenamientoController.MensajeSinCoincidencias
+            : RegistroPesoEntrenamientoController.MensajeSinRegistros;
+    }
+}

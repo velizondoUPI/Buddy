@@ -1,0 +1,227 @@
+﻿@page "/entrenamiento/rutinas"
+@attribute [Authorize(Policy = PoliticasAcceso.Entrenamiento)]
+@inherits PaginaBuddy
+
+@* Consulta de rutinas, detalle de sus ejercicios y eliminación lógica.
+   La creación y la modificación están en RutinaFormulario. *@
+
+<PageTitle>Rutinas · Buddy</PageTitle>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Rutinas</h1>
+    <a class="btn btn-primary" href="entrenamiento/rutinas/nueva">Crear rutina</a>
+</div>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (eliminacion != null)
+{
+    <div class="card shadow-sm mb-4 border-danger">
+        <div class="card-body">
+            <h2 class="h5 mb-2">Eliminar @eliminacion.Rutina.Nombre</h2>
+            <p class="mb-3">@eliminacion.Evaluacion.Mensaje</p>
+
+            @if (eliminacion.Evaluacion.SePuedeEliminar)
+            {
+                @if (Sesion.Rol == RolAcceso.Administrador)
+                {
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <SelectorEntrenador Id="responsableEliminacion" @bind-IdEntrenador="idResponsableEliminacion" />
+                        </div>
+                    </div>
+                }
+                <button type="button" class="btn btn-danger me-2" @onclick="EliminarAsync">Confirmar eliminación</button>
+            }
+            <button type="button" class="btn btn-outline-secondary" @onclick="CerrarEliminacion">Cancelar</button>
+        </div>
+    </div>
+}
+
+@if (detalle != null)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <h2 class="h5 mb-1">@detalle.Nombre</h2>
+                    <p class="text-body-secondary mb-3">@detalle.Descripcion</p>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => detalle = null">Cerrar</button>
+            </div>
+            <TablaEjercicios Ejercicios="detalle.Ejercicios" />
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Consultar rutinas</h2>
+
+        <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-4">
+                <label class="form-label" for="texto">Nombre</label>
+                <input id="texto" class="form-control" @bind="filtroTexto" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="filtroObjetivo">Objetivo</label>
+                <select id="filtroObjetivo" class="form-select" @bind="filtroObjetivo">
+                    <option value="">Todos los objetivos</option>
+                    @foreach (ObjetivoRutina objetivo in Enum.GetValues<ObjetivoRutina>())
+                    {
+                        <option value="@objetivo">@TextosBuddy.Texto(objetivo)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check">
+                    <input id="eliminadas" type="checkbox" class="form-check-input" @bind="incluirEliminadas" />
+                    <label class="form-check-label" for="eliminadas">Incluir rutinas eliminadas</label>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarAsync">Buscar</button>
+            </div>
+        </div>
+
+        @if (filas.Count == 0)
+        {
+            <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Rutina</th>
+                            <th>Objetivo</th>
+                            <th>Dificultad</th>
+                            <th>Días</th>
+                            <th class="text-end">Duración</th>
+                            <th>Creada por</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaRutina fila in filas)
+                        {
+                            Rutina rutina = fila.Rutina;
+                            <tr>
+                                <td class="fw-medium">@rutina.Nombre</td>
+                                <td>@TextosBuddy.Texto(rutina.Objetivo)</td>
+                                <td>@TextosBuddy.Texto(rutina.Dificultad)</td>
+                                <td>@TextosBuddy.Dias(rutina.DiasEntrenamiento)</td>
+                                <td class="text-end text-nowrap">@rutina.DuracionMinutos min</td>
+                                <td>@fila.Creador</td>
+                                <td>@TextosBuddy.Texto(rutina.Estado)</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => VerDetalle(rutina)">Ver</button>
+                                    @if (rutina.Estado == EstadoRutina.Activa && PermisosEntrenamiento.PuedeEditarRutina(Sesion, rutina))
+                                    {
+                                        <a class="btn btn-sm btn-outline-primary ms-1" href="entrenamiento/rutinas/@rutina.Id/editar">Modificar</a>
+                                        <button type="button" class="btn btn-sm btn-outline-danger ms-1" @onclick="() => EvaluarEliminacionAsync(rutina)">Eliminar</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.Entrenamiento;
+
+    private sealed record FilaRutina(Rutina Rutina, string Creador);
+
+    private sealed record DatosEliminacion(Rutina Rutina, EvaluacionEliminacion Evaluacion);
+
+    private string? filtroTexto;
+    private ObjetivoRutina? filtroObjetivo;
+    private bool incluirEliminadas;
+    private List<FilaRutina> filas = [];
+    private string mensajeSinResultados = string.Empty;
+
+    private Rutina? detalle;
+    private DatosEliminacion? eliminacion;
+    private int? idResponsableEliminacion;
+
+    protected override Task CargarAsync() => BuscarAsync();
+
+    private async Task BuscarAsync()
+    {
+        string? texto = filtroTexto;
+        ObjetivoRutina? objetivo = filtroObjetivo;
+        bool eliminadas = incluirEliminadas;
+
+        filas = await ConsultarAsync(c => c.Rutinas.BuscarRutinas(texto, objetivo, eliminadas)
+            .Select(r => new FilaRutina(r, c.Entrenadores.ObtenerEntrenadorPorId(r.IdEntrenadorCreador)?.NombreCompleto
+                                           ?? "Entrenador no disponible"))
+            .ToList()) ?? [];
+
+        bool hayRutinas = await ConsultarAsync(c => c.Rutinas.HayRutinasRegistradas(eliminadas));
+        mensajeSinResultados = hayRutinas
+            ? "No se encontraron rutinas con los criterios indicados."
+            : "No hay rutinas registradas.";
+    }
+
+    private void VerDetalle(Rutina rutina)
+    {
+        LimpiarMensajes();
+        eliminacion = null;
+        detalle = rutina;
+    }
+
+    // ===================== Eliminación =====================
+
+    // Primero se muestra la evaluación de Buddy.Core; la eliminación se confirma aparte.
+    private async Task EvaluarEliminacionAsync(Rutina rutina)
+    {
+        LimpiarMensajes();
+        detalle = null;
+        int idRutina = rutina.Id;
+        SesionIniciada sesion = Sesion;
+
+        eliminacion = await ConsultarAsync(c =>
+        {
+            Rutina actual = c.Rutinas.ObtenerRutinaPorId(idRutina)
+                ?? throw new ArgumentException("La rutina seleccionada no existe.");
+            PermisosEntrenamiento.VerificarEdicionRutina(sesion, actual);
+            return new DatosEliminacion(actual, c.Rutinas.EvaluarEliminacion(idRutina));
+        });
+
+        idResponsableEliminacion = eliminacion?.Rutina.IdEntrenadorCreador;
+    }
+
+    // EliminarRutina vuelve a evaluar las asignaciones; el permiso se comprueba en la misma operación.
+    private async Task EliminarAsync()
+    {
+        int idRutina = eliminacion!.Rutina.Id;
+        SesionIniciada sesion = Sesion;
+        int? responsable = PermisosEntrenamiento.Responsable(sesion, idResponsableEliminacion);
+
+        bool eliminada = await EjecutarAsync(c =>
+        {
+            Rutina actual = c.Rutinas.ObtenerRutinaPorId(idRutina)
+                ?? throw new ArgumentException("La rutina seleccionada no existe.");
+            PermisosEntrenamiento.VerificarEdicionRutina(sesion, actual);
+            c.Rutinas.EliminarRutina(idRutina, responsable);
+        }, "Rutina eliminada. Se conserva para el historial.");
+
+        if (eliminada)
+        {
+            eliminacion = null;
+            await BuscarAsync();
+        }
+    }
+
+    private void CerrarEliminacion()
+    {
+        eliminacion = null;
+        LimpiarMensajes();
+    }
+}
