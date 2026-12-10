@@ -1,0 +1,78 @@
+/* Identidad visual de Buddy sobre Bootstrap 5. */
+:root {
+    --buddy-primario: #0f766e;
+    --buddy-primario-rgb: 15, 118, 110;
+    --buddy-acento: #14b8a6;
+    --buddy-oscuro: #0f172a;
+    --buddy-oscuro-2: #16243d;
+    --buddy-fondo: #f4f6fa;
+    --buddy-borde: #e2e8f0;
+    --buddy-texto-suave: #64748b;
+
+    --bs-primary: var(--buddy-primario);
+    --bs-primary-rgb: var(--buddy-primario-rgb);
+    --bs-link-color: var(--buddy-primario);
+    --bs-link-color-rgb: var(--buddy-primario-rgb);
+    --bs-link-hover-color: #115e59;
+    --bs-body-bg: var(--buddy-fondo);
+}
+
+html, body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--buddy-fondo);
+    color: #1e293b;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--buddy-primario);
+    --bs-btn-border-color: var(--buddy-primario);
+    --bs-btn-hover-bg: #115e59;
+    --bs-btn-hover-border-color: #115e59;
+    --bs-btn-active-bg: #134e4a;
+    --bs-btn-active-border-color: #134e4a;
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+    box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem rgba(var(--buddy-primario-rgb), 0.5);
+}
+
+h1:focus {
+    outline: none;
+}
+
+.card {
+    border-color: var(--buddy-borde);
+    border-radius: 0.75rem;
+}
+
+.valid.modified:not([type=checkbox]) {
+    outline: 1px solid #26b050;
+}
+
+.invalid {
+    outline: 1px solid #e50000;
+}
+
+.validation-message {
+    color: #e50000;
+}
+
+.blazor-error-boundary {
+    background: #b32121;
+    padding: 1rem;
+    color: white;
+    border-radius: 0.5rem;
+}
+
+    .blazor-error-boundary::after {
+        content: "Se produjo un error al mostrar esta sección.";
+    }
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+    color: var(--bs-secondary-color);
+    text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+    text-align: start;
+}

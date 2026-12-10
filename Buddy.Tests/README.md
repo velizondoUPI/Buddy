@@ -16,6 +16,7 @@ mientras se completa la migración.
 |---|---|
 | `Infraestructura/` | `EjecucionDePruebas` (carpetas temporales), `PruebaConDatosTemporales` (clase base) y `DatosFicticios` |
 | `Controllers/` | Una clase de pruebas por controlador, por ejemplo `UsuarioControllerTests` |
+| `Servicios/` | Pruebas de `ContextoBuddy` y `AccesoBuddy`, la infraestructura que usa Buddy.Web |
 
 | Clase de pruebas | Métodos | Ejecuciones |
 |---|---:|---:|
@@ -32,7 +33,11 @@ mientras se completa la migración.
 | `RegistroPesoEntrenamientoControllerTests` | 17 | 41 |
 | `HistorialRutinasControllerTests` | 10 | 22 |
 | `EstadisticasProgresoControllerTests` | 12 | 25 |
-| **Total** | **283** | **581** |
+| `ContextoBuddyTests` | 10 | 10 |
+| `AccesoBuddyTests` | 24 | 33 |
+| **Total** | **317** | **624** |
+
+Resultado actual: 624 pruebas superadas, 0 fallidas y 0 omitidas.
 
 Cada prueba sigue el patrón Arrange, Act y Assert, y su nombre indica el método, el escenario
 y el resultado esperado: `RegistrarUsuario_CorreoDuplicado_LanzaExcepcion`. Las variantes de un
@@ -84,6 +89,22 @@ Además, `AsignacionRutinaControllerTests` comprueba la integración real: `Ruti
 
 Los repositorios no tienen interfaz, por lo que las pruebas de controladores usan repositorios reales
 en carpetas temporales (pruebas de integración).
+
+## Buddy.Web
+
+En la etapa 5 se creó `Buddy.Web`, una aplicación Blazor Web App (.NET 10, interactividad Server)
+que solo referencia a `Buddy.Core` y guarda sus datos en `%LocalAppData%\BuddyWeb`, separados de los
+de Windows Forms. Para usar los controladores existentes desde varias sesiones a la vez se agregaron
+dos clases en `Buddy.Core/Servicios`:
+
+- `ContextoBuddy`: crea una sola vez los 13 controladores y los 3 notificadores, y conecta sus
+  dependencias, igual que `Program.cs` de Windows Forms.
+- `AccesoBuddy`: ejecuta las operaciones de una en una, impide usar el contexto fuera de una
+  operación y bloquea la carpeta de datos para que otra instancia no la use al mismo tiempo.
+
+`ContextoBuddyTests` y `AccesoBuddyTests` comprueban la conexión de los controladores, la persistencia,
+las carpetas protegidas, el bloqueo de instancias, los registros simultáneos y la exclusión mutua.
+Ambas trabajan con carpetas temporales, como el resto de las pruebas.
 
 ## Cobertura
 

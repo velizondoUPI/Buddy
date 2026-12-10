@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="Buddy.Core/Buddy.Core.csproj" />
   <Project Path="Buddy.Tests/Buddy.Tests.csproj" />
+  <Project Path="Buddy.Web/Buddy.Web.csproj" />
   <Project Path="Buddy/Buddy.csproj" />
 </Solution>

@@ -1,0 +1,161 @@
+﻿@page "/"
+@inject AccesoBuddy Acceso
+@inject ILogger<Inicio> Logger
+
+<PageTitle>Inicio · Buddy</PageTitle>
+
+<section class="mb-4">
+    <h1 class="h3 mb-1">Panel de administración</h1>
+    <p class="text-body-secondary mb-0">
+        Buddy centraliza la gestión de socios, entrenadores, clases y entrenamientos del gimnasio.
+    </p>
+</section>
+
+<div class="alert alert-info border-0 shadow-sm" role="status">
+    <strong>Buddy.Web está en construcción.</strong>
+    Los módulos se habilitarán de forma progresiva. Mientras tanto, la gestión diaria continúa
+    en la aplicación de escritorio.
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h2 class="h6 text-body-secondary text-uppercase mb-0">Estado de los datos</h2>
+                    @switch (estado)
+                    {
+                        case EstadoDatos.Verificando:
+                            <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
+                            break;
+                        case EstadoDatos.Disponible:
+                            <span class="badge text-bg-success">Disponible</span>
+                            break;
+                        case EstadoDatos.RecuperadosDelRespaldo:
+                            <span class="badge text-bg-warning">Recuperados del respaldo</span>
+                            break;
+                        default:
+                            <span class="badge text-bg-danger">No disponible</span>
+                            break;
+                    }
+                </div>
+
+                @switch (estado)
+                {
+                    case EstadoDatos.Verificando:
+                        <p class="mb-0" role="status">Comprobando los datos…</p>
+                        break;
+                    case EstadoDatos.Disponible:
+                        <p class="mb-0">
+                            Los datos se cargaron correctamente. Buddy.Web utiliza un almacenamiento propio,
+                            independiente de la aplicación de escritorio.
+                        </p>
+                        break;
+                    case EstadoDatos.RecuperadosDelRespaldo:
+                        <p class="mb-0">
+                            Estos módulos se recuperaron desde una copia de respaldo y no admiten cambios
+                            hasta restaurar sus datos: @string.Join(", ", modulosRecuperados).
+                        </p>
+                        break;
+                    default:
+                        <p class="mb-0">
+                            No se pudieron cargar los datos. El detalle quedó registrado en el servidor.
+                        </p>
+                        break;
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Módulos disponibles</h2>
+                <p class="display-6 fw-semibold mb-1">
+                    @CatalogoModulos.ModulosDisponibles <span class="fs-5 text-body-secondary">de @CatalogoModulos.TotalModulos</span>
+                </p>
+                <p class="mb-0 text-body-secondary">Se habilitarán a medida que se completen sus pantallas.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-md-6 col-lg-4">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h2 class="h6 text-body-secondary text-uppercase mb-2">Acceso y seguridad</h2>
+                <p class="mb-0">
+                    El inicio de sesión con usuarios y roles se incorporará en la siguiente etapa.
+                    Hasta entonces, no es posible consultar ni modificar información de socios,
+                    entrenadores ni entrenamientos desde esta aplicación.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5 mb-3">Módulos del sistema</h2>
+
+<div class="row g-3">
+    @foreach (AreaBuddy area in CatalogoModulos.Areas)
+    {
+        <div class="col-12 col-xl-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-header bg-white fw-semibold">@area.Titulo</div>
+                <ul class="list-group list-group-flush">
+                    @foreach (ModuloBuddy modulo in area.Modulos)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-start gap-3">
+                            <div>
+                                @if (modulo.Disponible)
+                                {
+                                    <a class="fw-medium" href="@modulo.Ruta">@modulo.Titulo</a>
+                                }
+                                else
+                                {
+                                    <span class="fw-medium">@modulo.Titulo</span>
+                                }
+                                <div class="small text-body-secondary">@modulo.Descripcion</div>
+                            </div>
+                            @if (modulo.Disponible)
+                            {
+                                <span class="badge text-bg-success">Disponible</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-light border text-body-secondary">Próximamente</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private enum EstadoDatos
+    {
+        Verificando,
+        Disponible,
+        RecuperadosDelRespaldo,
+        NoDisponible
+    }
+
+    private EstadoDatos estado = EstadoDatos.Verificando;
+    private IReadOnlyList<string> modulosRecuperados = [];
+
+    // Solo consulta el estado general del almacenamiento; no muestra datos de negocio.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            modulosRecuperados = await Acceso.EjecutarAsync(contexto => contexto.ObtenerModulosRecuperados());
+            estado = modulosRecuperados.Count == 0 ? EstadoDatos.Disponible : EstadoDatos.RecuperadosDelRespaldo;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            Logger.LogError(ex, "No se pudieron cargar los datos de Buddy.Web.");
+            estado = EstadoDatos.NoDisponible;
+        }
+    }
+}

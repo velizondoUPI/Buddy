@@ -1,0 +1,48 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">
+            <span class="marca-logo" aria-hidden="true">B</span>
+            <span class="marca-texto">
+                <span class="marca-nombre">Buddy</span>
+                <span class="marca-lema">Gestión de gimnasio</span>
+            </span>
+        </a>
+    </div>
+</div>
+
+<input type="checkbox" title="Menú de navegación" aria-label="Abrir o cerrar el menú de navegación" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="nav flex-column" aria-label="Navegación principal">
+        <div class="nav-item px-3 pt-3">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
+            </NavLink>
+        </div>
+
+        @foreach (AreaBuddy area in CatalogoModulos.Areas)
+        {
+            <div class="nav-area px-3">@area.Titulo</div>
+
+            @foreach (ModuloBuddy modulo in area.Modulos)
+            {
+                <div class="nav-item px-3">
+                    @if (modulo.Disponible)
+                    {
+                        <NavLink class="nav-link" href="@modulo.Ruta">
+                            <span class="nav-punto" aria-hidden="true"></span> @modulo.Titulo
+                        </NavLink>
+                    }
+                    else
+                    {
+                        <span class="nav-link nav-link-pendiente" aria-disabled="true" title="Este módulo se habilitará en una próxima etapa.">
+                            <span class="nav-punto" aria-hidden="true"></span>
+                            <span class="flex-grow-1">@modulo.Titulo</span>
+                            <span class="badge nav-badge">Próximamente</span>
+                        </span>
+                    }
+                </div>
+            }
+        }
+    </nav>
+</div>
