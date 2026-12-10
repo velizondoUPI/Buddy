@@ -24,7 +24,15 @@ mientras se completa la migración.
 | `RutinaControllerTests` | 32 | 64 |
 | `ClaseControllerTests` | 25 | 57 |
 | `AsignacionRutinaControllerTests` | 13 | 35 |
-| **Total** | **140** | **301** |
+| `MetaControllerTests` | 20 | 45 |
+| `InsigniaControllerTests` (incluye `NotificadorLogros`) | 22 | 32 |
+| `NotificacionControllerTests` (incluye `NotificadorRutinas`) | 27 | 50 |
+| `VisitaControllerTests` | 16 | 31 |
+| `MedicionControllerTests` (incluye `NotificadorMediciones`) | 19 | 34 |
+| `RegistroPesoEntrenamientoControllerTests` | 17 | 41 |
+| `HistorialRutinasControllerTests` | 10 | 22 |
+| `EstadisticasProgresoControllerTests` | 12 | 25 |
+| **Total** | **283** | **581** |
 
 Cada prueba sigue el patrón Arrange, Act y Assert, y su nombre indica el método, el escenario
 y el resultado esperado: `RegistrarUsuario_CorreoDuplicado_LanzaExcepcion`. Las variantes de un
@@ -47,6 +55,11 @@ mismo comportamiento se agrupan con `[DataRow]`.
   (`DatosFicticios.EntrenadorFicticio` y `DatosFicticios.GuardarEntrenadores`).
 - Cada hash de contraseña usa 600 000 iteraciones. Solo las pruebas de registro y de cambio de
   contraseña lo calculan; los entrenadores preparados comparten un hash generado una vez por ejecución.
+- Los controladores que reciben una búsqueda de usuarios (`Func<int, Usuario?>`) usan
+  `DatosFicticios.UsuariosRegistrados`, con dos usuarios ficticios, y `DatosFicticios.BusquedaDeUsuarios`.
+- Las metas, asignaciones y visitas con fechas pasadas se guardan directamente con el repositorio
+  (`GuardarMetas`, `GuardarAsignaciones`, `GuardarVisitas`), porque los controladores solo aceptan
+  fechas actuales o futuras. Así las pruebas no dependen de la hora en que se ejecutan.
 
 ## Moq
 
@@ -57,6 +70,13 @@ Se usa solo con las interfaces que ya existen en `Buddy.Core`:
   y cuáles se omiten.
 - `IAsignacionesRutina`: simula en `RutinaController` las asignaciones de una rutina (vigentes,
   finalizadas, ausencia de resultados o fallo de la consulta) para evaluar su eliminación.
+- `Func<int, Usuario?>`: en `MetaControllerTests` se simula la búsqueda de usuarios para comprobar
+  que se consulta una sola vez y que no se consulta cuando el identificador es nulo o no válido.
+
+Los notificadores (`NotificadorLogros`, `NotificadorRutinas`, `NotificadorMediciones`) se prueban en la
+clase del controlador con el que trabajan, con controladores reales: notificaciones generadas,
+notificaciones pendientes cuando el archivo es de solo lectura o se recuperó del respaldo, y
+sincronización posterior sin duplicados.
 
 Además, `AsignacionRutinaControllerTests` comprueba la integración real: `RutinaController` usa el
 `AsignacionRutinaController` como `IAsignacionesRutina`, y `EntrenadorControllerTests` configura un
@@ -84,13 +104,30 @@ Los resultados se guardan en `TestResults` (excluida de Git).
 |---|---:|---:|---:|---:|
 | 10/12/2026 | 63 | 142 / 1854 (7,66 %) | 142 / 2154 (6,59 %) | 282 / 3389 (8,32 %) |
 | 10/12/2026 | 301 | 1117 / 1854 (60,25 %) | 1183 / 2154 (54,92 %) | 1778 / 3389 (52,46 %) |
+| 10/12/2026 | 581 | 1786 / 1854 (96,33 %) | 2067 / 2154 (95,96 %) | 3033 / 3389 (89,50 %) |
 
 | Controlador | Líneas | Cobertura |
 |---|---:|---:|
 | `UsuarioController` | 142 / 145 | 97,93 % |
 | `EntrenadorController` | 267 / 270 | 98,89 % |
-| `RutinaController` | 362 / 374 | 96,79 % |
+| `RutinaController` | 363 / 374 | 97,06 % |
 | `ClaseController` | 222 / 225 | 98,67 % |
 | `AsignacionRutinaController` | 124 / 135 | 91,85 % |
+| `MetaController` | 103 / 110 | 93,64 % |
+| `InsigniaController` | 72 / 75 | 96,00 % |
+| `NotificacionController` | 111 / 114 | 97,37 % |
+| `VisitaController` | 89 / 96 | 92,71 % |
+| `MedicionController` | 69 / 76 | 90,79 % |
+| `RegistroPesoEntrenamientoController` | 95 / 104 | 91,35 % |
+| `HistorialRutinasController` | 65 / 65 | 100,00 % |
+| `EstadisticasProgresoController` | 64 / 65 | 98,46 % |
 
-Los demás controladores todavía no tienen pruebas MSTest.
+| Servicio | Líneas | Cobertura |
+|---|---:|---:|
+| `NotificadorLogros` | 68 / 73 | 93,15 % |
+| `NotificadorRutinas` | 45 / 50 | 90,00 % |
+| `NotificadorMediciones` | 40 / 45 | 88,89 % |
+
+Las líneas sin cubrir son, sobre todo, los constructores que usan la carpeta real, los métodos que
+crean la búsqueda a partir de un `UsuarioController` y los bloques que envuelven errores inesperados
+de los notificadores.

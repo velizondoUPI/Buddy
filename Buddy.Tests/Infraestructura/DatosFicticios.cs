@@ -200,4 +200,86 @@ public static class DatosFicticios
         int capacidad = 20,
         string descripcion = "Clase de prueba.") =>
         controlador.RegistrarClase(nombre, descripcion, horarios ?? [Horario(DiaSemana.Lunes, 8, 9)], capacidad);
+
+    // ===================== Búsqueda de usuarios =====================
+
+    /// <summary>
+    /// Búsqueda de usuarios por identificador, igual a la que usan los controladores
+    /// cuando reciben un <see cref="UsuarioController"/>.
+    /// </summary>
+    public static Func<int, Usuario?> BusquedaDeUsuarios(UsuarioController usuarios) =>
+        id => usuarios.ObtenerUsuarios().FirstOrDefault(u => u.Id == id);
+
+    /// <summary>
+    /// Crea un controlador de usuarios en la carpeta indicada con dos usuarios ficticios
+    /// (identificadores 1 y 2) nacidos el <see cref="Nacimiento"/>.
+    /// </summary>
+    public static UsuarioController UsuariosRegistrados(string carpeta)
+    {
+        var usuarios = new UsuarioController(new UsuarioRepository(carpeta));
+        RegistrarUsuario(usuarios);
+        RegistrarUsuario(usuarios, "ficticio.dos", "dos@ejemplo.com");
+        return usuarios;
+    }
+
+    // ===================== Metas =====================
+
+    /// <summary>
+    /// Crea una meta con fechas relativas a hoy, sin pasar por el controlador, para preparar
+    /// metas cumplidas en el pasado o vencidas. Si se indica <paramref name="diaActualizacion"/>,
+    /// la meta registra ese avance y queda cumplida cuando alcanza el objetivo.
+    /// </summary>
+    public static MetaPersonal Meta(
+        int id,
+        int diaCreacion,
+        int diaLimite,
+        int idUsuario = 1,
+        decimal inicial = 0m,
+        decimal objetivo = 10m,
+        decimal? actual = null,
+        int? diaActualizacion = null,
+        string? descripcion = null)
+    {
+        DateTime creacion = DateTime.Today.AddDays(diaCreacion);
+        DateTime? actualizacion = diaActualizacion == null ? null : DateTime.Today.AddDays(diaActualizacion.Value).AddHours(12);
+        decimal valorActual = actual ?? inicial;
+        bool cumplida = objetivo > inicial ? valorActual >= objetivo : valorActual <= objetivo;
+        return new MetaPersonal(
+            id, idUsuario, descripcion ?? $"Meta ficticia {id}", "kg", inicial, objetivo, valorActual,
+            DateTime.Today.AddDays(diaLimite), creacion, actualizacion, cumplida ? actualizacion : null);
+    }
+
+    /// <summary>
+    /// Guarda metas ficticias en la carpeta temporal indicada.
+    /// </summary>
+    public static void GuardarMetas(string carpeta, params MetaPersonal[] metas) =>
+        new MetaRepository(carpeta).GuardarMetas(metas.ToList());
+
+    // ===================== Mediciones =====================
+
+    /// <summary>
+    /// Datos válidos de una medición física tomada hace los días indicados, salvo los que se indiquen.
+    /// </summary>
+    public static DatosMedicion Medicion(
+        int diasAtras = 1,
+        decimal pesoKg = 70m,
+        decimal estaturaCm = 170m,
+        decimal? cinturaCm = null,
+        decimal? porcentajeGrasa = null) =>
+        new(DateTime.Today.AddDays(-diasAtras).AddHours(8), pesoKg, estaturaCm, cinturaCm,
+            PorcentajeGrasa: porcentajeGrasa);
+
+    // ===================== Asignaciones y visitas =====================
+
+    /// <summary>
+    /// Guarda asignaciones ficticias en la carpeta temporal indicada.
+    /// </summary>
+    public static void GuardarAsignaciones(string carpeta, params AsignacionRutina[] asignaciones) =>
+        new AsignacionRutinaRepository(carpeta).GuardarAsignaciones(asignaciones.ToList());
+
+    /// <summary>
+    /// Guarda visitas ficticias en la carpeta temporal indicada.
+    /// </summary>
+    public static void GuardarVisitas(string carpeta, params Visita[] visitas) =>
+        new VisitaRepository(carpeta).GuardarVisitas(visitas.ToList());
 }
