@@ -1,0 +1,75 @@
+﻿@inject AccesoBuddy Acceso
+
+@* Lista para elegir un socio, filtrada según el rol de la sesión:
+   - Administrador: todos los socios.
+   - Entrenador: solo los socios con rutinas asignadas por él. Con ParaAsignar, todos los socios,
+     pero solo con su nombre, para poder asignarles la primera rutina.
+   - Socio: no se muestra la lista; se usa siempre su propio ID. *@
+
+@if (sesion != null && sesion.Rol != RolAcceso.Usuario)
+{
+    <label class="form-label" for="@Id">@Etiqueta</label>
+    <select id="@Id" class="form-select" value="@(IdUsuario?.ToString() ?? string.Empty)" @onchange="CambiarAsync">
+        <option value="">@(TextoTodos ?? "Seleccione un socio")</option>
+        @foreach (OpcionSocio socio in socios)
+        {
+            <option value="@socio.Id">@socio.Texto</option>
+        }
+    </select>
+}
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> EstadoAutenticacion { get; set; } = default!;
+
+    /// <summary>Socio seleccionado; null si no hay selección (o si se eligió "todos").</summary>
+    [Parameter]
+    public int? IdUsuario { get; set; }
+
+    [Parameter]
+    public EventCallback<int?> IdUsuarioChanged { get; set; }
+
+    [Parameter]
+    public string Etiqueta { get; set; } = "Socio";
+
+    /// <summary>Texto de la opción vacía cuando la lista se usa como filtro, por ejemplo "Todos los socios".</summary>
+    [Parameter]
+    public string? TextoTodos { get; set; }
+
+    /// <summary>Permite al entrenador elegir cualquier socio para asignarle su primera rutina.</summary>
+    [Parameter]
+    public bool ParaAsignar { get; set; }
+
+    [Parameter]
+    public string Id { get; set; } = "selectorSocio";
+
+    private SesionIniciada? sesion;
+    private List<OpcionSocio> socios = [];
+
+    private sealed record OpcionSocio(int Id, string Texto);
+
+    protected override async Task OnInitializedAsync()
+    {
+        sesion = SesionClaims.ObtenerSesion((await EstadoAutenticacion).User);
+
+        if (sesion == null)
+            return;
+
+        if (sesion.Rol == RolAcceso.Usuario)
+        {
+            if (IdUsuario != sesion.IdPersona)
+                await IdUsuarioChanged.InvokeAsync(sesion.IdPersona);
+            return;
+        }
+
+        SesionIniciada actual = sesion;
+        socios = await Acceso.EjecutarAsync(c => c.Usuarios.ObtenerUsuarios()
+            .Where(u => (ParaAsignar && actual.Rol == RolAcceso.Entrenador) || c.ControlAcceso.PuedeAccederAUsuario(actual, u.Id))
+            .OrderBy(u => u.Nombre)
+            .Select(u => new OpcionSocio(u.Id, $"{u.Nombre} ({u.NombreUsuario})"))
+            .ToList());
+    }
+
+    private Task CambiarAsync(ChangeEventArgs e) =>
+        IdUsuarioChanged.InvokeAsync(int.TryParse(e.Value?.ToString(), out int id) ? id : null);
+}

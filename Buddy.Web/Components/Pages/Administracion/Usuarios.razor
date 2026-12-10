@@ -1,0 +1,289 @@
+﻿@page "/socios/usuarios"
+@attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
+@inherits PaginaBuddy
+
+<PageTitle>Usuarios · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Usuarios</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">@(idEditando == null ? "Registrar usuario" : "Actualizar usuario")</h2>
+
+        <EditForm Model="formulario" OnSubmit="GuardarAsync">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="nombre">Nombre completo</label>
+                    <InputText id="nombre" class="form-control" @bind-Value="formulario.Nombre" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="nombreUsuario">Nombre de usuario</label>
+                    <InputText id="nombreUsuario" class="form-control" @bind-Value="formulario.NombreUsuario" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="correo">Correo electrónico</label>
+                    <InputText id="correo" type="email" class="form-control" @bind-Value="formulario.Correo" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="fechaNacimiento">Fecha de nacimiento</label>
+                    <InputDate id="fechaNacimiento" class="form-control" @bind-Value="formulario.FechaNacimiento" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="peso">Peso (kg)</label>
+                    <InputNumber id="peso" class="form-control" step="0.1" @bind-Value="formulario.PesoKg" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="altura">Altura (m)</label>
+                    <InputNumber id="altura" class="form-control" step="0.01" @bind-Value="formulario.AlturaMetros" />
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">@(idEditando == null ? "Registrar" : "Guardar cambios")</button>
+                @if (idEditando != null)
+                {
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CancelarEdicion">Cancelar</button>
+                }
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@if (cuentaSeleccionada != null)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5 mb-1">Cuenta de acceso de @cuentaSeleccionada.Usuario.Nombre</h2>
+            <p class="text-body-secondary mb-3">
+                Estado: @TextosBuddy.TextoCuentaSocio(cuentaSeleccionada.Cuenta).
+                El socio inicia sesión con su nombre de usuario (@cuentaSeleccionada.Usuario.NombreUsuario).
+            </p>
+
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="contrasena">Contraseña</label>
+                    <input id="contrasena" type="password" class="form-control" autocomplete="new-password" @bind="contrasena" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="confirmacion">Confirmar contraseña</label>
+                    <input id="confirmacion" type="password" class="form-control" autocomplete="new-password" @bind="confirmacion" />
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                @if (cuentaSeleccionada.Cuenta == null)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="CrearCuentaAsync">Crear cuenta</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-primary" @onclick="RestablecerContrasenaAsync">Restablecer contraseña</button>
+                    @if (cuentaSeleccionada.Cuenta == EstadoCuenta.Activo)
+                    {
+                        <button type="button" class="btn btn-outline-danger" @onclick="() => CambiarEstadoCuentaAsync(false)">Desactivar cuenta</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-outline-success" @onclick="() => CambiarEstadoCuentaAsync(true)">Activar cuenta</button>
+                    }
+                }
+                <button type="button" class="btn btn-outline-secondary" @onclick="CerrarCuenta">Cerrar</button>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 mb-0">Usuarios registrados</h2>
+            <input class="form-control w-auto" placeholder="Buscar por nombre o usuario" aria-label="Buscar usuarios"
+                   @bind="busqueda" @bind:event="oninput" />
+        </div>
+
+        @if (FilasVisibles.Count == 0)
+        {
+            <p class="mb-0 text-body-secondary">No hay usuarios que mostrar.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Usuario</th>
+                            <th>Correo</th>
+                            <th>Nacimiento</th>
+                            <th class="text-end">Peso (kg)</th>
+                            <th class="text-end">Altura (m)</th>
+                            <th>Cuenta</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaUsuario fila in FilasVisibles)
+                        {
+                            <tr>
+                                <td>@fila.Usuario.Nombre</td>
+                                <td>@fila.Usuario.NombreUsuario</td>
+                                <td>@fila.Usuario.CorreoElectronico</td>
+                                <td>@fila.Usuario.FechaNacimiento.ToString("dd/MM/yyyy")</td>
+                                <td class="text-end">@fila.Usuario.PesoKg.ToString("0.##")</td>
+                                <td class="text-end">@fila.Usuario.AlturaMetros.ToString("0.00")</td>
+                                <td>@TextosBuddy.TextoCuentaSocio(fila.Cuenta)</td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => Editar(fila)">Editar</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => SeleccionarCuenta(fila)">Cuenta</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.GestionGimnasio;
+
+    // Usuario y estado de su cuenta de acceso (null si no tiene).
+    private sealed record FilaUsuario(Usuario Usuario, EstadoCuenta? Cuenta);
+
+    private sealed class FormularioUsuario
+    {
+        public string? Nombre { get; set; }
+        public string? NombreUsuario { get; set; }
+        public string? Correo { get; set; }
+        public DateTime? FechaNacimiento { get; set; }
+        public decimal? PesoKg { get; set; }
+        public decimal? AlturaMetros { get; set; }
+    }
+
+    private List<FilaUsuario> filas = [];
+    private FormularioUsuario formulario = new();
+    private int? idEditando;
+    private string busqueda = string.Empty;
+
+    private FilaUsuario? cuentaSeleccionada;
+    private string contrasena = string.Empty;
+    private string confirmacion = string.Empty;
+
+    private List<FilaUsuario> FilasVisibles => filas
+        .Where(f => string.IsNullOrWhiteSpace(busqueda) ||
+                    f.Usuario.Nombre.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                    f.Usuario.NombreUsuario.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    protected override async Task CargarAsync()
+    {
+        filas = await ConsultarAsync(c => c.Usuarios.ObtenerUsuarios()
+            .OrderBy(u => u.Nombre)
+            .Select(u => new FilaUsuario(u, c.Cuentas.ObtenerEstadoCuentaUsuario(u.Id)))
+            .ToList()) ?? [];
+
+        // Mantiene actualizado el panel de la cuenta después de cada operación.
+        if (cuentaSeleccionada != null)
+            cuentaSeleccionada = filas.FirstOrDefault(f => f.Usuario.Id == cuentaSeleccionada.Usuario.Id);
+    }
+
+    // Los valores vacíos se envían tal cual para que Buddy.Core muestre sus propios mensajes.
+    private async Task GuardarAsync()
+    {
+        FormularioUsuario f = formulario;
+        string nombre = f.Nombre ?? string.Empty;
+        string nombreUsuario = f.NombreUsuario ?? string.Empty;
+        string correo = f.Correo ?? string.Empty;
+        DateTime nacimiento = f.FechaNacimiento ?? DateTime.Today;
+        decimal peso = f.PesoKg ?? 0m;
+        decimal altura = f.AlturaMetros ?? 0m;
+
+        bool guardado = idEditando is int id
+            ? await EjecutarAsync(c => c.Usuarios.ActualizarUsuario(id, nombre, nombreUsuario, nacimiento, peso, altura, correo),
+                "Usuario actualizado correctamente.")
+            : await EjecutarAsync(c => c.Usuarios.RegistrarUsuario(nombre, nombreUsuario, nacimiento, peso, altura, correo),
+                "Usuario registrado correctamente.");
+
+        if (guardado)
+        {
+            CancelarEdicion();
+            await CargarAsync();
+        }
+    }
+
+    private void Editar(FilaUsuario fila)
+    {
+        LimpiarMensajes();
+        cuentaSeleccionada = null;
+        idEditando = fila.Usuario.Id;
+        formulario = new FormularioUsuario
+        {
+            Nombre = fila.Usuario.Nombre,
+            NombreUsuario = fila.Usuario.NombreUsuario,
+            Correo = fila.Usuario.CorreoElectronico,
+            FechaNacimiento = fila.Usuario.FechaNacimiento,
+            PesoKg = fila.Usuario.PesoKg,
+            AlturaMetros = fila.Usuario.AlturaMetros
+        };
+    }
+
+    private void CancelarEdicion()
+    {
+        idEditando = null;
+        formulario = new FormularioUsuario();
+    }
+
+    // ===================== Cuenta de acceso del socio =====================
+
+    private void SeleccionarCuenta(FilaUsuario fila)
+    {
+        LimpiarMensajes();
+        CancelarEdicion();
+        cuentaSeleccionada = fila;
+        LimpiarContrasenas();
+    }
+
+    private void CerrarCuenta()
+    {
+        cuentaSeleccionada = null;
+        LimpiarContrasenas();
+    }
+
+    private Task CrearCuentaAsync() => OperarCuentaAsync(
+        (c, id) => c.Cuentas.CrearCuentaUsuario(Sesion, id, contrasena, confirmacion),
+        "Cuenta creada. El socio ya puede iniciar sesión.");
+
+    private Task RestablecerContrasenaAsync() => OperarCuentaAsync(
+        (c, id) => c.Cuentas.RestablecerContrasenaUsuario(Sesion, id, contrasena, confirmacion),
+        "Contraseña restablecida.");
+
+    private Task CambiarEstadoCuentaAsync(bool activar) => OperarCuentaAsync(
+        (c, id) =>
+        {
+            if (activar)
+                c.Cuentas.ActivarCuentaUsuario(Sesion, id);
+            else
+                c.Cuentas.DesactivarCuentaUsuario(Sesion, id);
+        },
+        activar ? "Cuenta activada." : "Cuenta desactivada. El socio ya no puede usar Buddy.");
+
+    private async Task OperarCuentaAsync(Action<ContextoBuddy, int> operacion, string mensajeExito)
+    {
+        int idUsuario = cuentaSeleccionada!.Usuario.Id;
+
+        if (await EjecutarAsync(c => operacion(c, idUsuario), mensajeExito))
+        {
+            LimpiarContrasenas();
+            await CargarAsync();
+        }
+    }
+
+    private void LimpiarContrasenas()
+    {
+        contrasena = string.Empty;
+        confirmacion = string.Empty;
+    }
+}

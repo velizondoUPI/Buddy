@@ -1,0 +1,18 @@
+﻿@* Muestra el resultado de la última operación de una página. *@
+
+@if (Error != null)
+{
+    <div class="alert alert-danger" role="alert">@Error</div>
+}
+else if (Exito != null)
+{
+    <div class="alert alert-success" role="status">@Exito</div>
+}
+
+@code {
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public string? Exito { get; set; }
+}

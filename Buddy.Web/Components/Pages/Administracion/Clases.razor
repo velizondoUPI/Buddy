@@ -1,0 +1,301 @@
+﻿@page "/equipo/clases"
+@attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
+@inherits PaginaBuddy
+
+<PageTitle>Clases grupales · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Clases grupales</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Registrar clase</h2>
+
+        <EditForm Model="formulario" OnSubmit="RegistrarAsync">
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label class="form-label" for="nombre">Nombre</label>
+                    <InputText id="nombre" class="form-control" @bind-Value="formulario.Nombre" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="capacidad">Capacidad máxima</label>
+                    <InputNumber id="capacidad" class="form-control" @bind-Value="formulario.Capacidad" />
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="descripcion">Descripción</label>
+                    <InputTextArea id="descripcion" class="form-control" rows="2" @bind-Value="formulario.Descripcion" />
+                </div>
+            </div>
+
+            <h3 class="h6 mt-4">Horarios</h3>
+            @for (int i = 0; i < formulario.Horarios.Count; i++)
+            {
+                FilaHorario horario = formulario.Horarios[i];
+                <div class="row g-2 align-items-end mb-2">
+                    <div class="col-md-4">
+                        <label class="form-label" for="dia-@i">Día</label>
+                        <select id="dia-@i" class="form-select" @bind="horario.Dia">
+                            <option value="">Seleccione el día</option>
+                            @foreach (DiaSemana dia in Enum.GetValues<DiaSemana>())
+                            {
+                                <option value="@dia">@TextosBuddy.Texto(dia)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="inicio-@i">Hora de inicio</label>
+                        <input id="inicio-@i" type="time" class="form-control" @bind="horario.HoraInicio" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="fin-@i">Hora de fin</label>
+                        <input id="fin-@i" type="time" class="form-control" @bind="horario.HoraFin" />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-outline-danger w-100" @onclick="() => formulario.Horarios.Remove(horario)">Quitar</button>
+                    </div>
+                </div>
+            }
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => formulario.Horarios.Add(new FilaHorario())">Agregar horario</button>
+
+            <div class="mt-3">
+                <button type="submit" class="btn btn-primary">Registrar clase</button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@if (claseSeleccionada != null)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5 mb-1">Instructor de @claseSeleccionada.Clase.Nombre</h2>
+            <p class="text-body-secondary mb-3">Instructor actual: @claseSeleccionada.Instructor</p>
+
+            @if (instructoresDisponibles.Count == 0)
+            {
+                <p>No hay instructores disponibles para esta clase.</p>
+            }
+            else
+            {
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-6">
+                        <label class="form-label" for="instructor">Instructor</label>
+                        <select id="instructor" class="form-select" @bind="idInstructor">
+                            <option value="">Seleccione un instructor</option>
+                            @foreach (DatosInstructor instructor in instructoresDisponibles)
+                            {
+                                <option value="@instructor.Id">@instructor.NombreCompleto (@TextosBuddy.Texto(instructor.Especialidad))</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+            }
+
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                @if (instructoresDisponibles.Count > 0)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="AsignarInstructorAsync">Asignar instructor</button>
+                }
+                @if (claseSeleccionada.Clase.IdInstructor != null)
+                {
+                    <button type="button" class="btn btn-outline-danger" @onclick="RetirarInstructorAsync">Retirar instructor</button>
+                }
+                <button type="button" class="btn btn-outline-secondary" @onclick="CerrarInstructor">Cerrar</button>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Consultar clases</h2>
+
+        <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-4">
+                <label class="form-label" for="texto">Nombre o descripción</label>
+                <input id="texto" class="form-control" @bind="filtroTexto" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="filtroDia">Día</label>
+                <select id="filtroDia" class="form-select" @bind="filtroDia">
+                    <option value="">Todos los días</option>
+                    @foreach (DiaSemana dia in Enum.GetValues<DiaSemana>())
+                    {
+                        <option value="@dia">@TextosBuddy.Texto(dia)</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check">
+                    <input id="inactivas" type="checkbox" class="form-check-input" @bind="incluirInactivas" />
+                    <label class="form-check-label" for="inactivas">Incluir clases inactivas</label>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarAsync">Buscar</button>
+            </div>
+        </div>
+
+        @if (filas.Count == 0)
+        {
+            <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Clase</th>
+                            <th>Horarios</th>
+                            <th class="text-end">Capacidad</th>
+                            <th>Instructor</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaClase fila in filas)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-medium">@fila.Clase.Nombre</div>
+                                    <div class="small text-body-secondary">@fila.Clase.Descripcion</div>
+                                </td>
+                                <td>
+                                    @foreach (HorarioClase horario in fila.Clase.Horarios)
+                                    {
+                                        <div class="text-nowrap">@TextosBuddy.Texto(horario)</div>
+                                    }
+                                </td>
+                                <td class="text-end">@fila.Clase.CapacidadMaxima</td>
+                                <td>@fila.Instructor</td>
+                                <td>@TextosBuddy.Texto(fila.Clase.Estado)</td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => SeleccionarClaseAsync(fila)">Instructor</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.GestionGimnasio;
+
+    private sealed record FilaClase(ClaseGimnasio Clase, string Instructor);
+
+    private sealed class FilaHorario
+    {
+        public DiaSemana? Dia { get; set; }
+        public TimeOnly? HoraInicio { get; set; }
+        public TimeOnly? HoraFin { get; set; }
+    }
+
+    private sealed class FormularioClase
+    {
+        public string? Nombre { get; set; }
+        public string? Descripcion { get; set; }
+        public int? Capacidad { get; set; }
+        public List<FilaHorario> Horarios { get; set; } = [new FilaHorario()];
+    }
+
+    private FormularioClase formulario = new();
+
+    private string? filtroTexto;
+    private DiaSemana? filtroDia;
+    private bool incluirInactivas;
+    private List<FilaClase> filas = [];
+    private string mensajeSinResultados = string.Empty;
+
+    private FilaClase? claseSeleccionada;
+    private List<DatosInstructor> instructoresDisponibles = [];
+    private int? idInstructor;
+
+    protected override Task CargarAsync() => BuscarAsync();
+
+    // Los valores vacíos se envían tal cual para que Buddy.Core muestre sus propios mensajes.
+    private async Task RegistrarAsync()
+    {
+        FormularioClase f = formulario;
+        List<DatosHorario> horarios = f.Horarios.Select(h => new DatosHorario(h.Dia, h.HoraInicio, h.HoraFin)).ToList();
+
+        if (await EjecutarAsync(c => c.Clases.RegistrarClase(f.Nombre ?? "", f.Descripcion ?? "", horarios, f.Capacidad ?? 0),
+                "Clase registrada correctamente."))
+        {
+            formulario = new FormularioClase();
+            await BuscarAsync();
+        }
+    }
+
+    private async Task BuscarAsync()
+    {
+        string? texto = filtroTexto;
+        DiaSemana? dia = filtroDia;
+        bool inactivas = incluirInactivas;
+
+        filas = await ConsultarAsync(c => c.Clases.BuscarClases(texto, dia, null, null, inactivas)
+            .Select(clase => new FilaClase(clase, NombreInstructor(c, clase.Id)))
+            .ToList()) ?? [];
+
+        mensajeSinResultados = await ConsultarAsync(c => c.Clases.ObtenerMensajeSinResultados(inactivas)) ?? string.Empty;
+
+        if (claseSeleccionada != null)
+            claseSeleccionada = filas.FirstOrDefault(f => f.Clase.Id == claseSeleccionada.Clase.Id);
+    }
+
+    private static string NombreInstructor(ContextoBuddy contexto, int idClase) =>
+        contexto.Clases.ObtenerInstructorAsignado(idClase).Instructor?.NombreCompleto ?? "Sin instructor";
+
+    // ===================== Instructor =====================
+
+    private async Task SeleccionarClaseAsync(FilaClase fila)
+    {
+        LimpiarMensajes();
+        claseSeleccionada = fila;
+        idInstructor = null;
+        await CargarInstructoresAsync();
+    }
+
+    private async Task CargarInstructoresAsync()
+    {
+        int idClase = claseSeleccionada!.Clase.Id;
+        instructoresDisponibles = await ConsultarAsync(c => c.Clases.ObtenerInstructoresDisponibles(idClase)) ?? [];
+    }
+
+    private async Task AsignarInstructorAsync()
+    {
+        int idClase = claseSeleccionada!.Clase.Id;
+        int? instructor = idInstructor;
+
+        if (await EjecutarAsync(c => c.Clases.AsignarInstructor(idClase, instructor), "Instructor asignado."))
+            await ActualizarDespuesDeInstructorAsync();
+    }
+
+    private async Task RetirarInstructorAsync()
+    {
+        int idClase = claseSeleccionada!.Clase.Id;
+
+        if (await EjecutarAsync(c => c.Clases.RetirarInstructor(idClase), "Instructor retirado."))
+            await ActualizarDespuesDeInstructorAsync();
+    }
+
+    private async Task ActualizarDespuesDeInstructorAsync()
+    {
+        idInstructor = null;
+        await BuscarAsync();
+
+        if (claseSeleccionada != null)
+            await CargarInstructoresAsync();
+    }
+
+    private void CerrarInstructor()
+    {
+        claseSeleccionada = null;
+        instructoresDisponibles = [];
+    }
+}

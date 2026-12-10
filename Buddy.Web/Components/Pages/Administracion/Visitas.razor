@@ -1,0 +1,145 @@
+﻿@page "/socios/visitas"
+@attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
+@inherits PaginaBuddy
+
+<PageTitle>Visitas · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Visitas</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Registrar entrada</h2>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-6">
+                <SelectorSocio Id="socioEntrada" @bind-IdUsuario="idSocioEntrada" />
+            </div>
+            <div class="col-md-6">
+                <button type="button" class="btn btn-primary" @onclick="RegistrarEntradaAsync">Registrar entrada</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Consultar visitas</h2>
+
+        <div class="row g-3 align-items-end mb-3">
+            <div class="col-md-4">
+                <SelectorSocio Id="socioFiltro" Etiqueta="Socio" TextoTodos="Todos los socios" @bind-IdUsuario="filtroSocio" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="desde">Desde</label>
+                <input id="desde" type="date" class="form-control" @bind="filtroDesde" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="hasta">Hasta</label>
+                <input id="hasta" type="date" class="form-control" @bind="filtroHasta" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="estado">Estado</label>
+                <select id="estado" class="form-select" @bind="filtroEstado">
+                    <option value="">Todas</option>
+                    <option value="en-curso">En curso</option>
+                    <option value="finalizadas">Finalizadas</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarAsync">Buscar</button>
+            </div>
+        </div>
+
+        @if (filas.Count == 0)
+        {
+            <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Socio</th>
+                            <th>Entrada</th>
+                            <th>Salida</th>
+                            <th>Duración</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaVisita fila in filas)
+                        {
+                            <tr>
+                                <td>@fila.Socio</td>
+                                <td>@fila.Visita.FechaHoraEntrada.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@(fila.Visita.FechaHoraSalida?.ToString("dd/MM/yyyy HH:mm") ?? "En curso")</td>
+                                <td>@(fila.Visita.Duracion is TimeSpan duracion ? $"{(int)duracion.TotalHours} h {duracion.Minutes} min" : "")</td>
+                                <td class="text-end">
+                                    @if (fila.Visita.EnCurso)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => RegistrarSalidaAsync(fila.Visita.Id)">Registrar salida</button>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.GestionGimnasio;
+
+    private sealed record FilaVisita(Visita Visita, string Socio);
+
+    private int? idSocioEntrada;
+    private int? filtroSocio;
+    private DateTime? filtroDesde;
+    private DateTime? filtroHasta;
+    private string filtroEstado = string.Empty;
+
+    private List<FilaVisita> filas = [];
+    private string mensajeSinResultados = VisitaController.MensajeSinVisitas;
+
+    protected override Task CargarAsync() => BuscarAsync();
+
+    private async Task RegistrarEntradaAsync()
+    {
+        int? idUsuario = idSocioEntrada;
+
+        if (await EjecutarAsync(c => c.Visitas.RegistrarEntrada(idUsuario), "Entrada registrada."))
+        {
+            idSocioEntrada = null;
+            await BuscarAsync();
+        }
+    }
+
+    private async Task RegistrarSalidaAsync(int idVisita)
+    {
+        if (await EjecutarAsync(c => c.Visitas.RegistrarSalida(idVisita), "Salida registrada."))
+            await BuscarAsync();
+    }
+
+    private async Task BuscarAsync()
+    {
+        int? socio = filtroSocio;
+        DateTime? desde = filtroDesde;
+        DateTime? hasta = filtroHasta;
+        bool? enCurso = filtroEstado switch { "en-curso" => true, "finalizadas" => false, _ => null };
+        bool hayFiltros = socio != null || desde != null || hasta != null || enCurso != null;
+
+        filas = await ConsultarAsync(c =>
+        {
+            Dictionary<int, string> nombres = c.Usuarios.ObtenerUsuarios().ToDictionary(u => u.Id, u => u.Nombre);
+            return c.Visitas.ObtenerVisitas(socio, desde, hasta, enCurso)
+                .Select(v => new FilaVisita(v, nombres.GetValueOrDefault(v.IdUsuario, "Usuario no encontrado")))
+                .ToList();
+        }) ?? [];
+
+        mensajeSinResultados = hayFiltros ? VisitaController.MensajeSinCoincidencias : VisitaController.MensajeSinVisitas;
+    }
+}
