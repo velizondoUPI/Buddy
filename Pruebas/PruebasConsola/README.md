@@ -239,6 +239,33 @@ El código de salida es 0 solo si todas pasan.
 - Las futuras pruebas de MSTest deberán ser completamente independientes de los datos reales: no los leerán ni los
   copiarán, y usarán siempre los constructores que reciben un repositorio con una carpeta temporal.
 
+## Cobertura de código
+
+Desde la carpeta raíz del repositorio:
+
+```
+powershell -ExecutionPolicy Bypass -File Pruebas\MedirCobertura.ps1
+```
+
+El script compila, ejecuta `PruebasConsola.exe` con `Microsoft.CodeCoverage.Console.exe` (incluido en Visual Studio)
+y la configuración de `Pruebas\configuracion-cobertura.xml`, que mide solo `Buddy.Core.dll` y excluye el código
+generado por el compilador. Si las comprobaciones no terminan con 0 fallidas, descarta la medición. Muestra la
+cobertura de líneas de cada controlador y tres cifras globales, calculadas sumando líneas y no promediando
+porcentajes. Los resultados quedan en `TestResults\cobertura` (excluida de Git); el archivo `.coverage` puede abrirse
+en Visual Studio con *Importar resultados* en la ventana de resultados de la cobertura de código.
+
+Medición inicial (10/12/2026, 1530 aprobadas y 0 fallidas):
+
+| Ámbito | Líneas cubiertas | Líneas totales | Cobertura |
+|---|---:|---:|---:|
+| `Buddy.Core` completo | 3091 | 3389 | 91,21 % |
+| Carpeta `Controllers` | 2062 | 2154 | 95,73 % |
+| Los 13 `*Controller.cs` | 1766 | 1854 | 95,25 % |
+
+Es un diagnóstico, no la cifra oficial del requisito del 60 %, que se obtendrá con MSTest. Incluye las líneas que
+solo se ejecutan al preparar datos, y depende de los datos reales en las secciones 10 y 35. Los constructores de
+conveniencia que usan la carpeta real no se ejecutan en las pruebas, por lo que aparecen sin cubrir.
+
 ## Origen
 
 El proyecto original estaba en una carpeta temporal que el sistema borró.

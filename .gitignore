@@ -11,3 +11,8 @@
 # Archivos temporales
 *.tmp
 *.bak
+
+# Resultados de pruebas y cobertura
+TestResults/
+*.coverage
+*.cobertura.xml
