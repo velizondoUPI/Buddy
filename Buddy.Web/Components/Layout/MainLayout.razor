@@ -9,6 +9,19 @@
         <header class="top-row px-4">
             <span class="top-row-titulo">Sistema de administración de gimnasios</span>
             <span class="badge rounded-pill text-bg-light border">Versión preliminar</span>
+
+            <AuthorizeView>
+                <Authorized>
+                    <span class="ms-auto small">
+                        @context.User.Identity?.Name
+                        <span class="text-body-secondary">(@NombreRol(context.User))</span>
+                    </span>
+                    <form method="post" action="@AutenticacionBuddy.RutaCerrarSesion.TrimStart('/')" class="ms-2">
+                        <AntiforgeryToken />
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">Cerrar sesión</button>
+                    </form>
+                </Authorized>
+            </AuthorizeView>
         </header>
 
         <article class="content px-4">
@@ -26,3 +39,14 @@
     <a href="." class="reload">Recargar</a>
     <span class="dismiss" title="Cerrar">🗙</span>
 </div>
+
+@code {
+    private static string NombreRol(System.Security.Claims.ClaimsPrincipal usuario) =>
+        SesionClaims.ObtenerSesion(usuario)?.Rol switch
+        {
+            RolAcceso.Administrador => "Administrador",
+            RolAcceso.Entrenador => "Entrenador",
+            RolAcceso.Usuario => "Socio",
+            _ => string.Empty
+        };
+}

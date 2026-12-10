@@ -12,13 +12,22 @@
     <link rel="stylesheet" href="@Assets["Buddy.Web.styles.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <HeadOutlet @rendermode="PaginaInteractiva" />
 </head>
 
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    <Routes @rendermode="PaginaInteractiva" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    // Las páginas de cuenta se procesan en el servidor (sin interactividad) porque escriben la cookie de sesión.
+    private IComponentRenderMode? PaginaInteractiva =>
+        HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+}

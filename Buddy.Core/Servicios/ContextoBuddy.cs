@@ -40,6 +40,8 @@ namespace Buddy.Servicios
             typeof(RegistroPesoEntrenamientoController),
             typeof(HistorialRutinasController),
             typeof(EstadisticasProgresoController),
+            typeof(CuentaController),
+            typeof(ControlAccesoDatos),
             typeof(NotificadorLogros),
             typeof(NotificadorMediciones),
             typeof(NotificadorRutinas)
@@ -60,6 +62,8 @@ namespace Buddy.Servicios
         private readonly RegistroPesoEntrenamientoController registrosPeso;
         private readonly HistorialRutinasController historialRutinas;
         private readonly EstadisticasProgresoController estadisticas;
+        private readonly CuentaController cuentas;
+        private readonly ControlAccesoDatos controlAcceso;
         private readonly NotificadorLogros notificadorLogros;
         private readonly NotificadorMediciones notificadorMediciones;
         private readonly NotificadorRutinas notificadorRutinas;
@@ -79,10 +83,14 @@ namespace Buddy.Servicios
             ArgumentException.ThrowIfNullOrWhiteSpace(carpetaDatos);
             this.operacionActiva = operacionActiva ?? throw new ArgumentNullException(nameof(operacionActiva));
 
-            // Usuarios y entrenadores comparten la validación de nombres de usuario y correos.
+            // Socios, entrenadores y administradores no pueden repetir nombres de usuario:
+            // cada uno consulta a los otros dos al registrarse o actualizarse.
             usuarios = new UsuarioController(new UsuarioRepository(carpetaDatos));
-            entrenadores = new EntrenadorController(new EntrenadorRepository(carpetaDatos), usuarios);
-            usuarios.ConfigurarCuentasExternas(entrenadores);
+            cuentas = new CuentaController(new CuentaAccesoRepository(carpetaDatos), usuarios);
+            entrenadores = new EntrenadorController(
+                new EntrenadorRepository(carpetaDatos), new CuentasCombinadas(usuarios, cuentas));
+            usuarios.ConfigurarCuentasExternas(new CuentasCombinadas(entrenadores, cuentas));
+            cuentas.ConfigurarEntrenadores(entrenadores);
 
             // Todas las búsquedas de usuarios consultan el mismo controlador en memoria.
             Func<int, Usuario?> buscarUsuario = id => usuarios.ObtenerUsuarios().FirstOrDefault(u => u.Id == id);
@@ -103,6 +111,7 @@ namespace Buddy.Servicios
                 new RegistroPesoEntrenamientoRepository(carpetaDatos), buscarUsuario, rutinas, asignaciones);
             historialRutinas = new HistorialRutinasController(asignaciones, rutinas, entrenadores);
             estadisticas = new EstadisticasProgresoController(mediciones);
+            controlAcceso = new ControlAccesoDatos(cuentas, asignaciones);
 
             notificadorLogros = new NotificadorLogros(metas, insignias, notificaciones);
             notificadorMediciones = new NotificadorMediciones(notificaciones, mediciones);
@@ -149,6 +158,12 @@ namespace Buddy.Servicios
         /// <summary>Estadísticas de progreso físico.</summary>
         public EstadisticasProgresoController Estadisticas => Verificar(estadisticas);
 
+        /// <summary>Inicio de sesión y cuentas de administradores y socios.</summary>
+        public CuentaController Cuentas => Verificar(cuentas);
+
+        /// <summary>Qué socios puede consultar cada sesión.</summary>
+        public ControlAccesoDatos ControlAcceso => Verificar(controlAcceso);
+
         /// <summary>Actualiza metas y genera las insignias y notificaciones de logros.</summary>
         public NotificadorLogros NotificadorLogros => Verificar(notificadorLogros);
 
@@ -179,7 +194,8 @@ namespace Buddy.Servicios
                 ("Notificaciones", notificaciones.DatosRecuperadosDelRespaldo),
                 ("Visitas", visitas.DatosRecuperadosDelRespaldo),
                 ("Mediciones", mediciones.DatosRecuperadosDelRespaldo),
-                ("Cargas de entrenamiento", registrosPeso.DatosRecuperadosDelRespaldo)
+                ("Cargas de entrenamiento", registrosPeso.DatosRecuperadosDelRespaldo),
+                ("Cuentas de acceso", cuentas.DatosRecuperadosDelRespaldo)
             };
 
             return modulos.Where(m => m.Recuperado).Select(m => m.Nombre).ToList().AsReadOnly();

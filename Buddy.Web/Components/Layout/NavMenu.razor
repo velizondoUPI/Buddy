@@ -20,7 +20,8 @@
             </NavLink>
         </div>
 
-        @foreach (AreaBuddy area in CatalogoModulos.Areas)
+        @* Cada rol ve solo los módulos que permite su política. *@
+        @foreach (AreaBuddy area in AreasVisibles)
         {
             <div class="nav-area px-3">@area.Titulo</div>
 
@@ -46,3 +47,16 @@
         }
     </nav>
 </div>
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> EstadoAutenticacion { get; set; } = default!;
+
+    private IReadOnlyList<AreaBuddy> AreasVisibles { get; set; } = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        SesionIniciada? sesion = SesionClaims.ObtenerSesion((await EstadoAutenticacion).User);
+        AreasVisibles = sesion == null ? [] : CatalogoModulos.AreasPara(sesion.Rol);
+    }
+}

@@ -1,0 +1,22 @@
+﻿@inject NavigationManager Navegacion
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> EstadoAutenticacion { get; set; } = default!;
+
+    // Sin sesión: se pide iniciar sesión y luego se vuelve a la página solicitada.
+    // Con sesión, pero sin permiso para la página: se muestra el acceso denegado.
+    protected override async Task OnInitializedAsync()
+    {
+        AuthenticationState estado = await EstadoAutenticacion;
+
+        if (estado.User.Identity?.IsAuthenticated == true)
+        {
+            Navegacion.NavigateTo(AutenticacionBuddy.RutaAccesoDenegado.TrimStart('/'));
+            return;
+        }
+
+        string paginaSolicitada = Uri.EscapeDataString("/" + Navegacion.ToBaseRelativePath(Navegacion.Uri));
+        Navegacion.NavigateTo($"{AutenticacionBuddy.RutaInicioSesion.TrimStart('/')}?ReturnUrl={paginaSolicitada}", forceLoad: true);
+    }
+}

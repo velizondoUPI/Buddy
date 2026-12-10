@@ -1,0 +1,90 @@
+﻿@page "/iniciar-sesion"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject AccesoBuddy Acceso
+@inject NavigationManager Navegacion
+
+<PageTitle>Iniciar sesión · Buddy</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-3">Iniciar sesión</h1>
+
+                @if (error != null)
+                {
+                    <div class="alert alert-danger" role="alert">@error</div>
+                }
+
+                <EditForm Model="Datos" FormName="iniciar-sesion" OnSubmit="IniciarAsync" method="post">
+                    <div class="mb-3">
+                        <label class="form-label" for="nombreUsuario">Nombre de usuario</label>
+                        <InputText id="nombreUsuario" class="form-control" @bind-Value="Datos.NombreUsuario" autocomplete="username" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="contrasena">Contraseña</label>
+                        <InputText id="contrasena" type="password" class="form-control" @bind-Value="Datos.Contrasena" autocomplete="current-password" />
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Ingresar</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const string MensajeCredenciales = "Usuario o contraseña incorrectos.";
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private DatosInicio Datos { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? error;
+
+    // Mientras no exista un administrador, se envía a la configuración inicial.
+    protected override async Task OnInitializedAsync()
+    {
+        Datos ??= new();
+
+        if (!await Acceso.EjecutarAsync(c => c.Cuentas.HayAdministrador()))
+            Navegacion.NavigateTo("configuracion-inicial");
+    }
+
+    private async Task IniciarAsync()
+    {
+        string nombre = Datos.NombreUsuario ?? string.Empty;
+        string contrasena = Datos.Contrasena ?? string.Empty;
+        SesionIniciada? sesion = await Acceso.EjecutarAsync(c => c.Cuentas.IniciarSesion(nombre, contrasena));
+
+        if (sesion == null)
+        {
+            error = MensajeCredenciales;
+            return;
+        }
+
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
+            SesionClaims.CrearPrincipal(sesion, CookieAuthenticationDefaults.AuthenticationScheme));
+        Navegacion.NavigateTo(DestinoSeguro(), forceLoad: true);
+    }
+
+    // Solo se vuelve a rutas de Buddy, nunca a otro sitio (por ejemplo "//sitio" o "https://sitio").
+    private string DestinoSeguro() =>
+        !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') &&
+        !ReturnUrl.StartsWith("//") && !ReturnUrl.StartsWith("/\\")
+            ? "." + ReturnUrl
+            : "./";
+
+    private sealed class DatosInicio
+    {
+        public string? NombreUsuario { get; set; }
+        public string? Contrasena { get; set; }
+    }
+}

@@ -5,6 +5,7 @@ using Buddy.Web.Configuracion;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AgregarBuddy();
+builder.AgregarAutenticacionBuddy();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -26,10 +27,13 @@ app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages:
 app.UseHttpsRedirection();
 app.UseRequestLocalization();
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+app.MapearCierreSesion();
 
 app.Run();

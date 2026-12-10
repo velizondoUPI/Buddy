@@ -84,9 +84,9 @@
             <div class="card-body">
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Acceso y seguridad</h2>
                 <p class="mb-0">
-                    El inicio de sesión con usuarios y roles se incorporará en la siguiente etapa.
-                    Hasta entonces, no es posible consultar ni modificar información de socios,
-                    entrenadores ni entrenamientos desde esta aplicación.
+                    Cada persona inicia sesión con su propia cuenta y solo ve los módulos de su rol:
+                    administrador, entrenador o socio. Las contraseñas se guardan cifradas y una
+                    cuenta desactivada pierde el acceso de inmediato.
                 </p>
             </div>
         </div>
@@ -96,7 +96,7 @@
 <h2 class="h5 mb-3">Módulos del sistema</h2>
 
 <div class="row g-3">
-    @foreach (AreaBuddy area in CatalogoModulos.Areas)
+    @foreach (AreaBuddy area in areasVisibles)
     {
         <div class="col-12 col-xl-6">
             <div class="card h-100 shadow-sm">
@@ -143,10 +143,17 @@
 
     private EstadoDatos estado = EstadoDatos.Verificando;
     private IReadOnlyList<string> modulosRecuperados = [];
+    private IReadOnlyList<AreaBuddy> areasVisibles = [];
+
+    [CascadingParameter]
+    private Task<AuthenticationState> EstadoAutenticacion { get; set; } = default!;
 
     // Solo consulta el estado general del almacenamiento; no muestra datos de negocio.
     protected override async Task OnInitializedAsync()
     {
+        SesionIniciada? sesion = SesionClaims.ObtenerSesion((await EstadoAutenticacion).User);
+        areasVisibles = sesion == null ? [] : CatalogoModulos.AreasPara(sesion.Rol);
+
         try
         {
             modulosRecuperados = await Acceso.EjecutarAsync(contexto => contexto.ObtenerModulosRecuperados());

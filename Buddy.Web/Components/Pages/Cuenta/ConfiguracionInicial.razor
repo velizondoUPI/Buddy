@@ -1,0 +1,84 @@
+﻿@page "/configuracion-inicial"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@inject AccesoBuddy Acceso
+@inject NavigationManager Navegacion
+
+<PageTitle>Configuración inicial · Buddy</PageTitle>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-2">Configuración inicial</h1>
+                <p class="text-body-secondary">
+                    Cree la cuenta del administrador. Este paso solo está disponible mientras no exista ninguna.
+                </p>
+
+                @if (error != null)
+                {
+                    <div class="alert alert-danger" role="alert">@error</div>
+                }
+
+                <EditForm Model="Datos" FormName="configuracion-inicial" OnSubmit="CrearAsync" method="post">
+                    <div class="mb-3">
+                        <label class="form-label" for="nombreUsuario">Nombre de usuario</label>
+                        <InputText id="nombreUsuario" class="form-control" @bind-Value="Datos.NombreUsuario" autocomplete="username" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="contrasena">Contraseña</label>
+                        <InputText id="contrasena" type="password" class="form-control" @bind-Value="Datos.Contrasena" autocomplete="new-password" />
+                        <div class="form-text">Al menos @EntrenadorController.LongitudMinimaContrasena caracteres.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="confirmacion">Confirmar contraseña</label>
+                        <InputText id="confirmacion" type="password" class="form-control" @bind-Value="Datos.Confirmacion" autocomplete="new-password" />
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Crear administrador</button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromForm]
+    private DatosAdministrador Datos { get; set; } = default!;
+
+    private string? error;
+
+    // Si ya existe un administrador, la página deja de estar disponible.
+    protected override async Task OnInitializedAsync()
+    {
+        Datos ??= new();
+
+        if (await Acceso.EjecutarAsync(c => c.Cuentas.HayAdministrador()))
+            Navegacion.NavigateTo("iniciar-sesion");
+    }
+
+    private async Task CrearAsync()
+    {
+        try
+        {
+            await Acceso.EjecutarAsync(c => c.Cuentas.CrearAdministradorInicial(
+                Datos.NombreUsuario ?? string.Empty, Datos.Contrasena ?? string.Empty, Datos.Confirmacion ?? string.Empty));
+            Navegacion.NavigateTo("iniciar-sesion");
+        }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Ya existe un administrador (por ejemplo, se creó en otra pestaña) o los datos no admiten cambios.
+            error = ex.Message;
+        }
+    }
+
+    private sealed class DatosAdministrador
+    {
+        public string? NombreUsuario { get; set; }
+        public string? Contrasena { get; set; }
+        public string? Confirmacion { get; set; }
+    }
+}

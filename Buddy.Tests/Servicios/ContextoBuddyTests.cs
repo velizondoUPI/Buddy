@@ -33,7 +33,7 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
     }
 
     [TestMethod]
-    public void Constructor_CreaLosTreceControladoresYLosTresNotificadores()
+    public void Constructor_CreaLosControladoresElControlDeAccesoYLosNotificadores()
     {
         // Arrange
         var contexto = CrearContexto();
@@ -41,11 +41,11 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         // Act
         object?[] componentes = Componentes().Select(p => p.GetValue(contexto)).ToArray();
 
-        // Assert
-        Assert.HasCount(16, componentes);
+        // Assert: 13 controladores de la etapa 4, CuentaController, ControlAccesoDatos y 3 notificadores.
+        Assert.HasCount(18, componentes);
         Assert.IsTrue(componentes.All(c => c != null && ContextoBuddy.EsComponente(c.GetType())));
-        Assert.AreEqual(13, componentes.Count(c => c!.GetType().Name.EndsWith("Controller")));
-        Assert.AreEqual(16, componentes.Select(c => c!.GetType()).Distinct().Count());
+        Assert.AreEqual(14, componentes.Count(c => c!.GetType().Name.EndsWith("Controller")));
+        Assert.AreEqual(18, componentes.Select(c => c!.GetType()).Distinct().Count());
     }
 
     [TestMethod]

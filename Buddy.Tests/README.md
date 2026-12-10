@@ -15,8 +15,8 @@ mientras se completa la migración.
 | Carpeta | Contenido |
 |---|---|
 | `Infraestructura/` | `EjecucionDePruebas` (carpetas temporales), `PruebaConDatosTemporales` (clase base) y `DatosFicticios` |
-| `Controllers/` | Una clase de pruebas por controlador, por ejemplo `UsuarioControllerTests` |
-| `Servicios/` | Pruebas de `ContextoBuddy` y `AccesoBuddy`, la infraestructura que usa Buddy.Web |
+| `Controllers/` | Una clase de pruebas por controlador, por ejemplo `UsuarioControllerTests`, y `ControlAccesoDatosTests` |
+| `Servicios/` | Pruebas de `ContextoBuddy`, `AccesoBuddy`, `PoliticasAcceso` y `SesionClaims`, que usa Buddy.Web |
 
 | Clase de pruebas | Métodos | Ejecuciones |
 |---|---:|---:|
@@ -35,9 +35,13 @@ mientras se completa la migración.
 | `EstadisticasProgresoControllerTests` | 12 | 25 |
 | `ContextoBuddyTests` | 10 | 10 |
 | `AccesoBuddyTests` | 24 | 33 |
-| **Total** | **317** | **624** |
+| `CuentaControllerTests` | 15 | 35 |
+| `ControlAccesoDatosTests` | 3 | 10 |
+| `PoliticasAccesoTests` | 2 | 10 |
+| `SesionClaimsTests` | 3 | 10 |
+| **Total** | **340** | **689** |
 
-Resultado actual: 624 pruebas superadas, 0 fallidas y 0 omitidas.
+Resultado actual: 689 pruebas superadas, 0 fallidas y 0 omitidas.
 
 Cada prueba sigue el patrón Arrange, Act y Assert, y su nombre indica el método, el escenario
 y el resultado esperado: `RegistrarUsuario_CorreoDuplicado_LanzaExcepcion`. Las variantes de un
@@ -105,6 +109,23 @@ dos clases en `Buddy.Core/Servicios`:
 `ContextoBuddyTests` y `AccesoBuddyTests` comprueban la conexión de los controladores, la persistencia,
 las carpetas protegidas, el bloqueo de instancias, los registros simultáneos y la exclusión mutua.
 Ambas trabajan con carpetas temporales, como el resto de las pruebas.
+
+### Autenticación y roles (etapa 6)
+
+- `CuentaController` guarda en `cuentas_acceso.json` las cuentas de administradores y de socios
+  (vinculadas por el ID del socio). Los entrenadores usan sus credenciales existentes. Las contraseñas
+  se calculan y verifican con `ServicioContrasenas`.
+- Los nombres de usuario no se repiten entre administradores, entrenadores y socios
+  (`CuentasCombinadas` une las consultas de nombres en registros y actualizaciones).
+- `ControlAccesoDatos` decide qué socios puede consultar cada sesión, y `PoliticasAcceso` qué roles
+  entran a cada grupo de módulos (GestionGimnasio, Entrenamiento y Seguimiento).
+- `CuentaControllerTests` crea el administrador, inicia sesión con los tres roles, rechaza
+  credenciales incorrectas y cuentas inactivas, restablece contraseñas, activa y desactiva cuentas,
+  y comprueba que el archivo nunca contiene contraseñas en texto plano.
+- `ControlAccesoDatosTests` comprueba que un socio solo accede a sus datos, que un entrenador solo
+  accede a los socios con rutinas asignadas por él y que una cuenta desactivada pierde el acceso.
+- `PoliticasAccesoTests` y `SesionClaimsTests` comprueban la tabla de permisos y los datos de la
+  cookie de sesión (rol e ID de la persona).
 
 ## Cobertura
 

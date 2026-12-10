@@ -1,4 +1,7 @@
-﻿namespace Buddy.Web.Navegacion;
+﻿using Buddy.Models;
+using Buddy.Servicios;
+
+namespace Buddy.Web.Navegacion;
 
 /// <summary>
 /// Módulo funcional de Buddy.Web.
@@ -6,11 +9,12 @@
 /// <param name="Titulo">Nombre visible en el menú.</param>
 /// <param name="Descripcion">Qué permitirá hacer el módulo.</param>
 /// <param name="Ruta">Ruta prevista para su página.</param>
+/// <param name="Politica">Política de <see cref="PoliticasAcceso"/> que decide qué roles lo ven.</param>
 /// <param name="Disponible">
 /// Solo es true cuando la página existe y está terminada. Mientras sea false,
 /// el menú lo muestra como próximo y no enlaza a ninguna página.
 /// </param>
-public sealed record ModuloBuddy(string Titulo, string Descripcion, string Ruta, bool Disponible = false);
+public sealed record ModuloBuddy(string Titulo, string Descripcion, string Ruta, string Politica, bool Disponible = false);
 
 /// <summary>
 /// Grupo de módulos relacionados del menú lateral.
@@ -18,7 +22,8 @@ public sealed record ModuloBuddy(string Titulo, string Descripcion, string Ruta,
 public sealed record AreaBuddy(string Titulo, IReadOnlyList<ModuloBuddy> Modulos);
 
 /// <summary>
-/// Fuente única de la navegación: el menú lateral y la página de inicio se generan a partir de ella.
+/// Fuente única de la navegación: el menú lateral y la página de inicio se generan a partir de ella,
+/// mostrando a cada rol solo los módulos que permite su política.
 /// Para habilitar un módulo, se crea su página y se marca como disponible.
 /// </summary>
 public static class CatalogoModulos
@@ -30,30 +35,38 @@ public static class CatalogoModulos
     [
         new("Socios",
         [
-            new("Usuarios", "Registro y actualización de los socios del gimnasio.", "socios/usuarios"),
-            new("Visitas", "Control de entradas y salidas del gimnasio.", "socios/visitas"),
-            new("Mediciones físicas", "Peso, estatura, perímetros y porcentaje de grasa.", "socios/mediciones"),
-            new("Metas personales", "Objetivos de cada socio y su avance.", "socios/metas")
+            new("Usuarios", "Registro y actualización de los socios del gimnasio.", "socios/usuarios", PoliticasAcceso.GestionGimnasio),
+            new("Visitas", "Control de entradas y salidas del gimnasio.", "socios/visitas", PoliticasAcceso.GestionGimnasio),
+            new("Mediciones físicas", "Peso, estatura, perímetros y porcentaje de grasa.", "socios/mediciones", PoliticasAcceso.Seguimiento),
+            new("Metas personales", "Objetivos de cada socio y su avance.", "socios/metas", PoliticasAcceso.Seguimiento)
         ]),
         new("Equipo y clases",
         [
-            new("Entrenadores", "Registro y datos de los entrenadores.", "equipo/entrenadores"),
-            new("Clases grupales", "Horarios, cupos e instructores de las clases.", "equipo/clases")
+            new("Entrenadores", "Registro y datos de los entrenadores.", "equipo/entrenadores", PoliticasAcceso.GestionGimnasio),
+            new("Clases grupales", "Horarios, cupos e instructores de las clases.", "equipo/clases", PoliticasAcceso.GestionGimnasio)
         ]),
         new("Entrenamiento",
         [
-            new("Rutinas", "Creación y modificación de rutinas de ejercicio.", "entrenamiento/rutinas"),
-            new("Asignación de rutinas", "Rutinas asignadas a cada socio y su vigencia.", "entrenamiento/asignaciones"),
-            new("Cargas de entrenamiento", "Peso, series y repeticiones por ejercicio.", "entrenamiento/cargas"),
-            new("Historial de rutinas", "Rutinas asignadas anteriormente a cada socio.", "entrenamiento/historial")
+            new("Rutinas", "Creación y modificación de rutinas de ejercicio.", "entrenamiento/rutinas", PoliticasAcceso.Entrenamiento),
+            new("Asignación de rutinas", "Rutinas asignadas a cada socio y su vigencia.", "entrenamiento/asignaciones", PoliticasAcceso.Entrenamiento),
+            new("Cargas de entrenamiento", "Peso, series y repeticiones por ejercicio.", "entrenamiento/cargas", PoliticasAcceso.Seguimiento),
+            new("Historial de rutinas", "Rutinas asignadas anteriormente a cada socio.", "entrenamiento/historial", PoliticasAcceso.Seguimiento)
         ]),
         new("Seguimiento",
         [
-            new("Estadísticas de progreso", "Evolución de las mediciones físicas.", "seguimiento/estadisticas"),
-            new("Insignias", "Logros obtenidos al cumplir metas.", "seguimiento/insignias"),
-            new("Notificaciones", "Avisos generados para cada socio.", "seguimiento/notificaciones")
+            new("Estadísticas de progreso", "Evolución de las mediciones físicas.", "seguimiento/estadisticas", PoliticasAcceso.Seguimiento),
+            new("Insignias", "Logros obtenidos al cumplir metas.", "seguimiento/insignias", PoliticasAcceso.Seguimiento),
+            new("Notificaciones", "Avisos generados para cada socio.", "seguimiento/notificaciones", PoliticasAcceso.Seguimiento)
         ])
     ];
+
+    /// <summary>
+    /// Áreas con los módulos que puede ver un rol. Las áreas sin módulos permitidos no se incluyen.
+    /// </summary>
+    public static IReadOnlyList<AreaBuddy> AreasPara(RolAcceso rol) =>
+        Areas.Select(a => a with { Modulos = a.Modulos.Where(m => PoliticasAcceso.Permite(m.Politica, rol)).ToList() })
+            .Where(a => a.Modulos.Count > 0)
+            .ToList();
 
     /// <summary>
     /// Cantidad total de módulos.
