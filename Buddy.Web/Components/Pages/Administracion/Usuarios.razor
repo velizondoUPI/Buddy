@@ -53,46 +53,15 @@
 
 @if (cuentaSeleccionada != null)
 {
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <h2 class="h5 mb-1">Cuenta de acceso de @cuentaSeleccionada.Usuario.Nombre</h2>
-            <p class="text-body-secondary mb-3">
-                Estado: @TextosBuddy.TextoCuentaSocio(cuentaSeleccionada.Cuenta).
-                El socio inicia sesión con su nombre de usuario (@cuentaSeleccionada.Usuario.NombreUsuario).
-            </p>
-
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label" for="contrasena">Contraseña</label>
-                    <input id="contrasena" type="password" class="form-control" autocomplete="new-password" @bind="contrasena" />
-                </div>
-                <div class="col-md-6">
-                    <label class="form-label" for="confirmacion">Confirmar contraseña</label>
-                    <input id="confirmacion" type="password" class="form-control" autocomplete="new-password" @bind="confirmacion" />
-                </div>
-            </div>
-
-            <div class="mt-3 d-flex flex-wrap gap-2">
-                @if (cuentaSeleccionada.Cuenta == null)
-                {
-                    <button type="button" class="btn btn-primary" @onclick="CrearCuentaAsync">Crear cuenta</button>
-                }
-                else
-                {
-                    <button type="button" class="btn btn-primary" @onclick="RestablecerContrasenaAsync">Restablecer contraseña</button>
-                    @if (cuentaSeleccionada.Cuenta == EstadoCuenta.Activo)
-                    {
-                        <button type="button" class="btn btn-outline-danger" @onclick="() => CambiarEstadoCuentaAsync(false)">Desactivar cuenta</button>
-                    }
-                    else
-                    {
-                        <button type="button" class="btn btn-outline-success" @onclick="() => CambiarEstadoCuentaAsync(true)">Activar cuenta</button>
-                    }
-                }
-                <button type="button" class="btn btn-outline-secondary" @onclick="CerrarCuenta">Cerrar</button>
-            </div>
-        </div>
-    </div>
+    <PanelCuenta @key="cuentaSeleccionada.Usuario.Id"
+                 Nombre="@cuentaSeleccionada.Usuario.Nombre"
+                 NombreUsuario="@cuentaSeleccionada.Usuario.NombreUsuario"
+                 Estado="cuentaSeleccionada.Cuenta"
+                 AvisoDesactivacion="Sus datos, rutinas, pagos, facturas e historiales se conservan."
+                 OnCrear="CrearCuentaAsync"
+                 OnRestablecer="RestablecerContrasenaAsync"
+                 OnCambiarEstado="CambiarEstadoCuentaAsync"
+                 OnCerrar="CerrarCuenta" />
 }
 
 <div class="card shadow-sm">
@@ -169,8 +138,6 @@
     private string busqueda = string.Empty;
 
     private FilaUsuario? cuentaSeleccionada;
-    private string contrasena = string.Empty;
-    private string confirmacion = string.Empty;
 
     private List<FilaUsuario> FilasVisibles => filas
         .Where(f => string.IsNullOrWhiteSpace(busqueda) ||
@@ -184,10 +151,6 @@
             .OrderBy(u => u.Nombre)
             .Select(u => new FilaUsuario(u, c.Cuentas.ObtenerEstadoCuentaUsuario(u.Id)))
             .ToList()) ?? [];
-
-        // Mantiene actualizado el panel de la cuenta después de cada operación.
-        if (cuentaSeleccionada != null)
-            cuentaSeleccionada = filas.FirstOrDefault(f => f.Usuario.Id == cuentaSeleccionada.Usuario.Id);
     }
 
     // Los valores vacíos se envían tal cual para que Buddy.Core muestre sus propios mensajes.
@@ -243,32 +206,22 @@
         LimpiarMensajes();
         CancelarEdicion();
         cuentaSeleccionada = fila;
-        LimpiarContrasenas();
     }
 
-    private void CerrarCuenta()
-    {
-        cuentaSeleccionada = null;
-        LimpiarContrasenas();
-    }
+    private void CerrarCuenta() => cuentaSeleccionada = null;
 
-    private Task CrearCuentaAsync() => OperarCuentaAsync(
-        (c, id) => c.Cuentas.CrearCuentaUsuario(Sesion, id, contrasena, confirmacion),
+    private Task CrearCuentaAsync((string Nueva, string Confirmacion) contrasena) => OperarCuentaAsync(
+        (c, id) => c.Cuentas.CrearCuentaUsuario(Sesion, id, contrasena.Nueva, contrasena.Confirmacion),
         "Cuenta creada. El socio ya puede iniciar sesión.");
 
-    private Task RestablecerContrasenaAsync() => OperarCuentaAsync(
-        (c, id) => c.Cuentas.RestablecerContrasenaUsuario(Sesion, id, contrasena, confirmacion),
+    private Task RestablecerContrasenaAsync((string Nueva, string Confirmacion) contrasena) => OperarCuentaAsync(
+        (c, id) => c.Cuentas.RestablecerContrasenaUsuario(Sesion, id, contrasena.Nueva, contrasena.Confirmacion),
         "Contraseña restablecida.");
 
-    private Task CambiarEstadoCuentaAsync(bool activar) => OperarCuentaAsync(
-        (c, id) =>
-        {
-            if (activar)
-                c.Cuentas.ActivarCuentaUsuario(Sesion, id);
-            else
-                c.Cuentas.DesactivarCuentaUsuario(Sesion, id);
-        },
-        activar ? "Cuenta activada." : "Cuenta desactivada. El socio ya no puede usar Buddy.");
+    private Task CambiarEstadoCuentaAsync(EstadoCuenta estado) => estado == EstadoCuenta.Activo
+        ? OperarCuentaAsync((c, id) => c.Cuentas.ActivarCuentaUsuario(Sesion, id), "Cuenta activada.")
+        : OperarCuentaAsync((c, id) => c.Cuentas.DesactivarCuentaUsuario(Sesion, id),
+            "Cuenta desactivada. El socio ya no puede usar Buddy.");
 
     private async Task OperarCuentaAsync(Action<ContextoBuddy, int> operacion, string mensajeExito)
     {
@@ -276,14 +229,8 @@
 
         if (await EjecutarAsync(c => operacion(c, idUsuario), mensajeExito))
         {
-            LimpiarContrasenas();
+            CerrarCuenta();
             await CargarAsync();
         }
-    }
-
-    private void LimpiarContrasenas()
-    {
-        contrasena = string.Empty;
-        confirmacion = string.Empty;
     }
 }

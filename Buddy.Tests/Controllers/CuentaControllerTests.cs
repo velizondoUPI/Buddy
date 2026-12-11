@@ -8,8 +8,9 @@ namespace Buddy.Tests.Controllers;
 
 /// <summary>
 /// Pruebas de <see cref="CuentaController"/>: administrador inicial, inicio de sesión de los tres roles,
-/// contraseñas guardadas como hash, cuentas de socios vinculadas por ID, operaciones reservadas al
-/// administrador, activación y desactivación, nombres de usuario únicos, persistencia y respaldos.
+/// contraseñas guardadas como hash, cuentas de socios vinculadas por ID, mantenimiento de las cuentas de
+/// socios y entrenadores reservado al administrador, activación y desactivación, conservación de los datos,
+/// protección del administrador, nombres de usuario únicos, persistencia y respaldos.
 /// Se usa <see cref="ContextoBuddy"/> para probar las mismas conexiones que usa Buddy.Web.
 /// </summary>
 [TestClass]
@@ -186,7 +187,10 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
                 () => contexto.Cuentas.CrearCuentaUsuario(sesion, 2, ClaveSocio, ClaveSocio),
                 () => contexto.Cuentas.RestablecerContrasenaUsuario(sesion, 1, "NuevaClave1", "NuevaClave1"),
                 () => contexto.Cuentas.DesactivarCuentaUsuario(sesion, 1),
-                () => contexto.Cuentas.ActivarCuentaUsuario(sesion, 1)
+                () => contexto.Cuentas.ActivarCuentaUsuario(sesion, 1),
+                () => contexto.Cuentas.RestablecerContrasenaEntrenador(sesion, 1, "NuevaClave1", "NuevaClave1"),
+                () => contexto.Cuentas.DesactivarCuentaEntrenador(sesion, 1),
+                () => contexto.Cuentas.ActivarCuentaEntrenador(sesion, 2)
             ];
 
             // Act y Assert
@@ -197,6 +201,9 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
 
         Assert.AreEqual(EstadoCuenta.Activo, contexto.Cuentas.ObtenerEstadoCuentaUsuario(1));
         Assert.IsNull(contexto.Cuentas.ObtenerEstadoCuentaUsuario(2));
+        Assert.AreEqual(EstadoCuenta.Activo, contexto.Entrenadores.ObtenerEntrenadorPorId(1)!.Estado);
+        Assert.AreEqual(EstadoCuenta.Inactivo, contexto.Entrenadores.ObtenerEntrenadorPorId(2)!.Estado);
+        Assert.IsNotNull(contexto.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
     }
 
     [TestMethod]
@@ -252,6 +259,199 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(EstadoCuenta.Inactivo, estado);
         Assert.IsTrue(contexto.Cuentas.EstaActiva(sesionAbierta));
         Assert.IsNotNull(contexto.Cuentas.IniciarSesion("ficticia.uno", ClaveSocio));
+    }
+
+    // ===================== Cuentas de entrenadores =====================
+
+    [TestMethod]
+    public void RestablecerContrasenaEntrenador_ReemplazaLaAnteriorConUnHashNuevoYPersiste()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConCuentas(conSocio: false);
+        Entrenador antes = contexto.Entrenadores.ObtenerEntrenadorPorId(1)!;
+
+        // Act
+        contexto.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1");
+
+        // Assert
+        ContextoBuddy recargado = CrearContexto();
+        Entrenador guardado = recargado.Entrenadores.ObtenerEntrenadorPorId(1)!;
+        Assert.IsNull(recargado.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
+        Assert.AreEqual(1, recargado.Cuentas.IniciarSesion("entrenador.1", "NuevaClave1")?.IdPersona);
+        Assert.AreNotEqual(antes.ContrasenaHash, guardado.ContrasenaHash);
+        Assert.AreNotEqual(antes.ContrasenaSalt, guardado.ContrasenaSalt);
+        Assert.IsFalse(File.ReadAllText(Path.Combine(Carpeta, "entrenadores.json")).Contains("NuevaClave1"));
+    }
+
+    [TestMethod]
+    [DataRow(99, "NuevaClave1", "NuevaClave1", "El entrenador no existe.")]
+    [DataRow(1, "", "", "La contraseña debe tener al menos 8 caracteres.")]
+    [DataRow(1, "Corta12", "Corta12", "La contraseña debe tener al menos 8 caracteres.")]
+    [DataRow(1, "NuevaClave1", "nuevaclave1", "La confirmación no coincide con la contraseña.")]
+    public void RestablecerContrasenaEntrenador_DatosInvalidos_ConservaLaAnterior(
+        int id, string contrasena, string confirmacion, string mensaje)
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConCuentas(conSocio: false);
+
+        // Act
+        var error = Assert.ThrowsExactly<ArgumentException>(
+            () => contexto.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, id, contrasena, confirmacion));
+
+        // Assert
+        Assert.AreEqual(mensaje, error.Message);
+        Assert.IsNotNull(contexto.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
+    }
+
+    [TestMethod]
+    public void RestablecerContrasenaEntrenador_CuentaInactiva_NoLaReactiva()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConCuentas(conSocio: false);
+
+        // Act
+        contexto.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, 2, "NuevaClave1", "NuevaClave1");
+
+        // Assert
+        Assert.AreEqual(EstadoCuenta.Inactivo, contexto.Entrenadores.ObtenerEntrenadorPorId(2)!.Estado);
+        Assert.IsNull(contexto.Cuentas.IniciarSesion("entrenador.2", "NuevaClave1"));
+    }
+
+    [TestMethod]
+    public void DesactivarYActivarCuentaEntrenador_ControlaElAccesoLasSesionesAbiertasYPersiste()
+    {
+        // Arrange: el entrenador ya tenía una sesión iniciada.
+        ContextoBuddy contexto = CrearContextoConCuentas(conSocio: false);
+        SesionIniciada sesionAbierta = contexto.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena)!;
+
+        // Act
+        contexto.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 1);
+        ContextoBuddy desactivado = CrearContexto();
+        contexto.Cuentas.ActivarCuentaEntrenador(SesionAdministrador, 1);
+        ContextoBuddy reactivado = CrearContexto();
+
+        // Assert: límite conocido, la sesión anterior vuelve a ser válida al reactivar la cuenta.
+        Assert.IsFalse(desactivado.Cuentas.EstaActiva(sesionAbierta));
+        Assert.IsNull(desactivado.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
+        Assert.IsTrue(reactivado.Cuentas.EstaActiva(sesionAbierta));
+        Assert.IsNotNull(reactivado.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
+    }
+
+    [TestMethod]
+    public void CambiarEstadoCuentaEntrenador_InexistenteOConElMismoEstado_NoGuardaCambios()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConCuentas(conSocio: false);
+        string archivo = Path.Combine(Carpeta, "entrenadores.json");
+        string huella = Huella(archivo);
+
+        // Act
+        var error = Assert.ThrowsExactly<ArgumentException>(
+            () => contexto.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 99));
+        contexto.Cuentas.ActivarCuentaEntrenador(SesionAdministrador, 1);
+        contexto.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 2);
+
+        // Assert
+        Assert.AreEqual("El entrenador no existe.", error.Message);
+        Assert.AreEqual(huella, Huella(archivo));
+        Assert.IsFalse(File.Exists(archivo + ".bak"));
+    }
+
+    [TestMethod]
+    public void MantenimientoDeEntrenadores_FallaElGuardado_NadaCambia()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConCuentas(conSocio: false);
+
+        // Act
+        ConArchivoDeSoloLectura(Path.Combine(Carpeta, "entrenadores.json"), () =>
+        {
+            Assert.ThrowsExactly<UnauthorizedAccessException>(
+                () => contexto.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 1));
+            Assert.ThrowsExactly<UnauthorizedAccessException>(
+                () => contexto.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1"));
+        });
+
+        // Assert
+        Assert.AreEqual(EstadoCuenta.Activo, contexto.Entrenadores.ObtenerEntrenadorPorId(1)!.Estado);
+        Assert.IsNotNull(contexto.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
+    }
+
+    [TestMethod]
+    public void MantenimientoDeEntrenadores_DatosDelRespaldo_SeRechaza()
+    {
+        // Arrange: el cambio de estado crea el respaldo, que conserva al entrenador activo.
+        string archivo = Path.Combine(Carpeta, "entrenadores.json");
+        CrearContextoConCuentas(conSocio: false).Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 1);
+        File.WriteAllText(archivo, "[ dañado");
+
+        // Act
+        ContextoBuddy recuperado = CrearContexto();
+
+        // Assert
+        Assert.IsTrue(recuperado.Entrenadores.DatosRecuperadosDelRespaldo);
+        Assert.ThrowsExactly<InvalidOperationException>(
+            () => recuperado.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 1));
+        Assert.ThrowsExactly<InvalidOperationException>(
+            () => recuperado.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1"));
+        Assert.AreEqual("[ dañado", File.ReadAllText(archivo));
+    }
+
+    // ===================== Protección del administrador y conservación de datos =====================
+
+    [TestMethod]
+    public void MantenimientoDeCuentas_MismoIdQueElAdministrador_NoAfectaSuCuenta()
+    {
+        // Arrange: el administrador, el socio y el entrenador tienen el ID 1.
+        ContextoBuddy contexto = CrearContextoConCuentas();
+
+        // Act
+        contexto.Cuentas.RestablecerContrasenaUsuario(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1");
+        contexto.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1");
+        contexto.Cuentas.DesactivarCuentaUsuario(SesionAdministrador, 1);
+        contexto.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 1);
+
+        // Assert
+        Assert.IsTrue(contexto.Cuentas.EstaActiva(SesionAdministrador));
+        Assert.AreEqual(SesionAdministrador, contexto.Cuentas.IniciarSesion(Administrador, ClaveAdministrador));
+        Assert.IsNull(contexto.Cuentas.IniciarSesion(Administrador, "NuevaClave1"));
+    }
+
+    [TestMethod]
+    public void DesactivarCuentas_ConservaTodosLosDatosYRegistrarUnPagoNoLasReactiva()
+    {
+        // Arrange: el entrenador 1 tiene una rutina asignada y el instructor 3, una clase.
+        DatosFicticios.GuardarEntrenadores(Carpeta, DatosFicticios.EntrenadorFicticio(1),
+            DatosFicticios.EntrenadorFicticio(3, TipoEntrenador.InstructorClasesGrupales));
+        ContextoBuddy contexto = CrearContextoConCuentas();
+        DateTime hoy = DateTime.Today;
+        DatosFicticios.CrearRutina(contexto.Rutinas);
+        contexto.NotificadorRutinas.AsignarRutina(1, 1, 1, hoy, hoy.AddDays(30), 1, null);
+        contexto.RegistrosPeso.RegistrarPesoEntrenamiento(1, new DatosPesoEntrenamiento(1, 1, hoy.AddMinutes(1), 40m, 3, 10));
+        DatosFicticios.RegistrarClase(contexto.Clases);
+        contexto.Clases.AsignarInstructor(1, 3);
+        contexto.NotificadorPagos.RegistrarPago(1, 20_000m, hoy, hoy);
+        string[] datos = Directory.GetFiles(Carpeta)
+            .Where(a => !Path.GetFileName(a).StartsWith("cuentas_acceso") && !Path.GetFileName(a).StartsWith("entrenadores"))
+            .ToArray();
+        string antes = Huellas();
+
+        // Act
+        contexto.Cuentas.DesactivarCuentaUsuario(SesionAdministrador, 1);
+        contexto.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 1);
+        contexto.Cuentas.DesactivarCuentaEntrenador(SesionAdministrador, 3);
+        string despues = Huellas();
+        contexto.NotificadorPagos.RegistrarPago(1, 20_000m, hoy, contexto.Pagos.CalcularPeriodo(1, hoy).Inicio);
+
+        // Assert
+        Assert.IsGreaterThanOrEqualTo(6, datos.Length);
+        Assert.AreEqual(antes, despues);
+        Assert.HasCount(2, contexto.Pagos.ObtenerPagos(1));
+        Assert.AreEqual(EstadoCuenta.Inactivo, contexto.Cuentas.ObtenerEstadoCuentaUsuario(1));
+        Assert.AreEqual(3, contexto.Clases.ObtenerInstructorAsignado(1).Instructor?.Id);
+        Assert.ThrowsExactly<ArgumentException>(() => DatosFicticios.CrearRutina(contexto.Rutinas, nombre: "Otra"));
+
+        string Huellas() => string.Join('|', datos.Select(a => $"{Path.GetFileName(a)}:{Huella(a)}"));
     }
 
     // ===================== Nombres de usuario únicos =====================

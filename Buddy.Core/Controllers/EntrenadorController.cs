@@ -403,27 +403,40 @@ namespace Buddy.Controllers
             
             (string hash, string sal) = ServicioContrasenas.GenerarHash(contrasenaNueva);
 
-            Entrenador actualizado = new Entrenador(
-                actual.Id,
-                actual.Identificacion,
-                actual.Nombre,
-                actual.PrimerApellido,
-                actual.SegundoApellido,
-                actual.FechaNacimiento,
-                actual.CorreoElectronico,
-                actual.NombreUsuario,
-                actual.Telefono,
-                hash,
-                sal,
-                actual.Tipo,
-                actual.Especialidad,
-                actual.Certificaciones,
-                actual.AniosExperiencia,
-                actual.Rol,
-                actual.Estado,
-                actual.FechaRegistro);
+            ReemplazarYGuardar(actual.ConContrasena(hash, sal));
+        }
 
-            ReemplazarYGuardar(actualizado);
+
+        /// <summary>
+        /// Asigna una contraseña nueva sin pedir la actual.
+        /// Es interno porque solo <see cref="CuentaController"/> puede usarlo, después de comprobar
+        /// que lo solicita un administrador activo.
+        /// </summary>
+        /// <exception cref="ArgumentException">El entrenador no existe o la contraseña no es válida.</exception>
+        internal void RestablecerContrasena(int id, string contrasenaNueva, string confirmacion)
+        {
+            Entrenador actual = ObtenerEntrenadorPorId(id)
+                ?? throw new ArgumentException("El entrenador no existe.");
+
+            ValidarContrasenaNueva(contrasenaNueva, confirmacion);
+
+            (string hash, string sal) = ServicioContrasenas.GenerarHash(contrasenaNueva);
+            ReemplazarYGuardar(actual.ConContrasena(hash, sal));
+        }
+
+
+        /// <summary>
+        /// Activa o desactiva la cuenta de un entrenador sin cambiar sus demás datos.
+        /// Es interno por el mismo motivo que <see cref="RestablecerContrasena"/>.
+        /// </summary>
+        /// <exception cref="ArgumentException">El entrenador no existe.</exception>
+        internal void CambiarEstado(int id, EstadoCuenta estado)
+        {
+            Entrenador actual = ObtenerEntrenadorPorId(id)
+                ?? throw new ArgumentException("El entrenador no existe.");
+
+            if (actual.Estado != estado)
+                ReemplazarYGuardar(actual.ConEstado(estado));
         }
 
 

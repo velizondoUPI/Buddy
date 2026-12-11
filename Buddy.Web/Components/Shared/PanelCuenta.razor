@@ -1,0 +1,129 @@
+﻿@* Panel del administrador para la cuenta de acceso de un socio o de un entrenador: crearla, restablecer
+   la contraseña, desactivarla (con confirmación) y activarla.
+   Solo recoge los datos: cada página ejecuta la operación y Buddy.Core valida y comprueba los permisos. *@
+
+<div id="panelCuenta" class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-1">Cuenta de acceso de @Nombre</h2>
+        <p class="text-body-secondary mb-3">
+            Estado: @TextosBuddy.TextoCuentaSocio(Estado). Inicia sesión con su nombre de usuario (@NombreUsuario).
+        </p>
+
+        @if (confirmandoDesactivacion)
+        {
+            <div class="alert alert-warning" role="alert">
+                <p class="mb-2">
+                    <strong>¿Desactivar la cuenta de @Nombre?</strong>
+                    No podrá iniciar sesión y sus sesiones abiertas se cerrarán. @AvisoDesactivacion
+                    Podrá activarla de nuevo cuando lo decida.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-sm btn-danger" disabled="@procesando"
+                            @onclick="() => CambiarEstadoAsync(EstadoCuenta.Inactivo)">Sí, desactivar</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@procesando"
+                            @onclick="() => confirmandoDesactivacion = false">Cancelar</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="cuentaContrasena">Contraseña nueva</label>
+                    <input id="cuentaContrasena" type="password" class="form-control" autocomplete="new-password" @bind="contrasena" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="cuentaConfirmacion">Confirmar contraseña</label>
+                    <input id="cuentaConfirmacion" type="password" class="form-control" autocomplete="new-password" @bind="confirmacion" />
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex flex-wrap gap-2">
+                @if (Estado == null)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => EnviarContrasenaAsync(OnCrear)">Crear cuenta</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => EnviarContrasenaAsync(OnRestablecer)">Restablecer contraseña</button>
+                    @if (Estado == EstadoCuenta.Activo)
+                    {
+                        <button type="button" class="btn btn-outline-danger" @onclick="() => confirmandoDesactivacion = true">Desactivar cuenta</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-outline-success" @onclick="() => CambiarEstadoAsync(EstadoCuenta.Activo)">Activar cuenta</button>
+                    }
+                }
+                <button type="button" class="btn btn-outline-secondary" @onclick="OnCerrar">Cerrar</button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>Nombre de la persona.</summary>
+    [Parameter, EditorRequired]
+    public string Nombre { get; set; } = string.Empty;
+
+    /// <summary>Nombre con el que inicia sesión.</summary>
+    [Parameter, EditorRequired]
+    public string NombreUsuario { get; set; } = string.Empty;
+
+    /// <summary>Estado de la cuenta; null si todavía no tiene.</summary>
+    [Parameter, EditorRequired]
+    public EstadoCuenta? Estado { get; set; }
+
+    /// <summary>Efectos de la desactivación que se muestran al pedir la confirmación.</summary>
+    [Parameter]
+    public string AvisoDesactivacion { get; set; } = string.Empty;
+
+    /// <summary>Crea la cuenta. Solo se usa cuando la persona no tiene una.</summary>
+    [Parameter]
+    public EventCallback<(string Nueva, string Confirmacion)> OnCrear { get; set; }
+
+    [Parameter]
+    public EventCallback<(string Nueva, string Confirmacion)> OnRestablecer { get; set; }
+
+    [Parameter]
+    public EventCallback<EstadoCuenta> OnCambiarEstado { get; set; }
+
+    [Parameter]
+    public EventCallback OnCerrar { get; set; }
+
+    private string contrasena = string.Empty;
+    private string confirmacion = string.Empty;
+    private bool confirmandoDesactivacion;
+    private bool procesando;
+
+    // Las contraseñas se borran del formulario después de cada intento, aunque no sean válidas.
+    private Task EnviarContrasenaAsync(EventCallback<(string Nueva, string Confirmacion)> operacion) =>
+        ProcesarAsync(async () =>
+        {
+            (string Nueva, string Confirmacion) datos = (contrasena, confirmacion);
+            contrasena = string.Empty;
+            confirmacion = string.Empty;
+            await operacion.InvokeAsync(datos);
+        });
+
+    private Task CambiarEstadoAsync(EstadoCuenta estado) => ProcesarAsync(() => OnCambiarEstado.InvokeAsync(estado));
+
+    // Ignora los clics repetidos mientras una operación está en curso.
+    private async Task ProcesarAsync(Func<Task> operacion)
+    {
+        if (procesando)
+            return;
+
+        procesando = true;
+
+        try
+        {
+            await operacion();
+        }
+        finally
+        {
+            procesando = false;
+            confirmandoDesactivacion = false;
+        }
+    }
+}

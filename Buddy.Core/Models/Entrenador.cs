@@ -113,6 +113,20 @@ namespace Buddy.Models
                 : $"{Nombre} {PrimerApellido} {SegundoApellido}";
 
 
+        /// <summary>Devuelve una copia del entrenador con otra contraseña.</summary>
+        public Entrenador ConContrasena(string hash, string sal) =>
+            new(Id, Identificacion, Nombre, PrimerApellido, SegundoApellido, FechaNacimiento, CorreoElectronico,
+                NombreUsuario, Telefono, hash, sal, Tipo, Especialidad, Certificaciones, AniosExperiencia,
+                Rol, Estado, FechaRegistro);
+
+
+        /// <summary>Devuelve una copia del entrenador con otro estado de cuenta.</summary>
+        public Entrenador ConEstado(EstadoCuenta estado) =>
+            new(Id, Identificacion, Nombre, PrimerApellido, SegundoApellido, FechaNacimiento, CorreoElectronico,
+                NombreUsuario, Telefono, ContrasenaHash, ContrasenaSalt, Tipo, Especialidad, Certificaciones,
+                AniosExperiencia, Rol, estado, FechaRegistro);
+
+
 
         /// <summary>
         /// Inicializa una nueva instancia de la clase Entrenador.

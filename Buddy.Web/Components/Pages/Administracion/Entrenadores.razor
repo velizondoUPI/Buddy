@@ -100,6 +100,18 @@
     </div>
 </div>
 
+@if (cuentaSeleccionada != null)
+{
+    <PanelCuenta @key="cuentaSeleccionada.Id"
+                 Nombre="@cuentaSeleccionada.NombreCompleto"
+                 NombreUsuario="@cuentaSeleccionada.NombreUsuario"
+                 Estado="cuentaSeleccionada.Estado"
+                 AvisoDesactivacion="Sus clases, rutinas y asignaciones se conservan. Mientras esté inactivo no podrá crear ni asignar rutinas, y las clases que tenga a cargo indicarán que el instructor no cumple los requisitos."
+                 OnRestablecer="RestablecerContrasenaAsync"
+                 OnCambiarEstado="CambiarEstadoCuentaAsync"
+                 OnCerrar="CerrarCuenta" />
+}
+
 <div class="card shadow-sm">
     <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -141,8 +153,9 @@
                                 <td>@TextosBuddy.Texto(entrenador.Especialidad)</td>
                                 <td class="text-end">@entrenador.AniosExperiencia años</td>
                                 <td>@TextosBuddy.Texto(entrenador.Estado)</td>
-                                <td class="text-end">
+                                <td class="text-end text-nowrap">
                                     <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => Editar(entrenador)">Editar</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => SeleccionarCuenta(entrenador)">Cuenta</button>
                                 </td>
                             </tr>
                         }
@@ -178,6 +191,7 @@
     private FormularioEntrenador formulario = new();
     private int? idEditando;
     private string busqueda = string.Empty;
+    private Entrenador? cuentaSeleccionada;
 
     private List<Entrenador> EntrenadoresVisibles => entrenadores
         .Where(e => string.IsNullOrWhiteSpace(busqueda) ||
@@ -220,6 +234,7 @@
     private void Editar(Entrenador entrenador)
     {
         LimpiarMensajes();
+        cuentaSeleccionada = null;
         idEditando = entrenador.Id;
         formulario = new FormularioEntrenador
         {
@@ -242,5 +257,36 @@
     {
         idEditando = null;
         formulario = new FormularioEntrenador();
+    }
+
+    // ===================== Cuenta de acceso del entrenador =====================
+
+    private void SeleccionarCuenta(Entrenador entrenador)
+    {
+        LimpiarMensajes();
+        CancelarEdicion();
+        cuentaSeleccionada = entrenador;
+    }
+
+    private void CerrarCuenta() => cuentaSeleccionada = null;
+
+    private Task RestablecerContrasenaAsync((string Nueva, string Confirmacion) contrasena) => OperarCuentaAsync(
+        (c, id) => c.Cuentas.RestablecerContrasenaEntrenador(Sesion, id, contrasena.Nueva, contrasena.Confirmacion),
+        "Contraseña restablecida.");
+
+    private Task CambiarEstadoCuentaAsync(EstadoCuenta estado) => estado == EstadoCuenta.Activo
+        ? OperarCuentaAsync((c, id) => c.Cuentas.ActivarCuentaEntrenador(Sesion, id), "Cuenta activada.")
+        : OperarCuentaAsync((c, id) => c.Cuentas.DesactivarCuentaEntrenador(Sesion, id),
+            "Cuenta desactivada. El entrenador ya no puede usar Buddy.");
+
+    private async Task OperarCuentaAsync(Action<ContextoBuddy, int> operacion, string mensajeExito)
+    {
+        int idEntrenador = cuentaSeleccionada!.Id;
+
+        if (await EjecutarAsync(c => operacion(c, idEntrenador), mensajeExito))
+        {
+            CerrarCuenta();
+            await CargarAsync();
+        }
     }
 }

@@ -7,14 +7,21 @@ using Buddy.Models;
 namespace Buddy.Controllers
 {
     /// <summary>
-    /// Gestiona el inicio de sesión de los tres roles y las cuentas de administradores y socios.
+    /// Gestiona el inicio de sesión de los tres roles y la administración de sus cuentas.
     /// <list type="bullet">
     /// <item>Los administradores y socios usan las cuentas de cuentas_acceso.json.</item>
-    /// <item>Los entrenadores usan las credenciales que ya tienen en su registro.</item>
+    /// <item>Los entrenadores usan las credenciales que ya tienen en su registro, que guarda
+    /// <see cref="EntrenadorController"/>.</item>
     /// <item>Las contraseñas se calculan y verifican con <see cref="ServicioContrasenas"/>.</item>
     /// </list>
     /// Las operaciones de administración reciben la sesión de quien las solicita y comprueban
-    /// que sea un administrador activo.
+    /// que sea un administrador activo. Ninguna permite desactivar la cuenta del administrador,
+    /// para que el sistema nunca quede sin acceso administrativo.
+    /// <para>
+    /// Al desactivar una cuenta, sus sesiones abiertas dejan de ser válidas. Hay dos límites conocidos:
+    /// restablecer la contraseña no cierra las sesiones abiertas, y si la cuenta se reactiva, una sesión
+    /// anterior que no se usó mientras estaba inactiva puede volver a ser válida hasta que venza.
+    /// </para>
     /// </summary>
     public class CuentaController : ICuentasRegistradas
     {
@@ -25,8 +32,8 @@ namespace Buddy.Controllers
 
         private readonly List<CuentaAcceso> cuentas;
         private readonly CuentaAccesoRepository repositorio;
-        // Solo se utilizan para consultar; nunca se modifican desde aquí.
         private readonly UsuarioController usuarioController;
+        // De los entrenadores solo se cambian la contraseña y el estado de la cuenta.
         private EntrenadorController? entrenadorController;
 
 
@@ -152,6 +159,7 @@ namespace Buddy.Controllers
 
         /// <summary>
         /// Asigna una contraseña nueva a la cuenta de un socio, por ejemplo cuando la olvidó.
+        /// No cierra las sesiones que ya estén abiertas.
         /// </summary>
         /// <exception cref="UnauthorizedAccessException">Quien lo solicita no es un administrador activo.</exception>
         /// <exception cref="ArgumentException">El socio no tiene cuenta o la contraseña no es válida.</exception>
@@ -185,6 +193,36 @@ namespace Buddy.Controllers
         /// </summary>
         /// <returns>El estado, o null si el socio no tiene cuenta.</returns>
         public EstadoCuenta? ObtenerEstadoCuentaUsuario(int idUsuario) => BuscarCuentaDeUsuario(idUsuario)?.Estado;
+
+
+        // ===================== Cuentas de entrenadores (solo administradores) =====================
+
+        /// <summary>
+        /// Asigna una contraseña nueva a un entrenador, sin pedir la anterior.
+        /// No cierra las sesiones que ya estén abiertas.
+        /// </summary>
+        /// <exception cref="UnauthorizedAccessException">Quien lo solicita no es un administrador activo.</exception>
+        /// <exception cref="ArgumentException">El entrenador no existe o la contraseña no es válida.</exception>
+        public void RestablecerContrasenaEntrenador(SesionIniciada administrador, int idEntrenador, string contrasena, string confirmacion)
+        {
+            VerificarAdministrador(administrador);
+            ObtenerEntrenadores().RestablecerContrasena(idEntrenador, contrasena, confirmacion);
+        }
+
+
+        /// <summary>
+        /// Permite de nuevo el acceso de un entrenador.
+        /// </summary>
+        public void ActivarCuentaEntrenador(SesionIniciada administrador, int idEntrenador) =>
+            CambiarEstadoCuentaEntrenador(administrador, idEntrenador, EstadoCuenta.Activo);
+
+
+        /// <summary>
+        /// Impide el acceso de un entrenador. Sus sesiones abiertas dejan de ser válidas
+        /// y sus clases, rutinas y asignaciones se conservan.
+        /// </summary>
+        public void DesactivarCuentaEntrenador(SesionIniciada administrador, int idEntrenador) =>
+            CambiarEstadoCuentaEntrenador(administrador, idEntrenador, EstadoCuenta.Inactivo);
 
 
         // ===================== Nombres de usuario de los administradores =====================
@@ -254,6 +292,13 @@ namespace Buddy.Controllers
 
             if (cuenta.Estado != estado)
                 Reemplazar(cuenta.ConEstado(estado));
+        }
+
+
+        private void CambiarEstadoCuentaEntrenador(SesionIniciada administrador, int idEntrenador, EstadoCuenta estado)
+        {
+            VerificarAdministrador(administrador);
+            ObtenerEntrenadores().CambiarEstado(idEntrenador, estado);
         }
 
 
