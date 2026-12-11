@@ -55,7 +55,7 @@ public sealed class RutinaControllerTests : PruebaConDatosTemporales
         DatosFicticios.Asignacion(id, 1, DateTime.Today, DateTime.Today.AddDays(diasHastaElFin));
 
     private static AsignacionRutina Finalizada(int id) =>
-        DatosFicticios.Asignacion(id, 1, new DateTime(2025, 1, 1), new DateTime(2025, 1, 31));
+        DatosFicticios.Asignacion(id, 1, DatosFicticios.Fecha(2025, 1, 1), DatosFicticios.Fecha(2025, 1, 31));
 
     // ===================== Constructor =====================
 

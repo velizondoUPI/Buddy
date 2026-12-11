@@ -15,7 +15,7 @@ namespace Buddy.Controllers
     /// </summary>
     /// <remarks>
     /// No existe una transacción conjunta entre metas, insignias y notificaciones: cada archivo se guarda
-    /// por separado y solo el lote de notificaciones se guarda todo junto o nada. Lo que quede pendiente se
+    /// por separado y solo el lote de notificaciones se guarda completo o no se guarda. Lo que quede pendiente se
     /// recupera con <see cref="SincronizarNotificaciones"/>, que es idempotente y genera notificaciones
     /// retroactivas, con su fecha original, de las metas cumplidas y las insignias anteriores.
     /// Las metas cumplidas y las insignias de un respaldo se notifican, porque se presupone que el respaldo

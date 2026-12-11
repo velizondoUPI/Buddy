@@ -301,8 +301,8 @@ namespace Buddy.Controllers
             string correoElectronico)
         {
             
-            Usuario usuario = usuarios.FirstOrDefault(u => u.Id == id)
-                ?? throw new ArgumentException("El usuario no existe.");
+            if (!usuarios.Exists(u => u.Id == id))
+                throw new ArgumentException("El usuario no existe.");
 
             
             if (string.IsNullOrWhiteSpace(correoElectronico))

@@ -113,7 +113,7 @@ namespace Buddy.Data
                 }
                 catch (Exception ex) when (EsErrorDeLectura(ex))
                 {
-                    
+                    // El archivo principal no se pudo leer: se intenta recuperar la copia de respaldo.
                 }
             }
 
@@ -217,7 +217,7 @@ namespace Buddy.Data
 
             List<T>? registros = JsonSerializer.Deserialize<List<T>>(contenido, opcionesJson);
 
-            if (registros == null || registros.Any(r => r == null))
+            if (registros == null || registros.Exists(r => r is null))
             {
                 throw new JsonException(
                     $"El archivo no contiene una lista válida de {nombreRegistros}.");

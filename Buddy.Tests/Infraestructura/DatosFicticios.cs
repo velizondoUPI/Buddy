@@ -13,7 +13,13 @@ public static class DatosFicticios
     /// <summary>
     /// Fecha de nacimiento válida para los usuarios y entrenadores ficticios.
     /// </summary>
-    public static DateTime Nacimiento { get; } = new(1995, 1, 1);
+    public static DateTime Nacimiento { get; } = Fecha(1995, 1, 1);
+
+    /// <summary>
+    /// Fecha y hora sin zona horaria, el mismo tipo de fecha que maneja Buddy.
+    /// </summary>
+    public static DateTime Fecha(int anio, int mes, int dia, int hora = 0, int minuto = 0) =>
+        new(anio, mes, dia, hora, minuto, 0, DateTimeKind.Unspecified);
 
     /// <summary>
     /// Contraseña válida de los entrenadores ficticios.
@@ -114,7 +120,7 @@ public static class DatosFicticios
             tipo == TipoEntrenador.EntrenadorPersonal
                 ? EspecialidadEntrenador.EntrenamientoFuerza
                 : EspecialidadEntrenador.Yoga,
-            null, 3, Buddy.Models.Entrenador.RolEntrenador, estado, new DateTime(2025, 1, 1));
+            null, 3, Buddy.Models.Entrenador.RolEntrenador, estado, Fecha(2025, 1, 1));
 
     /// <summary>
     /// Guarda entrenadores ficticios en la carpeta temporal indicada.
@@ -179,7 +185,7 @@ public static class DatosFicticios
     /// </summary>
     public static AsignacionRutina Asignacion(
         int id, int idRutina, DateTime inicio, DateTime fin, int frecuencia = 1, int idUsuario = 1) =>
-        new(id, idUsuario, 1, idRutina, inicio, fin, frecuencia, null, new DateTime(2025, 1, 1));
+        new(id, idUsuario, 1, idRutina, inicio, fin, frecuencia, null, Fecha(2025, 1, 1));
 
     // ===================== Clases =====================
 

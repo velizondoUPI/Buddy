@@ -42,14 +42,6 @@ public static class TextosBuddy
         _ => estado.ToString()
     };
 
-    /// <summary>Estado de la cuenta de acceso de un socio; null significa que no tiene cuenta.</summary>
-    public static string TextoCuentaSocio(EstadoCuenta? estado) => estado switch
-    {
-        null => "Sin cuenta",
-        EstadoCuenta.Activo => "Activa",
-        _ => "Inactiva"
-    };
-
     public static string Texto(DiaSemana dia) => RutinaController.NombreDia(dia);
 
     public static string Texto(HorarioClase horario) =>
@@ -124,6 +116,14 @@ public static class TextosBuddy
         EstadoMensualidad.PorVencer => "Por vencer",
         EstadoMensualidad.Atrasado => "Atrasado",
         _ => estado.ToString()
+    };
+
+    /// <summary>Estado de la cuenta de acceso de un socio; null significa que no tiene cuenta.</summary>
+    public static string TextoCuentaSocio(EstadoCuenta? estado) => estado switch
+    {
+        null => "Sin cuenta",
+        EstadoCuenta.Activo => "Activa",
+        _ => "Inactiva"
     };
 
     /// <summary>Color de la etiqueta con la que se muestra el estado de una mensualidad.</summary>

@@ -7,7 +7,7 @@
 /// de modo que nunca se borre la carpeta compartida, otra ejecución ni los datos reales.
 /// </summary>
 [TestClass]
-public sealed class EjecucionDePruebas
+public static class EjecucionDePruebas
 {
     /// <summary>
     /// Carpeta compartida por todas las ejecuciones. Nunca se elimina.

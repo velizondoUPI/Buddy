@@ -16,7 +16,7 @@ internal sealed class AvisosVencimiento(AccesoBuddy acceso, ILogger<AvisosVencim
 {
     private static readonly TimeSpan intervalo = TimeSpan.FromHours(1);
 
-    protected override async Task ExecuteAsync(CancellationToken cancelacion)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using PeriodicTimer temporizador = new(intervalo);
 
@@ -24,11 +24,11 @@ internal sealed class AvisosVencimiento(AccesoBuddy acceso, ILogger<AvisosVencim
         {
             do
             {
-                await RevisarAsync(cancelacion);
+                await RevisarAsync(stoppingToken);
             }
-            while (await temporizador.WaitForNextTickAsync(cancelacion));
+            while (await temporizador.WaitForNextTickAsync(stoppingToken));
         }
-        catch (OperationCanceledException) when (cancelacion.IsCancellationRequested)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             registro.LogInformation("La revisión de mensualidades terminó porque Buddy.Web se está cerrando.");
         }

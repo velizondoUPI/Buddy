@@ -52,7 +52,7 @@ public sealed class ClaseControllerTests : PruebaConDatosTemporales
         clases.Add(new ClaseGimnasio(
             id, nombre, "Clase inactiva.",
             [new HorarioClase(DiaSemana.Lunes, new TimeOnly(8, 0), new TimeOnly(9, 0))],
-            10, new DateTime(2025, 1, 1), EstadoClase.Inactiva));
+            10, DatosFicticios.Fecha(2025, 1, 1), EstadoClase.Inactiva));
         repositorio.GuardarClases(clases);
     }
 

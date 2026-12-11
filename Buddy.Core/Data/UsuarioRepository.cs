@@ -89,7 +89,7 @@ namespace Buddy.Data
                     ex is UnauthorizedAccessException ||
                     ex is ArgumentException)
                 {
-                    
+                    // El archivo principal no se pudo leer: se intenta recuperar la copia de respaldo.
                 }
             }
 
@@ -132,7 +132,7 @@ namespace Buddy.Data
 
 
 
-        private List<Usuario> LeerUsuarios(string ruta)
+        private static List<Usuario> LeerUsuarios(string ruta)
         {
             string contenido = File.ReadAllText(ruta);
 
@@ -145,7 +145,7 @@ namespace Buddy.Data
             List<Usuario>? usuarios =
                 JsonSerializer.Deserialize<List<Usuario>>(contenido);
 
-            if (usuarios == null || usuarios.Any(u => u == null))
+            if (usuarios == null || usuarios.Exists(u => u is null))
             {
                 throw new JsonException(
                     "El archivo no contiene una lista válida de usuarios.");

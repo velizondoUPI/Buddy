@@ -54,7 +54,7 @@
 }
 else if (resultado == null)
 {
-    @* La consulta no se completó; el motivo se muestra en el mensaje de error. *@
+    // La consulta no se completó; el motivo se muestra en el mensaje de error.
 }
 else if (resultado.Resumen.CantidadMediciones == 0)
 {
@@ -245,7 +245,7 @@ else
     }
 
     // Una sola operación calcula el resumen, los indicadores y la evolución del indicador elegido,
-    // para que todo corresponda a los mismos datos.
+    // para que los tres resultados correspondan a los mismos datos.
     private async Task BuscarAsync()
     {
         resultado = null;

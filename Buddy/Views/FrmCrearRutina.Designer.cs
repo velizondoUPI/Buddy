@@ -306,7 +306,6 @@ namespace Buddy.Views
             txtNombreEjercicio.Name = "txtNombreEjercicio";
             txtNombreEjercicio.Size = new Size(445, 23);
             txtNombreEjercicio.TabIndex = 3;
-            txtNombreEjercicio.TextChanged += txtNombreEjercicio_TextChanged;
             // 
             // lblDescripcionEjercicio
             // 

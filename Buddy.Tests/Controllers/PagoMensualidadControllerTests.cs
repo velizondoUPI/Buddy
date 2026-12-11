@@ -1,4 +1,5 @@
-﻿using Buddy.Controllers;
+﻿using System.Globalization;
+using Buddy.Controllers;
 using Buddy.Data;
 using Buddy.Models;
 using Buddy.Tests.Infraestructura;
@@ -38,8 +39,8 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
     private static PagoMensualidad PagoModelo(
         int id = 1, int idUsuario = 1, string nombre = "Persona Ficticia", decimal monto = Monto,
         int pago = 1, int inicio = 1, int vencimiento = 30, int registro = 1) =>
-        new(id, idUsuario, nombre, monto, new DateTime(2026, 6, pago), new DateTime(2026, 6, inicio),
-            new DateTime(2026, 6, vencimiento), new DateTime(2026, 6, registro, 9, 0, 0));
+        new(id, idUsuario, nombre, monto, DatosFicticios.Fecha(2026, 6, pago), DatosFicticios.Fecha(2026, 6, inicio),
+            DatosFicticios.Fecha(2026, 6, vencimiento), DatosFicticios.Fecha(2026, 6, registro, 9, 0));
 
     // ===================== Modelo =====================
 
@@ -143,11 +144,11 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
     public void CalcularPeriodo_PrimerPago_CubreUnMesConVencimientoInclusivo(string pago, string vencimiento)
     {
         // Act
-        PeriodoMensualidad periodo = CrearControlador().CalcularPeriodo(1, DateTime.Parse(pago).AddHours(15));
+        PeriodoMensualidad periodo = CrearControlador().CalcularPeriodo(1, DateTime.Parse(pago, CultureInfo.InvariantCulture).AddHours(15));
 
         // Assert
-        Assert.AreEqual(DateTime.Parse(pago), periodo.Inicio);
-        Assert.AreEqual(DateTime.Parse(vencimiento), periodo.Vencimiento);
+        Assert.AreEqual(DateTime.Parse(pago, CultureInfo.InvariantCulture), periodo.Inicio);
+        Assert.AreEqual(DateTime.Parse(vencimiento, CultureInfo.InvariantCulture), periodo.Vencimiento);
     }
 
     [TestMethod]
@@ -159,15 +160,15 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
     {
         // Arrange: el primer pago cubre del 10/01/2026 al 09/02/2026.
         var controlador = CrearControlador();
-        PagoMensualidad primero = Registrar(controlador, new DateTime(2026, 1, 10));
+        PagoMensualidad primero = Registrar(controlador, DatosFicticios.Fecha(2026, 1, 10));
 
         // Act
-        PagoMensualidad segundo = Registrar(controlador, DateTime.Parse(pago));
+        PagoMensualidad segundo = Registrar(controlador, DateTime.Parse(pago, CultureInfo.InvariantCulture));
 
         // Assert
-        Assert.AreEqual(new DateTime(2026, 2, 9), primero.FechaVencimiento);
-        Assert.AreEqual(DateTime.Parse(inicio), segundo.FechaInicio);
-        Assert.AreEqual(DateTime.Parse(vencimiento), segundo.FechaVencimiento);
+        Assert.AreEqual(DatosFicticios.Fecha(2026, 2, 9), primero.FechaVencimiento);
+        Assert.AreEqual(DateTime.Parse(inicio, CultureInfo.InvariantCulture), segundo.FechaInicio);
+        Assert.AreEqual(DateTime.Parse(vencimiento, CultureInfo.InvariantCulture), segundo.FechaVencimiento);
     }
 
     [TestMethod]
@@ -178,7 +179,7 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
 
         // Act
         for (int i = 0; i < 4; i++)
-            Registrar(controlador, new DateTime(2026, 1, 31));
+            Registrar(controlador, DatosFicticios.Fecha(2026, 1, 31));
 
         // Assert
         List<PagoMensualidad> pagos = controlador.ObtenerPagos(1).OrderBy(p => p.Id).ToList();

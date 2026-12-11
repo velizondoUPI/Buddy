@@ -696,7 +696,7 @@ namespace Buddy.Views
         }
 
        
-        private bool Advertir(string mensaje, Control? control)
+        private static bool Advertir(string mensaje, Control? control)
         {
             MessageBox.Show(
                 mensaje,
@@ -706,11 +706,6 @@ namespace Buddy.Views
 
             control?.Focus();
             return false;
-        }
-
-        private void txtNombreEjercicio_TextChanged(object sender, EventArgs e)
-        {
-
         }
     }
 }

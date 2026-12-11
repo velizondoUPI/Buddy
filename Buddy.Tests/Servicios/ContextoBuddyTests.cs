@@ -171,7 +171,7 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         {
             var error = Assert.ThrowsExactly<TargetInvocationException>(() => propiedad.GetValue(contexto), propiedad.Name);
             Assert.IsInstanceOfType<InvalidOperationException>(error.InnerException);
-            Assert.AreEqual(ContextoBuddy.MensajeFueraDeOperacion, error.InnerException!.Message);
+            Assert.AreEqual(ContextoBuddy.MensajeFueraDeOperacion, error.InnerException.Message);
         }
 
         Assert.ThrowsExactly<InvalidOperationException>(() => contexto.ObtenerModulosRecuperados());

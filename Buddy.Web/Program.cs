@@ -38,4 +38,4 @@ app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 app.MapearCierreSesion();
 
-app.Run();
+await app.RunAsync();

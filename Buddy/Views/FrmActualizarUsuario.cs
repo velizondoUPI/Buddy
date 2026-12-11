@@ -344,7 +344,7 @@ namespace Buddy.Views
             return null;
         }
 
-        private void MostrarAdvertencia(string mensaje, Control? control)
+        private static void MostrarAdvertencia(string mensaje, Control? control)
         {
             MessageBox.Show(
                 mensaje,

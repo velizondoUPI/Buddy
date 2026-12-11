@@ -98,7 +98,7 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
     public async Task Constructor_NoCargaLosDatosHastaLaPrimeraOperacion()
     {
         // Arrange: el archivo dañado solo se detecta al cargar los datos.
-        File.WriteAllText(Path.Combine(Carpeta, "usuarios.json"), "[ dañado");
+        await File.WriteAllTextAsync(Path.Combine(Carpeta, "usuarios.json"), "[ dañado");
 
         // Act
         using var acceso = new AccesoBuddy(Carpeta);
@@ -219,7 +219,7 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
     {
         // Arrange
         string archivo = Path.Combine(Carpeta, "usuarios.json");
-        File.WriteAllText(archivo, "[ dañado");
+        await File.WriteAllTextAsync(archivo, "[ dañado");
         using var acceso = new AccesoBuddy(Carpeta);
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => RegistrarUsuarioAsync(acceso, 1));
 

@@ -120,7 +120,8 @@
                    @bind="busqueda" @bind:event="oninput" />
         </div>
 
-        @if (EntrenadoresVisibles.Count == 0)
+        @{ List<Entrenador> entrenadoresVisibles = ObtenerEntrenadoresVisibles(); }
+        @if (entrenadoresVisibles.Count == 0)
         {
             <p class="mb-0 text-body-secondary">No hay entrenadores que mostrar.</p>
         }
@@ -142,7 +143,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (Entrenador entrenador in EntrenadoresVisibles)
+                        @foreach (Entrenador entrenador in entrenadoresVisibles)
                         {
                             <tr>
                                 <td>@entrenador.Identificacion</td>
@@ -193,7 +194,8 @@
     private string busqueda = string.Empty;
     private Entrenador? cuentaSeleccionada;
 
-    private List<Entrenador> EntrenadoresVisibles => entrenadores
+    // Se calcula una vez por renderizado: aplica la búsqueda sobre la lista cargada.
+    private List<Entrenador> ObtenerEntrenadoresVisibles() => entrenadores
         .Where(e => string.IsNullOrWhiteSpace(busqueda) ||
                     e.NombreCompleto.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
                     e.NombreUsuario.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase))

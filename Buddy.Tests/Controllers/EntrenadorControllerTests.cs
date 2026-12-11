@@ -697,9 +697,9 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
     public void ConContrasenaYConEstado_SoloCambianEsosDatosYLaVersionDeSesion()
     {
         // Arrange: un entrenador con todos los datos opcionales.
-        Entrenador original = new(7, "ID-7", "Ana", "Uno", "Dos", new DateTime(1990, 1, 1), "ana@ejemplo.com", "ana.uno",
+        Entrenador original = new(7, "ID-7", "Ana", "Uno", "Dos", DatosFicticios.Fecha(1990, 1, 1), "ana@ejemplo.com", "ana.uno",
             "88881234", "hash", "sal", TipoEntrenador.InstructorClasesGrupales, EspecialidadEntrenador.Spinning,
-            "Certificación", 4, Entrenador.RolEntrenador, EstadoCuenta.Activo, new DateTime(2026, 1, 1));
+            "Certificación", 4, Entrenador.RolEntrenador, EstadoCuenta.Activo, DatosFicticios.Fecha(2026, 1, 1));
 
         // Act
         Entrenador copia = original.ConContrasena("hash2", "sal2").ConEstado(EstadoCuenta.Inactivo);

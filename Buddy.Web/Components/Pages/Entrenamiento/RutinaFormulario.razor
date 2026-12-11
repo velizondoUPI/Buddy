@@ -125,9 +125,9 @@
                                     {
                                         <option value="@original.Nombre">@original.Nombre (actual)</option>
                                     }
-                                    @foreach (EjercicioCatalogo opcion in OpcionesPara(ejercicio))
+                                    @foreach (string nombreOpcion in OpcionesPara(ejercicio).Select(opcion => opcion.Nombre))
                                     {
-                                        <option value="@opcion.Nombre">@opcion.Nombre</option>
+                                        <option value="@nombreOpcion">@nombreOpcion</option>
                                     }
                                 </select>
                             </div>

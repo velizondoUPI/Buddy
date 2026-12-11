@@ -108,7 +108,8 @@
     protected override string Politica => PoliticasAcceso.GestionGimnasio;
 
     // Por defecto, del primer día del mes actual hasta hoy.
-    private DateTime? desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    // Sin zona horaria, igual que las fechas que devuelve el campo del formulario.
+    private DateTime? desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
     private DateTime? hasta = DateTime.Today;
     private DateTime fechaConsulta;
 

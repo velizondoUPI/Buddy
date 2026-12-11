@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- Análisis estático de código con Sonar en todos los proyectos C# de Buddy.
+       Solo se usa durante la compilación: no se copia a la aplicación ni requiere un servidor SonarQube. -->
+  <ItemGroup>
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+</Project>

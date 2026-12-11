@@ -98,7 +98,7 @@ namespace Buddy.Controllers
         {
             ArgumentNullException.ThrowIfNull(datos);
             List<DatosNotificacion> lote = datos.ToList();
-            if (lote.Any(d => d == null))
+            if (lote.Exists(d => d is null))
                 throw new ArgumentException("El lote contiene notificaciones vacías.");
             if (lote.Select(d => (d.IdUsuario, d.Tipo, d.IdOrigen)).Distinct().Count() != lote.Count)
                 throw new ArgumentException("El lote contiene eventos repetidos.");

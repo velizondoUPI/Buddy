@@ -164,7 +164,11 @@ else if (filas.Count > 0)
     }
 
     // Las obtenidas por logro se resaltan; las de incumplimiento usan un tono neutro, porque son informativas.
-    private static string ClaseTarjeta(FilaInsignia fila) => fila.Obtenida == null
-        ? "bg-body-tertiary text-body-secondary"
-        : fila.Insignia.Tipo == TipoInsignia.Logro ? "border-success" : "border-secondary";
+    private static string ClaseTarjeta(FilaInsignia fila)
+    {
+        if (fila.Obtenida == null)
+            return "bg-body-tertiary text-body-secondary";
+
+        return fila.Insignia.Tipo == TipoInsignia.Logro ? "border-success" : "border-secondary";
+    }
 }

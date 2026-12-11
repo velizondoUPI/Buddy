@@ -15,7 +15,7 @@ internal sealed class RevalidacionSesion(ILoggerFactory registro, AccesoBuddy ac
     protected override TimeSpan RevalidationInterval => TimeSpan.FromMinutes(1);
 
     protected override async Task<bool> ValidateAuthenticationStateAsync(
-        AuthenticationState estado, CancellationToken cancelacion) =>
-        estado.User.Identity?.IsAuthenticated != true ||
-        await AutenticacionBuddy.SesionSigueActivaAsync(acceso, estado.User, cancelacion);
+        AuthenticationState authenticationState, CancellationToken cancellationToken) =>
+        authenticationState.User.Identity?.IsAuthenticated != true ||
+        await AutenticacionBuddy.SesionSigueActivaAsync(acceso, authenticationState.User, cancellationToken);
 }

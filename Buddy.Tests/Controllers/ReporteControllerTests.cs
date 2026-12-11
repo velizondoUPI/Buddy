@@ -17,7 +17,7 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
 {
     private const string Clave = "ClaveFicticia1";
 
-    private static readonly DateTime Hoy = new(2026, 6, 15);
+    private static readonly DateTime Hoy = DatosFicticios.Fecha(2026, 6, 15);
     private static readonly SesionIniciada Administrador = new(1, RolAcceso.Administrador, "admin.buddy");
 
     private static DateTime Fecha(string texto) => DateTime.Parse(texto, CultureInfo.InvariantCulture);
@@ -44,10 +44,10 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
 
         new PagoMensualidadRepository(Carpeta).GuardarPagos(
         [
-            Pago(1, 1, 10_000.10m, new DateTime(2026, 4, 30), new DateTime(2026, 5, 29)),
-            Pago(2, 3, 20_000.20m, new DateTime(2026, 5, 15), Hoy.AddDays(-1)),
-            Pago(3, 2, 30_000.30m, new DateTime(2026, 5, 16), Hoy),
-            Pago(4, 1, 40_000.45m, new DateTime(2026, 5, 31), Hoy.AddDays(PagoMensualidadController.DiasAvisoVencimiento + 1))
+            Pago(1, 1, 10_000.10m, DatosFicticios.Fecha(2026, 4, 30), DatosFicticios.Fecha(2026, 5, 29)),
+            Pago(2, 3, 20_000.20m, DatosFicticios.Fecha(2026, 5, 15), Hoy.AddDays(-1)),
+            Pago(3, 2, 30_000.30m, DatosFicticios.Fecha(2026, 5, 16), Hoy),
+            Pago(4, 1, 40_000.45m, DatosFicticios.Fecha(2026, 5, 31), Hoy.AddDays(PagoMensualidadController.DiasAvisoVencimiento + 1))
         ]);
         return CrearContextoConAdministrador();
     }

@@ -77,7 +77,8 @@
                    @bind="busqueda" @bind:event="oninput" />
         </div>
 
-        @if (FilasVisibles.Count == 0)
+        @{ List<FilaUsuario> filasVisibles = ObtenerFilasVisibles(); }
+        @if (filasVisibles.Count == 0)
         {
             <p class="mb-0 text-body-secondary">No hay usuarios que mostrar.</p>
         }
@@ -98,7 +99,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (FilaUsuario fila in FilasVisibles)
+                        @foreach (FilaUsuario fila in filasVisibles)
                         {
                             <tr>
                                 <td>@fila.Usuario.Nombre</td>
@@ -144,7 +145,8 @@
 
     private FilaUsuario? cuentaSeleccionada;
 
-    private List<FilaUsuario> FilasVisibles => filas
+    // Se calcula una vez por renderizado: aplica la búsqueda sobre la lista cargada.
+    private List<FilaUsuario> ObtenerFilasVisibles() => filas
         .Where(f => string.IsNullOrWhiteSpace(busqueda) ||
                     f.Usuario.Nombre.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
                     f.Usuario.NombreUsuario.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase))

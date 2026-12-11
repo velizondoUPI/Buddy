@@ -873,7 +873,7 @@ namespace Buddy.Controllers
             if (ejercicio.Dia == null || !Enum.IsDefined(ejercicio.Dia.Value))
                 Error("debe seleccionar el día de entrenamiento del ejercicio.");
 
-            if (!dias.Contains(ejercicio.Dia!.Value))
+            if (!dias.Contains(ejercicio.Dia.Value))
                 Error($"el día {NombreDia(ejercicio.Dia.Value)} no está seleccionado como día de entrenamiento.");
 
             if (ejercicio.Orden <= 0)

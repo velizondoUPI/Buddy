@@ -187,9 +187,12 @@ namespace Buddy.Controllers
             if (ultimo == null)
                 return new SituacionMensualidad(EstadoMensualidad.SinPagos, null, null);
             int dias = (ultimo.FechaVencimiento - hoy.Date).Days;
-            EstadoMensualidad estado = dias < 0 ? EstadoMensualidad.Atrasado
-                : dias <= DiasAvisoVencimiento ? EstadoMensualidad.PorVencer
-                : EstadoMensualidad.AlDia;
+            EstadoMensualidad estado = dias switch
+            {
+                < 0 => EstadoMensualidad.Atrasado,
+                <= DiasAvisoVencimiento => EstadoMensualidad.PorVencer,
+                _ => EstadoMensualidad.AlDia
+            };
             return new SituacionMensualidad(estado, ultimo, dias);
         }
 

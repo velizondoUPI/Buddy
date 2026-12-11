@@ -70,7 +70,6 @@
             label2.Name = "label2";
             label2.Size = new Size(0, 15);
             label2.TabIndex = 1;
-            label2.Click += label2_Click;
             // 
             // lblBuscar
             // 
@@ -105,7 +104,6 @@
             dgvUsuarios.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvUsuarios.Size = new Size(687, 277);
             dgvUsuarios.TabIndex = 4;
-            dgvUsuarios.CellContentClick += dgvUsuarios_CellContentClick;
             dgvUsuarios.SelectionChanged += dgvUsuarios_SelectionChanged;
             // 
             // grpDetalleUsuario

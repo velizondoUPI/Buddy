@@ -199,7 +199,8 @@
         private static DateTime AhoraSinSegundos()
         {
             DateTime ahora = DateTime.Now;
-            return new DateTime(ahora.Year, ahora.Month, ahora.Day, ahora.Hour, ahora.Minute, 0);
+            // Sin zona horaria, igual que las fechas que devuelve el campo del formulario.
+            return new DateTime(ahora.Year, ahora.Month, ahora.Day, ahora.Hour, ahora.Minute, 0, DateTimeKind.Unspecified);
         }
     }
 

@@ -1,6 +1,7 @@
 ﻿using Buddy.Controllers;
 using Buddy.Data;
 using Buddy.Models;
+using PruebasConsola;
 
 // Pruebas del PBI 1.2.1 con datos temporales. No escribe en %LocalAppData%\Buddy.
 
@@ -26,6 +27,15 @@ void DebeFallar(Action accion, string fragmentoMensaje, string descripcion)
     }
 }
 
+// Fecha y hora sin zona horaria, el mismo tipo de fecha que maneja Buddy.
+static DateTime Fecha(int anio, int mes, int dia, int hora = 0, int minuto = 0) =>
+    new(anio, mes, dia, hora, minuto, 0, DateTimeKind.Unspecified);
+
+// Modifica el texto de los JSON de prueba con un límite de tiempo, como protección ante entradas anómalas.
+static string ReemplazarRegex(string texto, string patron, string reemplazo) =>
+    System.Text.RegularExpressions.Regex.Replace(texto, patron, reemplazo,
+        System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
+
 string carpeta = Path.Combine(
     AppContext.BaseDirectory, "datos-prueba", Guid.NewGuid().ToString("N"));
 string rutaReal = Path.Combine(
@@ -39,7 +49,7 @@ var usuariosFicticios = new UsuariosFicticios(
 
 var controlador = new EntrenadorController(new EntrenadorRepository(carpeta), usuariosFicticios);
 
-Entrenador Registrar(
+static Entrenador Registrar(
     EntrenadorController c,
     string identificacion = "1-2345-6789",
     string nombre = "Carlos",
@@ -56,7 +66,7 @@ Entrenador Registrar(
     string? certificaciones = "",
     int anios = 5) =>
     c.RegistrarEntrenador(identificacion, nombre, primerApellido, segundoApellido,
-        fecha ?? new DateTime(1990, 5, 20), correo, usuario, telefono,
+        fecha ?? Fecha(1990, 5, 20), correo, usuario, telefono,
         contrasena, confirmacion ?? contrasena, tipo, especialidad, certificaciones, anios);
 
 Console.WriteLine("1. Registro válido");
@@ -200,7 +210,7 @@ Entrenador b = Registrar(ctrl, identificacion: "2-2222-2222", usuario: "btrainer
     nombre: "Beto", primerApellido: "Vargas");
 string rutaJson2 = Path.Combine(carpeta2, "entrenadores.json");
 
-Entrenador Actualizar(
+static Entrenador Actualizar(
     EntrenadorController c, int id,
     string nombre = "Ana María", string primerApellido = "Rojas", string? segundoApellido = "Lobo",
     DateTime? fecha = null, string correo = "ana.nueva@buddy.com", string usuario = "amaria",
@@ -209,7 +219,7 @@ Entrenador Actualizar(
     EspecialidadEntrenador? especialidad = EspecialidadEntrenador.Zumba,
     string? certificaciones = "Zumba Basic 1", int anios = 4) =>
     c.ActualizarEntrenador(id, nombre, primerApellido, segundoApellido,
-        fecha ?? new DateTime(1992, 3, 10), correo, usuario, telefono,
+        fecha ?? Fecha(1992, 3, 10), correo, usuario, telefono,
         tipo, especialidad, certificaciones, anios);
 
 Console.WriteLine("11. Actualización válida (PBI 1.2.2)");
@@ -222,8 +232,8 @@ Comprobar(act.Nombre == "Ana María" && act.SegundoApellido == "Lobo" && act.Nom
     "Se actualizan datos personales y de contacto");
 Comprobar(act.Tipo == TipoEntrenador.InstructorClasesGrupales && act.Especialidad == EspecialidadEntrenador.Zumba
     && act.Certificaciones == "Zumba Basic 1" && act.AniosExperiencia == 4, "Se actualizan datos profesionales");
-Comprobar(act.FechaNacimiento == new DateTime(1992, 3, 10), "Fecha de nacimiento actualizada");
-int edadEsperada = DateTime.Today.Year - 1992 - (new DateTime(1992, 3, 10) > DateTime.Today.AddYears(-(DateTime.Today.Year - 1992)) ? 1 : 0);
+Comprobar(act.FechaNacimiento == Fecha(1992, 3, 10), "Fecha de nacimiento actualizada");
+int edadEsperada = DateTime.Today.Year - 1992 - (Fecha(1992, 3, 10) > DateTime.Today.AddYears(-(DateTime.Today.Year - 1992)) ? 1 : 0);
 Comprobar(act.Edad == edadEsperada, $"La edad se recalcula ({act.Edad})");
 Comprobar(ctrl.ObtenerEntrenadorPorId(a.Id)!.NombreUsuario == "amaria", "La lista en memoria refleja el cambio");
 Comprobar(ctrl.ExisteNombreUsuario("amaria") && !ctrl.ExisteNombreUsuario("atrainer"),
@@ -303,8 +313,8 @@ Comprobar(ServicioContrasenas.VerificarContrasena("NuevaClave1", persistido.Cont
 // ===================== PBI 1.3.1 =====================
 string carpeta3 = Path.Combine(carpeta, "pbi-1-3-1");
 var repoEntrenadores3 = new EntrenadorRepository(carpeta3);
-Entrenador NuevoEntrenador(int id, string usuario, TipoEntrenador tipo, EstadoCuenta estado) =>
-    new Entrenador(id, $"ID-{id}", "Nombre", "Apellido", null, new DateTime(1990, 1, 1),
+static Entrenador NuevoEntrenador(int id, string usuario, TipoEntrenador tipo, EstadoCuenta estado) =>
+    new Entrenador(id, $"ID-{id}", "Nombre", "Apellido", null, Fecha(1990, 1, 1),
         $"{usuario}@buddy.com", usuario, "88881234", "hash", "sal", tipo,
         EspecialidadEntrenador.EntrenamientoFuerza, null, 2, Entrenador.RolEntrenador, estado, DateTime.Now);
 repoEntrenadores3.GuardarEntrenadores(new List<Entrenador>
@@ -317,18 +327,18 @@ var entrenadores3 = new EntrenadorController(new EntrenadorRepository(carpeta3),
 var rutinas = new RutinaController(new RutinaRepository(carpeta3), entrenadores3);
 string rutaRutinas = Path.Combine(carpeta3, "rutinas.json");
 
-DatosEjercicio Ej(DiaSemana? dia, int orden, string nombre = "Sentadilla", string descripcion = "Espalda recta",
+static DatosEjercicio Ej(DiaSemana? dia, int orden, string nombre = "Sentadilla", string descripcion = "Espalda recta",
     int series = 4, int reps = 10, int descanso = 90, decimal? peso = null, string? indicaciones = null) =>
     new(nombre, descripcion, dia, orden, series, reps, descanso, peso, indicaciones);
 
-List<DatosEjercicio> EjerciciosBase() => new()
+static List<DatosEjercicio> EjerciciosBase() => new()
 {
     Ej(DiaSemana.Miercoles, 1, nombre: "Plancha", descripcion: "Abdomen firme", series: 3, reps: 1, descanso: 30),
     Ej(DiaSemana.Lunes, 2, nombre: "  Press banca ", descripcion: "Bajar controlado", peso: 40.5m, indicaciones: "Con asistencia"),
     Ej(DiaSemana.Lunes, 1, nombre: "Sentadilla", indicaciones: "  ")
 };
 
-Rutina Crear(
+static Rutina Crear(
     RutinaController c,
     int? creador = 1, string nombre = "Fuerza inicial", ObjetivoRutina? objetivo = ObjetivoRutina.DesarrolloFuerza,
     NivelDificultad? dificultad = NivelDificultad.Principiante, string descripcion = "Rutina básica de fuerza",
@@ -399,7 +409,7 @@ DebeFallar(() => Crear(rutinas, dias: new[] { DiaSemana.Lunes, DiaSemana.Miercol
     "viernes no tiene ejercicios", "Día seleccionado sin ejercicios");
 
 Console.WriteLine("18. Validaciones de ejercicios (con posición)");
-List<DatosEjercicio> ConCambio(int indice, DatosEjercicio cambio)
+static List<DatosEjercicio> ConCambio(int indice, DatosEjercicio cambio)
 {
     var lista = EjerciciosBase();
     lista[indice] = cambio;
@@ -494,8 +504,8 @@ new EntrenadorRepository(carpeta5).GuardarEntrenadores(new List<Entrenador>
     NuevoEntrenador(3, "inactivo3", TipoEntrenador.EntrenadorPersonal, EstadoCuenta.Inactivo),
     NuevoEntrenador(4, "personal4", TipoEntrenador.EntrenadorPersonal, EstadoCuenta.Activo)
 });
-EjercicioRutina EjModelo(int id, DiaSemana dia) => new(id, $"Ejercicio {id}", "Descripción", dia, 1, 3, 10, 60, null, null);
-Rutina RutinaModelo(int id, string nombre, EstadoRutina estado, params DiaSemana[] dias) =>
+static EjercicioRutina EjModelo(int id, DiaSemana dia) => new(id, $"Ejercicio {id}", "Descripción", dia, 1, 3, 10, 60, null, null);
+static Rutina RutinaModelo(int id, string nombre, EstadoRutina estado, params DiaSemana[] dias) =>
     new(id, nombre, ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 45,
         dias, dias.Select((d, i) => EjModelo(i + 1, d)).ToList(), 1, DateTime.Now, estado);
 new RutinaRepository(carpeta5).GuardarRutinas(new List<Rutina>
@@ -506,8 +516,8 @@ new RutinaRepository(carpeta5).GuardarRutinas(new List<Rutina>
 });
 var usuariosPrueba = new Dictionary<int, Usuario>
 {
-    [1] = new Usuario(1, "Ana Pérez", "anap", new DateTime(1995, 1, 1), 60m, 1.65m, "ana.p@correo.com"),
-    [2] = new Usuario(2, "Luis Mora", "luism", new DateTime(1990, 6, 15), 80m, 1.80m, "luis@correo.com")
+    [1] = new Usuario(1, "Ana Pérez", "anap", Fecha(1995, 1, 1), 60m, 1.65m, "ana.p@correo.com"),
+    [2] = new Usuario(2, "Luis Mora", "luism", Fecha(1990, 6, 15), 80m, 1.80m, "luis@correo.com")
 };
 var entrenadores5 = new EntrenadorController(new EntrenadorRepository(carpeta5), usuariosFicticios);
 var rutinas5 = new RutinaController(new RutinaRepository(carpeta5), entrenadores5);
@@ -539,11 +549,11 @@ AsignacionRutina a3 = Asignar(asig, rutina: 2, inicio: hoy.AddDays(31), fin: hoy
 Comprobar(a3.Id == 3, "Un usuario puede tener varias rutinas activas o programadas");
 
 Console.WriteLine("23. Cálculo del estado");
-DateTime i0 = new DateTime(2026, 1, 10), f0 = new DateTime(2026, 1, 20);
-Comprobar(AsignacionRutina.CalcularEstado(i0, f0, new DateTime(2026, 1, 9)) == EstadoAsignacion.Programada, "Antes del inicio: Programada");
+DateTime i0 = Fecha(2026, 1, 10), f0 = Fecha(2026, 1, 20);
+Comprobar(AsignacionRutina.CalcularEstado(i0, f0, Fecha(2026, 1, 9)) == EstadoAsignacion.Programada, "Antes del inicio: Programada");
 Comprobar(AsignacionRutina.CalcularEstado(i0, f0, i0) == EstadoAsignacion.Activa, "El día de inicio: Activa");
 Comprobar(AsignacionRutina.CalcularEstado(i0, f0, f0.AddHours(23)) == EstadoAsignacion.Activa, "El día de finalización: Activa");
-Comprobar(AsignacionRutina.CalcularEstado(i0, f0, new DateTime(2026, 1, 21)) == EstadoAsignacion.Finalizada, "Después del fin: Finalizada");
+Comprobar(AsignacionRutina.CalcularEstado(i0, f0, Fecha(2026, 1, 21)) == EstadoAsignacion.Finalizada, "Después del fin: Finalizada");
 Comprobar(a1.CalcularEstado(hoy.AddDays(28)) == EstadoAsignacion.Finalizada, "Una asignación pasa a Finalizada sin modificarse");
 
 Console.WriteLine("24. Validaciones de la asignación");
@@ -656,7 +666,7 @@ catch (InvalidOperationException)
 
 // ===================== PBI 1.3.2 =====================
 string carpeta6 = Path.Combine(carpeta, "pbi-1-3-2");
-Rutina RutinaConsulta(int id, string nombre, ObjetivoRutina objetivo, EstadoRutina estado = EstadoRutina.Activa) =>
+static Rutina RutinaConsulta(int id, string nombre, ObjetivoRutina objetivo, EstadoRutina estado = EstadoRutina.Activa) =>
     new(id, nombre, objetivo, NivelDificultad.Principiante, $"Descripción de {nombre}", 45,
         new[] { DiaSemana.Lunes }, new List<EjercicioRutina> { EjModelo(1, DiaSemana.Lunes) },
         1, DateTime.Now, estado);
@@ -696,7 +706,7 @@ new RutinaRepository(carpetaConsulta).GuardarRutinas(new List<Rutina>
 string rutaConsulta = Path.Combine(carpetaConsulta, "rutinas.json");
 string hashConsultaAntes = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(rutaConsulta)));
 var consulta = new RutinaController(new RutinaRepository(carpetaConsulta), entrenadores5);
-int[] Ids(List<Rutina> lista) => lista.Select(r => r.Id).ToArray();
+static int[] Ids(List<Rutina> lista) => lista.Select(r => r.Id).ToArray();
 
 Comprobar(consulta.HayRutinasRegistradas(), "Con rutinas activas: HayRutinasRegistradas es true");
 Comprobar(Ids(consulta.BuscarRutinas()).SequenceEqual(new[] { 4, 2, 5, 6, 1 }),
@@ -758,18 +768,18 @@ string rutaRutinas7 = Path.Combine(carpeta7, "rutinas.json");
 var asignacionesPrueba = new AsignacionesFicticias();
 var rutinas7 = new RutinaController(new RutinaRepository(carpeta7), entrenadores5);
 rutinas7.ConfigurarAsignaciones(asignacionesPrueba);
-DatosEjercicio Conservar(EjercicioRutina e, int? series = null, int? reps = null, int? descanso = null,
+static DatosEjercicio Conservar(EjercicioRutina e, int? series = null, int? reps = null, int? descanso = null,
     decimal? peso = null, string? indicaciones = null, DiaSemana? dia = null) =>
     new(e.Nombre, e.Descripcion, dia ?? e.Dia, e.Orden, series ?? e.Series, reps ?? e.Repeticiones,
         descanso ?? e.DescansoSegundos, peso ?? e.PesoRecomendadoKg, indicaciones ?? e.Indicaciones, e.Id);
-List<DatosEjercicio> ConservarTodos(Rutina r) => r.Ejercicios.Select(e => Conservar(e)).ToList();
-Rutina Modificar(RutinaController c, int idRutina, IReadOnlyList<DatosEjercicio> ejercicios, int? responsable = 4,
+static List<DatosEjercicio> ConservarTodos(Rutina r) => r.Ejercicios.Select(e => Conservar(e)).ToList();
+static Rutina Modificar(RutinaController c, int idRutina, IReadOnlyList<DatosEjercicio> ejercicios, int? responsable = 4,
     string nombre = "Fuerza modificada", ObjetivoRutina? objetivo = ObjetivoRutina.AumentoMasaMuscular,
     NivelDificultad? dificultad = NivelDificultad.Intermedio, string descripcion = "Descripción modificada",
     int duracion = 50, IEnumerable<DiaSemana>? dias = null) =>
     c.ModificarRutina(idRutina, responsable, nombre, objetivo, dificultad, descripcion, duracion,
         dias ?? new[] { DiaSemana.Lunes, DiaSemana.Miercoles }, ejercicios);
-int[] IdsEjercicios(Rutina r) => r.Ejercicios.Select(e => e.Id).OrderBy(id => id).ToArray();
+static int[] IdsEjercicios(Rutina r) => r.Ejercicios.Select(e => e.Id).OrderBy(id => id).ToArray();
 
 Console.WriteLine("35. Modelo y compatibilidad con JSON anteriores (PBI 1.3.3)");
 Rutina m1 = Crear(rutinas7);
@@ -780,7 +790,7 @@ Comprobar(jsonM1.Contains("\"SiguienteIdEjercicio\": 4") && jsonM1.Contains("\"F
     "rutinas.json guarda los campos nuevos");
 string carpetaAntigua = Path.Combine(carpeta7, "json-anterior");
 Directory.CreateDirectory(carpetaAntigua);
-string jsonAntiguo = System.Text.RegularExpressions.Regex.Replace(
+string jsonAntiguo = ReemplazarRegex(
     jsonM1, ",\\s*\"FechaModificacion\": null,\\s*\"SiguienteIdEjercicio\": \\d+", "");
 File.WriteAllText(Path.Combine(carpetaAntigua, "rutinas.json"), jsonAntiguo);
 var repoAntiguo = new RutinaRepository(carpetaAntigua);
@@ -1035,7 +1045,7 @@ Comprobar(reintento.Nombre == "Guardada al reintentar" &&
 string carpeta8 = Path.Combine(carpeta, "pbi-1-3-4");
 string rutaRutinas8 = Path.Combine(carpeta8, "rutinas.json");
 string rutaAsignaciones8 = Path.Combine(carpeta8, "asignaciones_rutinas.json");
-string Huella(string ruta) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(ruta)));
+static string Huella(string ruta) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(ruta)));
 var rutinas8 = new RutinaController(new RutinaRepository(carpeta8), entrenadores5);
 Rutina rt1Original = Crear(rutinas8, nombre: "Sin asignaciones");
 Rutina rt1 = Modificar(rutinas8, rt1Original.Id, ConservarTodos(rt1Original), nombre: "Sin asignaciones");
@@ -1065,7 +1075,7 @@ Comprobar(rt1.FechaEliminacion == null && json8.Contains("\"FechaEliminacion\": 
     "Rutina activa: FechaEliminacion es null y se guarda en el JSON");
 string carpetaSinFechaEliminacion = Path.Combine(carpeta8, "json-anterior");
 Directory.CreateDirectory(carpetaSinFechaEliminacion);
-string jsonSinFechaEliminacion = System.Text.RegularExpressions.Regex.Replace(json8, ",\\s*\"FechaEliminacion\": null", "");
+string jsonSinFechaEliminacion = ReemplazarRegex(json8, ",\\s*\"FechaEliminacion\": null", "");
 File.WriteAllText(Path.Combine(carpetaSinFechaEliminacion, "rutinas.json"), jsonSinFechaEliminacion);
 var repoSinFechaEliminacion = new RutinaRepository(carpetaSinFechaEliminacion);
 List<Rutina> sinFechaEliminacion = new RutinaController(repoSinFechaEliminacion, entrenadores5).ObtenerRutinas();
@@ -1260,10 +1270,10 @@ string carpeta9 = Path.Combine(carpeta, "pbi-1-4-1");
 string rutaClases9 = Path.Combine(carpeta9, "clases_gimnasio.json");
 string rutaClasesReal = Path.Combine(rutaReal, "clases_gimnasio.json");
 string? huellaClasesReal = File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null;
-DateTime fechaModelo = new DateTime(2026, 1, 5, 9, 0, 0);
-TimeOnly Hora(int hora, int minuto = 0) => new TimeOnly(hora, minuto);
-DatosHorario Horario(DiaSemana? dia, TimeOnly? inicio, TimeOnly? fin) => new DatosHorario(dia, inicio, fin);
-List<DatosHorario> UnHorario(TimeOnly? inicio = null, TimeOnly? fin = null) =>
+DateTime fechaModelo = Fecha(2026, 1, 5, 9, 0);
+static TimeOnly Hora(int hora, int minuto = 0) => new TimeOnly(hora, minuto);
+static DatosHorario Horario(DiaSemana? dia, TimeOnly? inicio, TimeOnly? fin) => new DatosHorario(dia, inicio, fin);
+static List<DatosHorario> UnHorario(TimeOnly? inicio = null, TimeOnly? fin = null) =>
     new() { Horario(DiaSemana.Lunes, inicio ?? Hora(18), fin ?? Hora(19)) };
 // Desde el PBI 1.4.3 ClaseController requiere EntrenadorController; las pruebas anteriores no usan instructores.
 var entrenadoresClases = new EntrenadorController(
@@ -1532,7 +1542,7 @@ Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huell
 // ===================== PBI 1.4.2 =====================
 string carpeta10 = Path.Combine(carpeta, "pbi-1-4-2");
 string rutaClases10 = Path.Combine(carpeta10, "clases_gimnasio.json");
-List<HorarioClase> Sesiones(params (DiaSemana Dia, int Inicio, int Fin)[] sesiones) =>
+static List<HorarioClase> Sesiones(params (DiaSemana Dia, int Inicio, int Fin)[] sesiones) =>
     sesiones.Select(s => new HorarioClase(s.Dia, Hora(s.Inicio), Hora(s.Fin))).ToList();
 // El ID 7 se guarda antes que el 6 para comprobar el orden secundario por ID.
 var clasesFicticias10 = new List<ClaseGimnasio> {
@@ -1549,7 +1559,7 @@ var clases10 = NuevoClaseController(new ClaseRepository(carpeta10));
 string huellaAntesConsultas10 = Huella(rutaClases10);
 string[] archivosAntes10 = Directory.GetFiles(carpeta10);
 ClaseGimnasio yoga10 = clases10.ObtenerClasePorId(1)!;
-bool SonIds(IEnumerable<ClaseGimnasio> lista, params int[] ids) => lista.Select(c => c.Id).SequenceEqual(ids);
+static bool SonIds(IEnumerable<ClaseGimnasio> lista, params int[] ids) => lista.Select(c => c.Id).SequenceEqual(ids);
 
 Console.WriteLine("56. Consultas básicas (PBI 1.4.2)");
 string carpetaVacia10 = Path.Combine(carpeta10, "vacia");
@@ -1700,11 +1710,11 @@ Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huell
 string carpeta11 = Path.Combine(carpeta, "pbi-1-4-3");
 string rutaClases11 = Path.Combine(carpeta11, "clases_gimnasio.json");
 DateTime fechaAsignacionModelo = fechaModelo.AddDays(1);
-List<HorarioClase> HorariosModelo() => Sesiones((DiaSemana.Lunes, 7, 8));
+static List<HorarioClase> HorariosModelo() => Sesiones((DiaSemana.Lunes, 7, 8));
 // Entrenadores ficticios construidos directamente: el hash y la sal son textos de prueba.
 Entrenador EntrenadorFicticio(int id, string nombre, TipoEntrenador tipo = TipoEntrenador.InstructorClasesGrupales,
     EstadoCuenta estado = EstadoCuenta.Activo) =>
-    new Entrenador(id, $"ID-{id}", nombre, "Prueba", null, new DateTime(1990, 1, 1), $"instructor{id}@buddy.com",
+    new Entrenador(id, $"ID-{id}", nombre, "Prueba", null, Fecha(1990, 1, 1), $"instructor{id}@buddy.com",
         $"instructor{id}", "88881234", "hash-ficticio", "sal-ficticia", tipo, EspecialidadEntrenador.Yoga, null, 3,
         Entrenador.RolEntrenador, estado, fechaModelo);
 ClaseGimnasio ClaseConInstructor(int id, string nombre, List<HorarioClase> horarios, int? idInstructor,
@@ -1756,7 +1766,7 @@ DebeFallar(() => new ClaseController(new ClaseRepository(carpeta11), null!), "en
 string carpetaJson11 = Path.Combine(carpeta11, "json");
 string rutaJson11 = Path.Combine(carpetaJson11, "clases_gimnasio.json");
 new ClaseRepository(carpetaJson11).GuardarClases(new List<ClaseGimnasio> { ClaseModelo(1, "Antigua") });
-string jsonSinInstructor11 = System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(rutaJson11),
+string jsonSinInstructor11 = ReemplazarRegex(File.ReadAllText(rutaJson11),
     @",\s*""IdInstructor"": null,\s*""FechaAsignacionInstructor"": null", "");
 File.WriteAllText(rutaJson11, jsonSinInstructor11);
 var repoAntiguo11 = new ClaseRepository(carpetaJson11);
@@ -1873,7 +1883,7 @@ Comprobar(clases11.ObtenerInstructorAsignado(4).Situacion == SituacionInstructor
     "Se puede consultar el instructor de una clase inactiva");
 DebeFallar(() => clases11.ObtenerInstructorAsignado(999), "La clase seleccionada no existe", "Consultar una clase inexistente");
 clases11.AsignarInstructor(10, 6);
-entrenadores11.ActualizarEntrenador(6, "Fabián", "Prueba", null, new DateTime(1990, 1, 1), "instructor6@buddy.com", "instructor6",
+entrenadores11.ActualizarEntrenador(6, "Fabián", "Prueba", null, Fecha(1990, 1, 1), "instructor6@buddy.com", "instructor6",
     "8888-1234", TipoEntrenador.EntrenadorPersonal, EspecialidadEntrenador.Yoga, null, 3);
 InstructorAsignado cambioTipo11 = clases11.ObtenerInstructorAsignado(10);
 Comprobar(cambioTipo11.Situacion == SituacionInstructor.NoCumpleRequisitos && cambioTipo11.IdInstructor == 6 &&
@@ -1986,7 +1996,7 @@ MetaPersonal MetaConValor(decimal inicial, decimal objetivo, decimal actual)
 }
 MetaController NuevoMetaController(string carpetaMetas) =>
     new MetaController(new MetaRepository(carpetaMetas), id => usuariosPrueba.GetValueOrDefault(id));
-bool SonMetas(IEnumerable<MetaPersonal> lista, params int[] ids) => lista.Select(m => m.Id).SequenceEqual(ids);
+static bool SonMetas(IEnumerable<MetaPersonal> lista, params int[] ids) => lista.Select(m => m.Id).SequenceEqual(ids);
 
 Console.WriteLine("70. Modelo y JSON de metas personales (PBI 1.5.1)");
 var normalizada12 = MetaModelo(descripcion: "  Correr   10   km  ", unidad: " km ", limite: hoy.AddDays(10).AddHours(15));
@@ -2046,9 +2056,9 @@ foreach ((Func<string, string> alterar, string caso) in new (Func<string, string
     (j => j.Replace("\"ValorObjetivo\": 10.25", "\"ValorObjetivo\": 1.5"), "el objetivo igual al valor inicial"),
     (j => j.Replace("\"ValorActual\": 4.75", "\"ValorActual\": 4.755"), "un valor con tres decimales"),
     (j => j.Replace("\"ValorObjetivo\": 10.25", "\"ValorObjetivo\": 1000001"), "un valor fuera de rango"),
-    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaUltimaActualizacion\": \"[^\"]+\"",
+    (j => ReemplazarRegex(j, "\"FechaUltimaActualizacion\": \"[^\"]+\"",
         "\"FechaUltimaActualizacion\": null"), "un valor actual distinto del inicial sin actualizaciones"),
-    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaUltimaActualizacion\": \"[^\"]+\"",
+    (j => ReemplazarRegex(j, "\"FechaUltimaActualizacion\": \"[^\"]+\"",
         $"\"FechaUltimaActualizacion\": \"{hoy.AddDays(11):s}\""), "una actualización posterior a la fecha límite"),
     (j => j.Replace("\"FechaCumplimiento\": null", $"\"FechaCumplimiento\": \"{actualizacionMeta12:s}\""),
         "una fecha de cumplimiento sin alcanzar el objetivo"),
@@ -2344,12 +2354,12 @@ void DebeFallarOperacion(Action accion, string fragmentoMensaje, string descripc
         Comprobar(ex.Message.Contains(fragmentoMensaje, StringComparison.OrdinalIgnoreCase), $"{descripcion} -> \"{ex.Message}\"");
     }
 }
-Insignia NuevaInsignia(int id = 9, string nombre = "Prueba", string descripcion = "Descripción", string mensaje = "Mensaje",
+static Insignia NuevaInsignia(int id = 9, string nombre = "Prueba", string descripcion = "Descripción", string mensaje = "Mensaje",
     TipoInsignia tipo = TipoInsignia.Logro, CondicionInsignia condicion = CondicionInsignia.MetasCumplidas, int umbral = 1) =>
     new Insignia(id, nombre, descripcion, mensaje, tipo, condicion, umbral);
-Insignia Catalogo13(int id) => CatalogoInsignias.ObtenerPorId(id)!;
+static Insignia Catalogo13(int id) => CatalogoInsignias.ObtenerPorId(id)!;
 // Meta cumplida construida directamente: la fecha de cumplimiento coincide con la última actualización.
-MetaPersonal MetaCumplida13(int id, DateTime creacion, DateTime cumplimiento, DateTime limite, decimal inicial = 0m,
+static MetaPersonal MetaCumplida13(int id, DateTime creacion, DateTime cumplimiento, DateTime limite, decimal inicial = 0m,
     decimal objetivo = 10m, decimal? actual = null, int usuario = 1) =>
     new MetaPersonal(id, usuario, $"Meta {id}", "km", inicial, objetivo, actual ?? objetivo, limite, creacion,
         cumplimiento, cumplimiento);
@@ -2490,7 +2500,7 @@ Comprobar(Catalogo13(4).BuscarEvidencia(new[] {
     "Objetivo superado toma la primera meta que lo cumple según el orden");
 // Antes de tiempo: los días se cuentan solo con las fechas, sin horas.
 DateTime noche13 = base13.Date.AddHours(23);
-bool AntesDeTiempo13(DateTime creacion, int diaCumplimiento, int diasPlazo, int hora = 12) =>
+static bool AntesDeTiempo13(DateTime creacion, int diaCumplimiento, int diasPlazo, int hora = 12) =>
     Catalogo13(5).BuscarEvidencia(new[] { MetaCumplida13(1, creacion,
         creacion.Date.AddDays(diaCumplimiento).AddHours(diaCumplimiento == 0 ? 23.5 : hora), creacion.Date.AddDays(diasPlazo)) }) != null;
 Comprobar(AntesDeTiempo13(base13, 5, 10) && !AntesDeTiempo13(base13, 6, 10),
@@ -2953,11 +2963,11 @@ Notificacion NotificacionModelo(int id = 1, int usuario = 1, TipoNotificacion ti
     new(id, usuario, tipo, origen, titulo, mensaje, fecha ?? evento15, lectura);
 DatosNotificacion Datos15(int usuario = 1, int origen = 1, string titulo = "Título") =>
     new(usuario, TipoNotificacion.RutinaAsignada, origen, titulo, "Mensaje", evento15);
-NotificacionController NuevoNotificacionController(string ruta) => new(new NotificacionRepository(ruta));
-bool SonNotificaciones(IEnumerable<Notificacion> lista, params int[] ids) => lista.Select(n => n.Id).SequenceEqual(ids);
-string Marca(string ruta) => Huella(ruta) + File.GetLastWriteTimeUtc(ruta).Ticks;
-string Fecha15(DateTime fecha) => fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
-AsignacionRutina AsignacionModelo(int id, int usuario, int rutina, DateTime inicio, DateTime fin, int frecuencia = 2) =>
+static NotificacionController NuevoNotificacionController(string ruta) => new(new NotificacionRepository(ruta));
+static bool SonNotificaciones(IEnumerable<Notificacion> lista, params int[] ids) => lista.Select(n => n.Id).SequenceEqual(ids);
+static string Marca(string ruta) => Huella(ruta) + File.GetLastWriteTimeUtc(ruta).Ticks;
+static string Fecha15(DateTime fecha) => fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
+static AsignacionRutina AsignacionModelo(int id, int usuario, int rutina, DateTime inicio, DateTime fin, int frecuencia = 2) =>
     new(id, usuario, 1, rutina, inicio, fin, frecuencia, null, inicio.AddDays(-1).AddHours(8));
 // Rutinas 1 y 2 activas, y 3 eliminada lógicamente; los entrenadores son los de la sección 22.
 (NotificadorRutinas Notificador, NotificacionController Notificaciones, AsignacionRutinaController Asignaciones, RutinaController Rutinas)
@@ -3022,7 +3032,7 @@ string rutaNotificaciones95 = Path.Combine(carpeta95, "notificaciones.json");
 var notificaciones95 = NuevoNotificacionController(carpeta95);
 try
 {
-    new NotificacionController(null!);
+    _ = new NotificacionController(null!);
     Comprobar(false, "Repositorio null (no lanzó excepción)");
 }
 catch (ArgumentNullException)
@@ -3387,12 +3397,12 @@ DateTime limite16 = hoy.AddDays(30);
     var notificacionesEntorno = notificacionesCompartidas ?? NuevoNotificacionController(ruta);
     return (new NotificadorLogros(metasEntorno, insigniasEntorno, notificacionesEntorno), metasEntorno, insigniasEntorno, notificacionesEntorno);
 }
-string MensajeMeta16(string descripcion, string actual, string objetivo, string unidad) =>
+static string MensajeMeta16(string descripcion, string actual, string objetivo, string unidad) =>
     $"¡Felicidades! Cumpliste tu meta \"{descripcion}\": registraste {actual} {unidad} y tu objetivo era {objetivo} {unidad}. ¡Sigue así!";
 // Proyección completa para comparar notificaciones antes y después de una operación.
-List<(int, int, TipoNotificacion, int, string, string, DateTime, DateTime?)> Instantanea16(NotificacionController c, int usuario) =>
+static List<(int, int, TipoNotificacion, int, string, string, DateTime, DateTime?)> Instantanea16(NotificacionController c, int usuario) =>
     c.ObtenerNotificacionesUsuario(usuario).Select(n => (n.Id, n.IdUsuario, n.Tipo, n.IdOrigen, n.Titulo, n.Mensaje, n.Fecha, n.FechaLectura)).ToList();
-void ConArchivoBloqueado16(string ruta, Action accion)
+static void ConArchivoBloqueado16(string ruta, Action accion)
 {
     File.SetAttributes(ruta, FileAttributes.ReadOnly);
     try { accion(); }
@@ -3591,7 +3601,10 @@ foreach (Action modificar in new Action[] {
     () => ((IList<InsigniaObtenida>)ResultadoLogros.Vacio.InsigniasOtorgadas).Add(primerLogro104) })
 {
     try { modificar(); soloLectura106 = false; }
-    catch (NotSupportedException) { }
+    catch (NotSupportedException)
+    {
+        // Es lo esperado: la colección es de solo lectura.
+    }
 }
 Comprobar(soloLectura106 && retro105.NotificacionesGeneradas.Count == 15 && entorno105.Notificaciones.ObtenerNotificacionesUsuario(1).Count == cantidad106,
     "Las colecciones de los resultados son de solo lectura y no exponen el estado interno");
@@ -3755,10 +3768,10 @@ NotificacionController SembrarHistorial17(string ruta)
     new NotificacionRepository(ruta).GuardarNotificaciones(Historial17());
     return NuevoNotificacionController(ruta);
 }
-string Archivos17(string ruta) => string.Join("|", Directory.GetFiles(ruta).Select(Path.GetFileName).OrderBy(n => n));
-string EstadoArchivos17(string ruta) =>
+static string Archivos17(string ruta) => string.Join("|", Directory.GetFiles(ruta).Select(Path.GetFileName).OrderBy(n => n));
+static string EstadoArchivos17(string ruta) =>
     Archivos17(ruta) + Marca(Path.Combine(ruta, "notificaciones.json")) + Marca(Path.Combine(ruta, "notificaciones.json.bak"));
-string MensajeDeError17(Action accion)
+static string MensajeDeError17(Action accion)
 {
     try { accion(); return "(sin excepción)"; }
     catch (ArgumentException ex) { return ex.Message; }
@@ -3922,18 +3935,18 @@ VisitaController SembrarVisitas18(string ruta, params Visita[] lista)
     new VisitaRepository(ruta).GuardarVisitas(lista.ToList());
     return NuevoVisitaController(ruta);
 }
-bool SonVisitas(IEnumerable<Visita> lista, params int[] ids) => lista.Select(v => v.Id).SequenceEqual(ids);
-List<(int, int, DateTime, DateTime?)> Instantanea18(VisitaController c) =>
+static bool SonVisitas(IEnumerable<Visita> lista, params int[] ids) => lista.Select(v => v.Id).SequenceEqual(ids);
+static List<(int, int, DateTime, DateTime?)> Instantanea18(VisitaController c) =>
     c.ObtenerVisitas().Select(v => (v.Id, v.IdUsuario, v.FechaHoraEntrada, v.FechaHoraSalida)).ToList();
-string EstadoVisitas18(string ruta) =>
+static string EstadoVisitas18(string ruta) =>
     Archivos17(ruta) + Marca(Path.Combine(ruta, "visitas.json")) + Marca(Path.Combine(ruta, "visitas.json.bak"));
-string FechaHora18(DateTime fecha) => fecha.ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-bool LanzaNulo18(Action accion)
+static string FechaHora18(DateTime fecha) => fecha.ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+static bool LanzaNulo18(Action accion)
 {
     try { accion(); return false; }
     catch (ArgumentNullException) { return true; }
 }
-bool FallaAlmacenamiento18(Action accion)
+static bool FallaAlmacenamiento18(Action accion)
 {
     try { accion(); return false; }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
@@ -4151,9 +4164,9 @@ string jsonValido122 = File.ReadAllText(rutaJson122);
 foreach ((Func<string, string> alterar, string caso) in new (Func<string, string>, string)[] {
     (j => j.Replace("\"Id\": 1", "\"Id\": 0"), "un ID cero"),
     (j => j.Replace("\"IdUsuario\": 1", "\"IdUsuario\": 0"), "un usuario cero"),
-    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaHoraEntrada\": \"[^\"]+\"",
+    (j => ReemplazarRegex(j, "\"FechaHoraEntrada\": \"[^\"]+\"",
         "\"FechaHoraEntrada\": \"0001-01-01T00:00:00\""), "una entrada vacía"),
-    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaHoraSalida\": \"[^\"]+\"",
+    (j => ReemplazarRegex(j, "\"FechaHoraSalida\": \"[^\"]+\"",
         $"\"FechaHoraSalida\": \"{valida122.FechaHoraEntrada:s}\""), "una salida igual a la entrada") })
 {
     string alterado122 = alterar(jsonValido122);
@@ -4240,11 +4253,11 @@ Comprobar(!File.Exists(Path.Combine(rutaReal, "visitas.json")),
 string carpeta19 = Path.Combine(carpeta, "pbi-1-7-2");
 DateTime dia19 = hoy.AddDays(-20);
 DateTime creacionRutinas19 = dia19.AddDays(-30);
-Entrenador Entrenador19(int id, string nombre, string apellido, TipoEntrenador tipo, EstadoCuenta estado) =>
-    new(id, $"ID-{id}", nombre, apellido, null, new DateTime(1990, 1, 1), $"entrenador{id}@buddy.com", $"entrenador{id}",
+static Entrenador Entrenador19(int id, string nombre, string apellido, TipoEntrenador tipo, EstadoCuenta estado) =>
+    new(id, $"ID-{id}", nombre, apellido, null, Fecha(1990, 1, 1), $"entrenador{id}@buddy.com", $"entrenador{id}",
         "88881234", "hash", "sal", tipo, EspecialidadEntrenador.EntrenamientoFuerza, null, 2, Entrenador.RolEntrenador, estado, DateTime.Now);
 // Se entregan desordenados para comprobar que la rutina los ordena por día y orden.
-List<EjercicioRutina> Ejercicios19() => new()
+static List<EjercicioRutina> Ejercicios19() => new()
 {
     new(3, "Peso muerto", "Descripción", DiaSemana.Jueves, 1, 3, 8, 120, null, null),
     new(2, "Press de banca", "Descripción", DiaSemana.Lunes, 2, 3, 12, 60, null, null),
@@ -4255,7 +4268,7 @@ Rutina Rutina19(int id, string nombre, DateTime? modificacion = null, EstadoRuti
     DateTime? eliminacion = null) =>
     new(id, nombre, ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 45,
         new[] { DiaSemana.Lunes, DiaSemana.Jueves }, Ejercicios19(), 2, creacionRutinas19, estado, modificacion, 0, eliminacion);
-List<Entrenador> Entrenadores19() => new()
+static List<Entrenador> Entrenadores19() => new()
 {
     Entrenador19(1, "Laura", "Rojas", TipoEntrenador.EntrenadorPersonal, EstadoCuenta.Activo),
     Entrenador19(2, "Mario", "Vega", TipoEntrenador.EntrenadorPersonal, EstadoCuenta.Inactivo),
@@ -4302,8 +4315,8 @@ void Sembrar19(string ruta, List<Rutina>? rutinasRespaldo = null)
         id => usuariosPrueba.GetValueOrDefault(id), entrenadores, rutinas);
     return (new HistorialRutinasController(asignaciones, rutinas, entrenadores), asignaciones, rutinas, entrenadores);
 }
-bool SonAsignaciones(IEnumerable<EntradaHistorialRutina> lista, params int[] ids) => lista.Select(e => e.IdAsignacion).SequenceEqual(ids);
-string ArchivosRutinas19(string ruta) => Archivos17(ruta) + string.Concat(
+static bool SonAsignaciones(IEnumerable<EntradaHistorialRutina> lista, params int[] ids) => lista.Select(e => e.IdAsignacion).SequenceEqual(ids);
+static string ArchivosRutinas19(string ruta) => Archivos17(ruta) + string.Concat(
     new[] { "entrenadores.json", "rutinas.json", "asignaciones_rutinas.json" }
         .SelectMany(n => new[] { n, n + ".bak" }).Select(n => Marca(Path.Combine(ruta, n))));
 string carpeta125 = Path.Combine(carpeta19, "historial");
@@ -4500,7 +4513,7 @@ MedicionFisica Modelo20(decimal peso = 70m, decimal estatura = 175m, decimal? ci
     decimal? cadera = null, decimal? brazo = null, decimal? muslo = null, decimal? grasa = null, int id = 1, int usuario = 1,
     DateTime? medicion = null, DateTime? registro = null) =>
     new(id, usuario, medicion ?? dia20.AddHours(7), registro ?? dia20.AddHours(7), peso, estatura, cintura, pecho, cadera, brazo, muslo, grasa);
-MedicionFisica Medicion20(int id, int usuario, DateTime medicion, DateTime? registro = null, decimal peso = 70.5m) =>
+static MedicionFisica Medicion20(int id, int usuario, DateTime medicion, DateTime? registro = null, decimal peso = 70.5m) =>
     new(id, usuario, medicion, registro ?? medicion.AddMinutes(5), peso, 170m, 80m, null, null, null, null, 20.5m);
 // Se guarda dos veces para que también exista un respaldo.
 MedicionController SembrarMediciones20(string ruta, params MedicionFisica[] lista)
@@ -4509,11 +4522,11 @@ MedicionController SembrarMediciones20(string ruta, params MedicionFisica[] list
     new MedicionRepository(ruta).GuardarMediciones(lista.ToList());
     return NuevoMedicionController(ruta);
 }
-bool SonMediciones(IEnumerable<MedicionFisica> lista, params int[] ids) => lista.Select(m => m.Id).SequenceEqual(ids);
-List<(int, int, DateTime, DateTime, decimal, decimal, decimal?, decimal?, decimal?, decimal?, decimal?, decimal?)> Instantanea20(
+static bool SonMediciones(IEnumerable<MedicionFisica> lista, params int[] ids) => lista.Select(m => m.Id).SequenceEqual(ids);
+static List<(int, int, DateTime, DateTime, decimal, decimal, decimal?, decimal?, decimal?, decimal?, decimal?, decimal?)> Instantanea20(
     MedicionController c) => c.ObtenerMediciones().Select(m => (m.Id, m.IdUsuario, m.FechaMedicion, m.FechaRegistro, m.PesoKg,
         m.EstaturaCm, m.CinturaCm, m.PechoCm, m.CaderaCm, m.BrazoCm, m.MusloCm, m.PorcentajeGrasa)).ToList();
-string EstadoMediciones20(string ruta) => Archivos17(ruta) +
+static string EstadoMediciones20(string ruta) => Archivos17(ruta) +
     Marca(Path.Combine(ruta, "mediciones_fisicas.json")) + Marca(Path.Combine(ruta, "mediciones_fisicas.json.bak"));
 (NotificadorMediciones Notificador, MedicionController Mediciones, NotificacionController Notificaciones) Entorno20(string ruta)
 {
@@ -4549,7 +4562,7 @@ Comprobar(minima133.CinturaCm == null && minima133.PechoCm == null && minima133.
           minima133.MusloCm == null && minima133.PorcentajeGrasa == null && minima133.FechaMedicion == minima133.FechaRegistro,
     "Con solo los valores obligatorios las medidas opcionales quedan en null, y la medición puede coincidir con su registro");
 Comprobar(minima133.Imc == 22.86m &&
-          minima133.Imc == new Usuario(9, "Prueba Imc", "pimc", new DateTime(1990, 1, 1), 70m, 1.75m, "imc@correo.com").IMC,
+          minima133.Imc == new Usuario(9, "Prueba Imc", "pimc", Fecha(1990, 1, 1), 70m, 1.75m, "imc@correo.com").IMC,
     "El IMC convierte la estatura a metros y redondea a dos decimales como Usuario.IMC");
 Comprobar(Modelo20(700m, 0.01m).Imc == 70000000000m && Modelo20(0.01m, 300m).Imc == 0m &&
           Modelo20(700m, 300m).Imc == 77.78m && Modelo20(0.01m, 0.01m).Imc == 1000000m,
@@ -4608,7 +4621,7 @@ Comprobar(leidas133.Count == 2 && leidas133[0].FechaMedicion == medida133 && lei
     "El JSON conserva las dos fechas, las medidas y los null, y el IMC se recalcula al cargar");
 string carpetaSinOpcionales133 = Path.Combine(carpeta20, "sin-opcionales");
 Directory.CreateDirectory(carpetaSinOpcionales133);
-string jsonSinOpcionales133 = System.Text.RegularExpressions.Regex.Replace(json133,
+string jsonSinOpcionales133 = ReemplazarRegex(json133,
     ",\\s*\"(CinturaCm|PechoCm|CaderaCm|BrazoCm|MusloCm|PorcentajeGrasa)\": [^,\\r\\n}]+", "");
 File.WriteAllText(Path.Combine(carpetaSinOpcionales133, "mediciones_fisicas.json"), jsonSinOpcionales133);
 var repoSinOpcionales133 = new MedicionRepository(carpetaSinOpcionales133);
@@ -4647,7 +4660,7 @@ DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicio
     "La fecha de la medición no puede ser futura", "Medición futura");
 DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = default }),
     "La fecha de la medición es obligatoria", "Medición con fecha vacía");
-DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = new DateTime(1994, 12, 31, 23, 59, 0) }),
+DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = Fecha(1994, 12, 31, 23, 59) }),
     "no puede ser anterior a la fecha de nacimiento del usuario", "Medición anterior al día de nacimiento");
 DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { PesoKg = 0m }), "El peso debe ser mayor que 0", "Medición con peso cero");
 DebeFallar(() => mediciones134.RegistrarMedicion(1, datos134 with { PorcentajeGrasa = 100m }), "menor que 100", "Medición con grasa del 100 %");
@@ -4657,7 +4670,7 @@ Comprobar(MensajeDeError17(() => mediciones134.RegistrarMedicion(1, datos134)) =
 Comprobar(Marca(archivo134) == marca134 && mediciones134.ObtenerMediciones().Count == 1 &&
           Instantanea20(NuevoMedicionController(carpeta134)).SequenceEqual(Instantanea20(mediciones134)),
     "Los rechazos y los duplicados no escriben, no agregan mediciones ni modifican la existente");
-MedicionFisica nacimiento134 = mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = new DateTime(1995, 1, 1) });
+MedicionFisica nacimiento134 = mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = Fecha(1995, 1, 1) });
 Comprobar(nacimiento134.Id == 2, "Se admite una medición del día de nacimiento y los rechazos no consumieron identificadores");
 MedicionFisica mismoDia134 = mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = dia20.AddHours(9).AddMinutes(30) });
 MedicionFisica identica134 = mediciones134.RegistrarMedicion(1, datos134 with { FechaMedicion = dia20.AddHours(9).AddTicks(1) });
@@ -4758,9 +4771,9 @@ string jsonValido138 = File.ReadAllText(rutaJson138);
 foreach ((Func<string, string> alterar, string caso) in new (Func<string, string>, string)[] {
     (j => j.Replace("\"Id\": 1", "\"Id\": 0"), "un ID cero"),
     (j => j.Replace("\"IdUsuario\": 1", "\"IdUsuario\": 0"), "un usuario cero"),
-    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaMedicion\": \"[^\"]+\"",
+    (j => ReemplazarRegex(j, "\"FechaMedicion\": \"[^\"]+\"",
         "\"FechaMedicion\": \"0001-01-01T00:00:00\""), "una fecha de medición vacía"),
-    (j => System.Text.RegularExpressions.Regex.Replace(j, "\"FechaMedicion\": \"[^\"]+\"",
+    (j => ReemplazarRegex(j, "\"FechaMedicion\": \"[^\"]+\"",
         $"\"FechaMedicion\": \"{valida138.FechaRegistro.AddMinutes(1):s}\""), "una medición posterior a su registro"),
     (j => j.Replace("\"PesoKg\": 70.5", "\"PesoKg\": 0"), "un peso cero"),
     (j => j.Replace("\"PesoKg\": 70.5", "\"PesoKg\": 70.555"), "un peso con tres decimales"),
@@ -4978,7 +4991,7 @@ DateTime creacion21 = dia21.AddDays(-90);
 // El usuario 3 nació durante su asignación; el usuario 4 no está registrado.
 Usuario reciente21 = new(3, "Bebé Prueba", "bebep", dia21.AddDays(5), 4m, 0.55m, "bebe@correo.com");
 Usuario? Usuario21(int id) => id == 3 ? reciente21 : usuariosPrueba.GetValueOrDefault(id);
-EjercicioRutina Ejercicio21(int id, string nombre, DiaSemana dia, int orden, int series = 3, int repeticiones = 10, decimal? peso = null) =>
+static EjercicioRutina Ejercicio21(int id, string nombre, DiaSemana dia, int orden, int series = 3, int repeticiones = 10, decimal? peso = null) =>
     new(id, nombre, "Descripción", dia, orden, series, repeticiones, 60, peso, null);
 Rutina Rutina21(int id, string nombre, EstadoRutina estado, params EjercicioRutina[] ejercicios) =>
     new(id, nombre, ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 60,
@@ -5015,7 +5028,7 @@ void Sembrar21(string ruta)
         new AsignacionRutinaRepository(ruta).GuardarAsignaciones(Asignaciones21());
     }
 }
-void SembrarRegistros21(string ruta, params RegistroPesoEntrenamiento[] lista)
+static void SembrarRegistros21(string ruta, params RegistroPesoEntrenamiento[] lista)
 {
     new RegistroPesoEntrenamientoRepository(ruta).GuardarRegistros(lista.ToList());
     new RegistroPesoEntrenamientoRepository(ruta).GuardarRegistros(lista.ToList());
@@ -5034,17 +5047,17 @@ RegistroPesoEntrenamiento Modelo21(int id = 1, int usuario = 1, int asignacion =
     int repeticiones = 10) =>
     new(id, usuario, asignacion, rutina, ejercicio, nombre, entrenamiento ?? dia21.AddHours(8), registro ?? dia21.AddHours(9),
         peso, series, repeticiones);
-RegistroPesoEntrenamiento Registro21(int id, int usuario, int rutina, int ejercicio, DateTime fecha, DateTime? registro = null,
+static RegistroPesoEntrenamiento Registro21(int id, int usuario, int rutina, int ejercicio, DateTime fecha, DateTime? registro = null,
     decimal peso = 40m, string nombre = "Sentadilla") =>
     new(id, usuario, 1, rutina, ejercicio, nombre, fecha, registro ?? fecha.AddMinutes(30), peso, 3, 10);
 DatosPesoEntrenamiento Datos21(int ejercicio = 1, DateTime? fecha = null, decimal peso = 40m, int series = 3, int repeticiones = 10,
     int asignacion = 1) => new(asignacion, ejercicio, fecha ?? dia21.AddDays(1).AddHours(8), peso, series, repeticiones);
-bool SonRegistros(IEnumerable<RegistroPesoEntrenamiento> lista, params int[] ids) => lista.Select(r => r.Id).SequenceEqual(ids);
-string Referencias21(string ruta) => string.Concat(new[] { "entrenadores.json", "rutinas.json", "asignaciones_rutinas.json" }
+static bool SonRegistros(IEnumerable<RegistroPesoEntrenamiento> lista, params int[] ids) => lista.Select(r => r.Id).SequenceEqual(ids);
+static string Referencias21(string ruta) => string.Concat(new[] { "entrenadores.json", "rutinas.json", "asignaciones_rutinas.json" }
     .SelectMany(n => new[] { n, n + ".bak" }).Select(n => Marca(Path.Combine(ruta, n))));
-string EstadoPesos21(string ruta) => ArchivosRutinas19(ruta) +
+static string EstadoPesos21(string ruta) => ArchivosRutinas19(ruta) +
     Marca(Path.Combine(ruta, "pesos_entrenamiento.json")) + Marca(Path.Combine(ruta, "pesos_entrenamiento.json.bak"));
-bool FueraDeRango21(Action accion)
+static bool FueraDeRango21(Action accion)
 {
     try { accion(); return false; }
     catch (ArgumentOutOfRangeException) { return true; }
@@ -5303,7 +5316,7 @@ Comprobar(SonRegistros(pesos147.ObtenerRegistros(1), 6, 5, 10, 8, 2, 7, 1, 3),
     "El historial va de la fecha de entrenamiento más reciente a la más antigua, incluidas horas distintas del mismo día");
 Comprobar(SonRegistros(pesos147.ObtenerRegistros(1).Where(r => r.FechaEntrenamiento == dia147.AddHours(18)), 10, 8, 2),
     "Con la misma fecha y hora de entrenamiento se desempata por ID descendente");
-Comprobar(pesos147.ObtenerRegistros(1).Last().Id == 3 &&
+Comprobar(pesos147.ObtenerRegistros(1)[^1].Id == 3 &&
           pesos147.ObtenerRegistros().Where(r => r.Id != 3).All(r => r.FechaRegistro < pesos147.ObtenerRegistro(1, 3).FechaRegistro),
     "El orden usa la fecha del entrenamiento, no la de registro");
 Comprobar(SonRegistros(pesos147.ObtenerRegistros(2), 4) && SonRegistros(pesos147.ObtenerRegistros(4), 9) &&
@@ -5379,8 +5392,15 @@ Comprobar(MensajeDeError17(() => pesos147.ObtenerEvolucion(0, 1, 1)) == "El usua
 Comprobar(pesos147.HayRegistros() && pesos147.HayRegistros(1) && pesos147.HayRegistros(4) && !pesos147.HayRegistros(3) &&
           MensajeDeError17(() => pesos147.HayRegistros(0)) == "El usuario seleccionado no es válido.",
     "HayRegistros distingue los usuarios con y sin registros");
-string Mensaje148(int usuario, DateTime desde) => pesos147.ObtenerRegistros(usuario, desde: desde).Count > 0 ? "" :
-    pesos147.HayRegistros(usuario) ? RegistroPesoEntrenamientoController.MensajeSinCoincidencias : RegistroPesoEntrenamientoController.MensajeSinRegistros;
+string Mensaje148(int usuario, DateTime desde)
+{
+    if (pesos147.ObtenerRegistros(usuario, desde: desde).Count > 0)
+        return "";
+
+    return pesos147.HayRegistros(usuario)
+        ? RegistroPesoEntrenamientoController.MensajeSinCoincidencias
+        : RegistroPesoEntrenamientoController.MensajeSinRegistros;
+}
 Comprobar(Mensaje148(3, dia147) == "No hay pesos de entrenamiento registrados." &&
           Mensaje148(1, hoy) == "No hay pesos de entrenamiento que coincidan con los filtros seleccionados.",
     "Los mensajes distinguen un historial vacío de una búsqueda sin coincidencias");
@@ -5413,7 +5433,7 @@ SembrarRegistros21(respaldoRepetido149, Registro21(1, 1, 1, 1, dia21.AddHours(8)
 File.WriteAllText(Path.Combine(respaldoRepetido149, "pesos_entrenamiento.json"), "[ dañado");
 DebeFallarOperacion(() => Entorno21(respaldoRepetido149), "identificadores repetidos", "Un respaldo con identificadores repetidos");
 RegistroPesoEntrenamiento base149 = Registro21(1, 1, 1, 1, dia21.AddHours(8));
-string Iso149(DateTime fecha) => System.Text.Json.JsonSerializer.Serialize(fecha);
+static string Iso149(DateTime fecha) => System.Text.Json.JsonSerializer.Serialize(fecha);
 string fechaBase149 = $"\"FechaEntrenamiento\": {Iso149(base149.FechaEntrenamiento)}";
 foreach ((string caso149, string original149, string invalido149) in new[] {
     ("series en cero", "\"Series\": 3", "\"Series\": 0"),
@@ -5510,7 +5530,7 @@ string carpeta22 = Path.Combine(carpeta, "pbi-1-8-1");
 DateTime dia22 = hoy.AddDays(-40);
 DateTime primera22 = dia22.AddHours(8), segunda22 = dia22.AddDays(3).AddHours(8);
 DateTime tercera22 = dia22.AddDays(6).AddHours(7), cuarta22 = dia22.AddDays(6).AddHours(19);
-MedicionFisica Medicion22(int id, int usuario, DateTime fecha, decimal peso, decimal estatura = 170m, decimal? cintura = null,
+static MedicionFisica Medicion22(int id, int usuario, DateTime fecha, decimal peso, decimal estatura = 170m, decimal? cintura = null,
     decimal? pecho = null, decimal? cadera = null, decimal? brazo = null, decimal? muslo = null, decimal? grasa = null,
     DateTime? registro = null) =>
     new(id, usuario, fecha, registro ?? fecha.AddMinutes(10), peso, estatura, cintura, pecho, cadera, brazo, muslo, grasa);
@@ -5527,13 +5547,13 @@ MedicionFisica[] Progreso22() => new[]
     Medicion22(6, 2, dia22.AddDays(10), 60m, 165m, cintura: 70m),
     Medicion22(7, 7, dia22.AddDays(2), 70m, 175m, grasa: 20m)
 };
-EstadisticaIndicador Indicador22(ResumenProgreso resumen, TipoIndicadorFisico tipo) => resumen.Indicadores.Single(i => i.Tipo == tipo);
-bool SonPuntos(IEnumerable<PuntoEvolucion> puntos, params int[] ids) => puntos.Select(p => p.IdMedicion).SequenceEqual(ids);
-bool SinValores22(EstadisticaIndicador e) => e.CantidadValores == 0 && e.ValorInicial == null && e.FechaInicial == null &&
+static EstadisticaIndicador Indicador22(ResumenProgreso resumen, TipoIndicadorFisico tipo) => resumen.Indicadores.Single(i => i.Tipo == tipo);
+static bool SonPuntos(IEnumerable<PuntoEvolucion> puntos, params int[] ids) => puntos.Select(p => p.IdMedicion).SequenceEqual(ids);
+static bool SinValores22(EstadisticaIndicador e) => e.CantidadValores == 0 && e.ValorInicial == null && e.FechaInicial == null &&
     e.ValorFinal == null && e.FechaFinal == null && e.Diferencia == null;
-bool Vacio22(ResumenProgreso r) => r.CantidadMediciones == 0 && r.FechaPrimeraMedicion == null && r.FechaUltimaMedicion == null &&
+static bool Vacio22(ResumenProgreso r) => r.CantidadMediciones == 0 && r.FechaPrimeraMedicion == null && r.FechaUltimaMedicion == null &&
     r.Indicadores.Select(i => i.Tipo).SequenceEqual(Enum.GetValues<TipoIndicadorFisico>()) && r.Indicadores.All(SinValores22);
-bool Iguales22(ResumenProgreso a, ResumenProgreso b) => a.CantidadMediciones == b.CantidadMediciones &&
+static bool Iguales22(ResumenProgreso a, ResumenProgreso b) => a.CantidadMediciones == b.CantidadMediciones &&
     a.FechaPrimeraMedicion == b.FechaPrimeraMedicion && a.FechaUltimaMedicion == b.FechaUltimaMedicion && a.Indicadores.SequenceEqual(b.Indicadores);
 string carpeta152 = Path.Combine(carpeta22, "progreso");
 var mediciones152 = SembrarMediciones20(carpeta152, Progreso22());
@@ -5780,7 +5800,7 @@ Comprobar(!File.Exists(Path.Combine(rutaReal, "estadisticas_progreso.json")) && 
 // Datos ficticios en una carpeta única de %TEMP%. Los datos reales solo se leen para comparar sus huellas.
 string carpeta23 = Path.Combine(Path.GetTempPath(), "BuddyPruebas-" + Guid.NewGuid().ToString("N"));
 string carpetaReal23 = Path.GetFullPath(rutaReal) + Path.DirectorySeparatorChar;
-DateTime nacimiento23 = new(1995, 1, 1);
+DateTime nacimiento23 = Fecha(1995, 1, 1);
 string EstadoReal23() => string.Join("|", Directory.GetFiles(rutaReal).Order(StringComparer.Ordinal)
     .Select(ruta => Path.GetFileName(ruta) + ":" + Huella(ruta)));
 UsuarioRepository NuevoUsuarioRepository23(string ruta)
@@ -5802,6 +5822,7 @@ Console.WriteLine("161. Aislamiento de los datos de usuarios (etapa 2)");
 Comprobar(!(carpeta23 + Path.DirectorySeparatorChar).StartsWith(carpetaReal23, StringComparison.OrdinalIgnoreCase),
     "La carpeta temporal de usuarios no es la carpeta real");
 Comprobar(LanzaNulo18(() => new UsuarioController(null!)), "El constructor rechaza un repositorio nulo");
+void ComprobarAislamiento23()
 {
     // Arrange
     string carpetaA = Path.Combine(carpeta23, "aislamiento-a");
@@ -5821,8 +5842,10 @@ Comprobar(LanzaNulo18(() => new UsuarioController(null!)), "El constructor recha
               NuevoUsuarioController23(carpetaB).ObtenerUsuarios().Count == 0,
         "Dos carpetas distintas no comparten usuarios");
 }
+ComprobarAislamiento23();
 
 Console.WriteLine("162. Registro y actualización de usuarios");
+void ComprobarRegistro23()
 {
     // Arrange
     var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "registro"));
@@ -5835,6 +5858,9 @@ Console.WriteLine("162. Registro y actualización de usuarios");
               registrado.CorreoElectronico == "uno@ejemplo.com",
         "El registro asigna el ID 1 y elimina los espacios sobrantes");
 }
+ComprobarRegistro23();
+
+void ComprobarDuplicados23()
 {
     // Arrange
     var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "duplicados"));
@@ -5846,6 +5872,9 @@ Console.WriteLine("162. Registro y actualización de usuarios");
     DebeFallar(() => RegistrarUsuario23(controladorUsuarios, "otro", "UNO@EJEMPLO.COM"),
         "correo electrónico ya está registrado", "Correo duplicado, sin distinguir mayúsculas");
 }
+ComprobarDuplicados23();
+
+void ComprobarCuentasExternas23()
 {
     // Arrange
     var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "externas"));
@@ -5855,6 +5884,9 @@ Console.WriteLine("162. Registro y actualización de usuarios");
     DebeFallar(() => RegistrarUsuario23(controladorUsuarios, "entrenador.ficticio", "nuevo@ejemplo.com"),
         "nombre de usuario ya está registrado", "Un usuario no puede usar el nombre de una cuenta externa");
 }
+ComprobarCuentasExternas23();
+
+void ComprobarActualizacion23()
 {
     // Arrange
     var controladorUsuarios = NuevoUsuarioController23(Path.Combine(carpeta23, "actualizacion"));
@@ -5873,8 +5905,10 @@ Console.WriteLine("162. Registro y actualización de usuarios");
     DebeFallar(() => controladorUsuarios.ActualizarUsuario(99, "Nadie", "nadie", nacimiento23, 60m, 1.65m, "nadie@ejemplo.com"),
         "El usuario no existe", "No se puede actualizar un usuario inexistente");
 }
+ComprobarActualizacion23();
 
 Console.WriteLine("163. Persistencia, fallos de guardado y respaldo de usuarios");
+void ComprobarReinicio23()
 {
     // Arrange
     string carpetaReinicio = Path.Combine(carpeta23, "reinicio");
@@ -5890,6 +5924,9 @@ Console.WriteLine("163. Persistencia, fallos de guardado y respaldo de usuarios"
               RegistrarUsuario23(reiniciado, "ficticio.dos", "dos@ejemplo.com").Id == 2,
         "Al reiniciar se conservan los usuarios y continúa la numeración");
 }
+ComprobarReinicio23();
+
+void ComprobarFalloDeGuardado23()
 {
     // Arrange
     string carpetaFallo = Path.Combine(carpeta23, "fallo");
@@ -5914,6 +5951,9 @@ Console.WriteLine("163. Persistencia, fallos de guardado y respaldo de usuarios"
     Comprobar(RegistrarUsuario23(controladorUsuarios, "ficticio.dos", "dos@ejemplo.com").Id == 2,
         "Un registro fallido no consume el identificador");
 }
+ComprobarFalloDeGuardado23();
+
+void ComprobarRespaldo23()
 {
     // Arrange: el segundo guardado crea el respaldo con el primer usuario.
     string carpetaRespaldo = Path.Combine(carpeta23, "respaldo");
@@ -5933,6 +5973,8 @@ Console.WriteLine("163. Persistencia, fallos de guardado y respaldo de usuarios"
         "copia de respaldo", "Con datos del respaldo se bloquea el registro");
     Comprobar(recuperado.ObtenerUsuarios().Count == 1, "El registro bloqueado no queda en memoria");
 }
+ComprobarRespaldo23();
+
 Directory.Delete(carpeta23, recursive: true);
 Comprobar(!Directory.Exists(carpeta23) && EstadoReal23() == estadoReal23,
     "Se elimina la carpeta temporal y los archivos reales conservan sus nombres y huellas");
@@ -5943,30 +5985,34 @@ Console.WriteLine();
 Console.WriteLine($"Resultado: {aprobadas} aprobadas, {fallidas} fallidas.");
 return fallidas == 0 ? 0 : 1;
 
-sealed class AsignacionesFicticias : IAsignacionesRutina
+// Implementaciones ficticias que usan las comprobaciones anteriores.
+namespace PruebasConsola
 {
-    public List<AsignacionRutina> Asignaciones { get; } = new();
-    public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) =>
-        Asignaciones.Where(a => a.IdRutina == idRutina).ToList();
-}
+    sealed class AsignacionesFicticias : IAsignacionesRutina
+    {
+        public List<AsignacionRutina> Asignaciones { get; } = new();
+        public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) =>
+            Asignaciones.Where(a => a.IdRutina == idRutina).ToList();
+    }
 
-sealed class AsignacionesConError : IAsignacionesRutina
-{
-    public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) =>
-        throw new IOException("El archivo de asignaciones no está disponible.");
-}
+    sealed class AsignacionesConError : IAsignacionesRutina
+    {
+        public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) =>
+            throw new IOException("El archivo de asignaciones no está disponible.");
+    }
 
-sealed class AsignacionesSinResultado : IAsignacionesRutina
-{
-    public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) => null!;
-}
+    sealed class AsignacionesSinResultado : IAsignacionesRutina
+    {
+        public List<AsignacionRutina> ObtenerAsignacionesPorRutina(int idRutina) => null!;
+    }
 
-sealed class UsuariosFicticios : ICuentasRegistradas
-{
-    private readonly (string Usuario, string Correo)[] cuentas;
-    public UsuariosFicticios(params (string, string)[] cuentas) => this.cuentas = cuentas;
-    public bool ExisteNombreUsuario(string n) =>
-        cuentas.Any(c => c.Usuario.Equals(n?.Trim(), StringComparison.OrdinalIgnoreCase));
-    public bool ExisteCorreo(string c) =>
-        cuentas.Any(x => x.Correo.Equals(c?.Trim(), StringComparison.OrdinalIgnoreCase));
+    sealed class UsuariosFicticios : ICuentasRegistradas
+    {
+        private readonly (string Usuario, string Correo)[] cuentas;
+        public UsuariosFicticios(params (string, string)[] cuentas) => this.cuentas = cuentas;
+        public bool ExisteNombreUsuario(string nombreUsuario) =>
+            cuentas.Any(c => c.Usuario.Equals(nombreUsuario?.Trim(), StringComparison.OrdinalIgnoreCase));
+        public bool ExisteCorreo(string correoElectronico) =>
+            cuentas.Any(c => c.Correo.Equals(correoElectronico?.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
 }

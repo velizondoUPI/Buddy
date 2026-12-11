@@ -99,7 +99,7 @@ namespace Buddy.Data
                     ex is UnauthorizedAccessException ||
                     ex is ArgumentException)
                 {
-                   
+                    // El archivo principal no se pudo leer: se intenta recuperar la copia de respaldo.
                 }
             }
 
@@ -134,7 +134,7 @@ namespace Buddy.Data
                 "y no existe una copia de respaldo.");
         }
 
-        private List<Entrenador> LeerEntrenadores(string ruta)
+        private static List<Entrenador> LeerEntrenadores(string ruta)
         {
             string contenido = File.ReadAllText(ruta);
 
@@ -147,7 +147,7 @@ namespace Buddy.Data
             List<Entrenador>? entrenadores =
                 JsonSerializer.Deserialize<List<Entrenador>>(contenido, opcionesJson);
 
-            if (entrenadores == null || entrenadores.Any(e => e == null))
+            if (entrenadores == null || entrenadores.Exists(e => e is null))
             {
                 throw new JsonException(
                     "El archivo no contiene una lista válida de entrenadores.");

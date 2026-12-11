@@ -273,7 +273,7 @@ public sealed class CatalogoEjerciciosControllerTests : PruebaConDatosTemporales
             new EjercicioRutina(1, "Fuerza antigua", "Descripción.", DiaSemana.Lunes, 1, 3, 10, 60, null, null),
             new EjercicioRutina(2, "Sentadillas", "Descripción.", DiaSemana.Lunes, 2, 3, 10, 60, null, null)
         ],
-        1, new DateTime(2026, 1, 1), EstadoRutina.Activa, null, 3);
+        1, DatosFicticios.Fecha(2026, 1, 1), EstadoRutina.Activa, null, 3);
 
     [TestMethod]
     public void PrepararSeleccion_RutinaNueva_AceptaSoloEjerciciosActivos()

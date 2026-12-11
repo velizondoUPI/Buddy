@@ -94,9 +94,12 @@ else
         fin = valores[^1].FechaMedicion;
         // Si todas las mediciones son de los mismos dos días, las fechas se repetirían: se muestra la hora.
         // Con un solo instante se muestra la fecha completa.
-        formatoFecha = fin == inicio ? "dd/MM/yyyy HH:mm"
-            : (fin - inicio).TotalDays < 2 ? "dd/MM HH:mm"
-            : "dd/MM/yyyy";
+        if (fin == inicio)
+            formatoFecha = "dd/MM/yyyy HH:mm";
+        else if ((fin - inicio).TotalDays < 2)
+            formatoFecha = "dd/MM HH:mm";
+        else
+            formatoFecha = "dd/MM/yyyy";
 
         // La escala vertical deja un margen arriba y abajo. Con valores constantes se crea un rango
         // alrededor del valor para no dividir entre cero. Las medidas siempre son mayores que cero.

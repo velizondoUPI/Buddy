@@ -32,7 +32,7 @@ public static class SincronizacionSeguimiento
     /// <param name="contexto">Contexto de la operación de <see cref="AccesoBuddy"/> en curso.</param>
     /// <param name="sesion">Sesión de la persona que consulta.</param>
     /// <param name="idSocio">Socio cuyos datos se sincronizan.</param>
-    /// <returns>true si algo quedó pendiente; false si todo quedó al día.</returns>
+    /// <returns>true si algo quedó pendiente; false si no quedó nada pendiente.</returns>
     /// <exception cref="UnauthorizedAccessException">La sesión no puede acceder a ese socio.</exception>
     public static bool Sincronizar(ContextoBuddy contexto, SesionIniciada sesion, int idSocio)
     {

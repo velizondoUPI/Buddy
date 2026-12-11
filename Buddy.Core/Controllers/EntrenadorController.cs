@@ -26,13 +26,15 @@ namespace Buddy.Controllers
         public const int LongitudMinimaContrasena = 8;
         public const int LongitudMaximaIdentificacion = 20;
 
-        
-        private static readonly Regex formatoIdentificacion =
-            new(@"^[A-Za-z0-9-]+$");
+        // Límite de tiempo de las expresiones regulares, como protección ante entradas anómalas.
+        private static readonly TimeSpan tiempoMaximoValidacion = TimeSpan.FromSeconds(1);
 
-        
+        private static readonly Regex formatoIdentificacion =
+            new(@"^[A-Za-z0-9-]+$", RegexOptions.None, tiempoMaximoValidacion);
+
+
         private static readonly Regex formatoTelefono =
-            new(@"^(\+506 ?)?([0-9]{4})-?([0-9]{4})$");
+            new(@"^(\+506 ?)?([0-9]{4})-?([0-9]{4})$", RegexOptions.None, tiempoMaximoValidacion);
 
         private readonly List<Entrenador> entrenadores;
         private readonly EntrenadorRepository repositorio;

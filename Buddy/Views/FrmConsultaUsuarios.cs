@@ -44,11 +44,6 @@ namespace Buddy.Views
         }
 
 
-        private void label2_Click(object sender, EventArgs e)
-        {
-
-        }
-
         private void FrmConsultaUsuarios_Load(object sender, EventArgs e)
         {
             ConfigurarColumnas();
@@ -171,11 +166,6 @@ namespace Buddy.Views
                 
                 fila.Visible = coincide;
             }
-        }
-
-        private void dgvUsuarios_CellContentClick(object sender, DataGridViewCellEventArgs e)
-        {
-
         }
 
         private void dgvUsuarios_SelectionChanged(object sender, EventArgs e)

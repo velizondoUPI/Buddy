@@ -337,7 +337,7 @@ namespace Buddy.Views
         }
 
         
-        private bool Advertir(string mensaje, Control? control)
+        private static bool Advertir(string mensaje, Control? control)
         {
             MessageBox.Show(
                 mensaje,
