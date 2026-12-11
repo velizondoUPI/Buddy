@@ -41,10 +41,12 @@ namespace Buddy.Servicios
             typeof(HistorialRutinasController),
             typeof(EstadisticasProgresoController),
             typeof(CuentaController),
+            typeof(PagoMensualidadController),
             typeof(ControlAccesoDatos),
             typeof(NotificadorLogros),
             typeof(NotificadorMediciones),
-            typeof(NotificadorRutinas)
+            typeof(NotificadorRutinas),
+            typeof(NotificadorPagos)
         };
 
         private readonly Func<bool> operacionActiva;
@@ -63,10 +65,12 @@ namespace Buddy.Servicios
         private readonly HistorialRutinasController historialRutinas;
         private readonly EstadisticasProgresoController estadisticas;
         private readonly CuentaController cuentas;
+        private readonly PagoMensualidadController pagos;
         private readonly ControlAccesoDatos controlAcceso;
         private readonly NotificadorLogros notificadorLogros;
         private readonly NotificadorMediciones notificadorMediciones;
         private readonly NotificadorRutinas notificadorRutinas;
+        private readonly NotificadorPagos notificadorPagos;
 
 
         /// <summary>
@@ -112,10 +116,12 @@ namespace Buddy.Servicios
             historialRutinas = new HistorialRutinasController(asignaciones, rutinas, entrenadores);
             estadisticas = new EstadisticasProgresoController(mediciones);
             controlAcceso = new ControlAccesoDatos(cuentas, asignaciones);
+            pagos = new PagoMensualidadController(new PagoMensualidadRepository(carpetaDatos), buscarUsuario);
 
             notificadorLogros = new NotificadorLogros(metas, insignias, notificaciones);
             notificadorMediciones = new NotificadorMediciones(notificaciones, mediciones);
             notificadorRutinas = new NotificadorRutinas(notificaciones, asignaciones, rutinas);
+            notificadorPagos = new NotificadorPagos(notificaciones, pagos);
         }
 
 
@@ -164,6 +170,9 @@ namespace Buddy.Servicios
         /// <summary>Qué socios puede consultar cada sesión.</summary>
         public ControlAccesoDatos ControlAcceso => Verificar(controlAcceso);
 
+        /// <summary>Pagos de mensualidades, facturas y situación de los socios.</summary>
+        public PagoMensualidadController Pagos => Verificar(pagos);
+
         /// <summary>Actualiza metas y genera las insignias y notificaciones de logros.</summary>
         public NotificadorLogros NotificadorLogros => Verificar(notificadorLogros);
 
@@ -172,6 +181,9 @@ namespace Buddy.Servicios
 
         /// <summary>Asigna rutinas y genera su notificación.</summary>
         public NotificadorRutinas NotificadorRutinas => Verificar(notificadorRutinas);
+
+        /// <summary>Registra pagos y genera las notificaciones de mensualidades.</summary>
+        public NotificadorPagos NotificadorPagos => Verificar(notificadorPagos);
 
 
         /// <summary>
@@ -195,7 +207,8 @@ namespace Buddy.Servicios
                 ("Visitas", visitas.DatosRecuperadosDelRespaldo),
                 ("Mediciones", mediciones.DatosRecuperadosDelRespaldo),
                 ("Cargas de entrenamiento", registrosPeso.DatosRecuperadosDelRespaldo),
-                ("Cuentas de acceso", cuentas.DatosRecuperadosDelRespaldo)
+                ("Cuentas de acceso", cuentas.DatosRecuperadosDelRespaldo),
+                ("Mensualidades", pagos.DatosRecuperadosDelRespaldo)
             };
 
             return modulos.Where(m => m.Recuperado).Select(m => m.Nombre).ToList().AsReadOnly();

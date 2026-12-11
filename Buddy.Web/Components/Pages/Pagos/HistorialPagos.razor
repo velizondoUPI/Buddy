@@ -1,0 +1,134 @@
+﻿@page "/pagos/historial"
+@attribute [Authorize(Policy = PoliticasAcceso.ConsultaPagos)]
+@inherits PaginaBuddy
+@using Buddy.Web.Seguimiento
+
+@* Historial de pagos de un socio y situación de su mensualidad.
+   - Administrador: cualquier socio. Socio: solo sus propios pagos. Entrenador: sin acceso.
+   Al abrir la página o cambiar de socio se generan sus avisos de mensualidad pendientes. *@
+
+<PageTitle>Historial de pagos · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Historial de pagos</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (notificacionesPendientes)
+{
+    <div class="alert alert-warning" role="status">@SincronizacionSeguimiento.AvisoPagosPendientes</div>
+}
+
+@if (Sesion.Rol != RolAcceso.Usuario)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="CargarSocioAsync" />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (idSocio == null)
+{
+    <p class="text-body-secondary">Seleccione un socio para consultar sus pagos.</p>
+}
+else if (situacion != null)
+{
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <p id="situacion" class="mb-3">
+                <span class="badge @TextosBuddy.ClaseEstado(situacion.Estado)">@TextosBuddy.Texto(situacion.Estado)</span>
+                @if (situacion.UltimoPago != null)
+                {
+                    <span class="ms-2">
+                        Vencimiento: <strong>@situacion.UltimoPago.FechaVencimiento.ToString("dd/MM/yyyy")</strong>
+                        · @TextosBuddy.Vencimiento(situacion.DiasRestantes)
+                    </span>
+                }
+            </p>
+            @if (pagos.Count == 0)
+            {
+                <p class="mb-0 text-body-secondary">@PagoMensualidadController.MensajeSinPagos</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table id="tablaPagos" class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Factura</th>
+                                <th>Fecha de pago</th>
+                                <th>Período</th>
+                                <th class="text-end">Monto</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (PagoMensualidad pago in pagos)
+                            {
+                                <tr id="pago-@pago.Id">
+                                    <td>@pago.NumeroFactura</td>
+                                    <td>@pago.FechaPago.ToString("dd/MM/yyyy")</td>
+                                    <td class="text-nowrap">@TextosBuddy.Periodo(pago.FechaInicio, pago.FechaVencimiento)</td>
+                                    <td class="text-end text-nowrap">@TextosBuddy.Monto(pago.Monto)</td>
+                                    <td class="text-end">
+                                        <a class="btn btn-sm btn-outline-secondary" href="pagos/factura/@pago.Id">Ver factura</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.ConsultaPagos;
+
+    private sealed record ResultadoHistorial(List<PagoMensualidad> Pagos, SituacionMensualidad Situacion);
+
+    private int? idSocio;
+    private bool notificacionesPendientes;
+    private List<PagoMensualidad> pagos = [];
+    private SituacionMensualidad? situacion;
+
+    protected override Task CargarAsync()
+    {
+        // El socio siempre consulta sus propios pagos.
+        if (Sesion.Rol == RolAcceso.Usuario)
+            idSocio = Sesion.IdPersona;
+        return CargarSocioAsync();
+    }
+
+    // Al cambiar de socio se descartan los mensajes y los pagos del socio anterior.
+    private async Task CargarSocioAsync()
+    {
+        LimpiarMensajes();
+        pagos = [];
+        situacion = null;
+        notificacionesPendientes = false;
+        if (idSocio is not int socio)
+            return;
+        SesionIniciada sesion = Sesion;
+        // Una falla al sincronizar se muestra, pero no impide consultar los pagos.
+        notificacionesPendientes = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return SincronizacionSeguimiento.SincronizarPagos(c, socio);
+        });
+        ResultadoHistorial? resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return new ResultadoHistorial(c.Pagos.ObtenerPagos(socio), c.Pagos.ObtenerSituacion(socio, DateTime.Today));
+        });
+        if (resultado == null)
+            return;
+        pagos = resultado.Pagos;
+        situacion = resultado.Situacion;
+    }
+}

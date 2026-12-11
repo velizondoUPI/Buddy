@@ -135,13 +135,14 @@ namespace Buddy.Controllers
         /// no por la de lectura, y se ignora la hora: el día se incluye completo.
         /// </param>
         /// <param name="hasta">Último día incluido completo, o null para no limitar el final. Se ignora la hora.</param>
+        /// <param name="incluirFinancieras">false para tratar las notificaciones de mensualidades como inexistentes.</param>
         /// <returns>Nueva lista con las notificaciones, o una lista vacía si no hay coincidencias.</returns>
         /// <exception cref="ArgumentException">
         /// Se produce cuando el identificador es menor o igual a cero, el tipo no es válido
         /// o la fecha inicial es posterior a la fecha final.
         /// </exception>
         public List<Notificacion> ObtenerNotificacionesUsuario(int idUsuario, TipoNotificacion? tipo = null, bool? leida = null,
-            DateTime? desde = null, DateTime? hasta = null)
+            DateTime? desde = null, DateTime? hasta = null, bool incluirFinancieras = true)
         {
             ValidarUsuario(idUsuario);
             if (tipo != null && !Enum.IsDefined(tipo.Value))
@@ -150,7 +151,7 @@ namespace Buddy.Controllers
                 throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
             // Se comparan días completos con Date, sin sumar días, para no desbordar con DateTime.MaxValue.
             return notificaciones
-                .Where(n => n.IdUsuario == idUsuario && (tipo == null || n.Tipo == tipo) && (leida == null || n.Leida == leida) &&
+                .Where(n => EsVisible(n, idUsuario, incluirFinancieras) && (tipo == null || n.Tipo == tipo) && (leida == null || n.Leida == leida) &&
                             (desde == null || n.Fecha.Date >= desde.Value.Date) && (hasta == null || n.Fecha.Date <= hasta.Value.Date))
                 .OrderByDescending(n => n.Fecha)
                 .ThenByDescending(n => n.Id)
@@ -163,23 +164,26 @@ namespace Buddy.Controllers
         /// </summary>
         /// <param name="idUsuario">Identificador del usuario al que debe pertenecer la notificación.</param>
         /// <param name="idNotificacion">Identificador de la notificación, mayor que cero.</param>
+        /// <param name="incluirFinancieras">false para tratar las notificaciones de mensualidades como inexistentes.</param>
         /// <returns>La notificación encontrada, con todos sus datos originales.</returns>
         /// <exception cref="ArgumentException">
         /// Se produce cuando algún identificador no es válido o la notificación no existe para el usuario.
         /// </exception>
-        public Notificacion ObtenerNotificacion(int idUsuario, int idNotificacion) => BuscarDelUsuario(idUsuario, idNotificacion);
+        public Notificacion ObtenerNotificacion(int idUsuario, int idNotificacion, bool incluirFinancieras = true) =>
+            BuscarDelUsuario(idUsuario, idNotificacion, incluirFinancieras);
 
         /// <summary>
         /// Indica si el usuario tiene alguna notificación, sin importar su tipo, su fecha ni su estado de lectura.
         /// Permite distinguir un historial vacío de una consulta cuyos filtros no tienen coincidencias.
         /// </summary>
         /// <param name="idUsuario">Identificador del usuario, mayor que cero.</param>
+        /// <param name="incluirFinancieras">false para tratar las notificaciones de mensualidades como inexistentes.</param>
         /// <returns>true si el usuario tiene al menos una notificación; false en caso contrario.</returns>
         /// <exception cref="ArgumentException">Se produce cuando el identificador es menor o igual a cero.</exception>
-        public bool TieneNotificaciones(int idUsuario)
+        public bool TieneNotificaciones(int idUsuario, bool incluirFinancieras = true)
         {
             ValidarUsuario(idUsuario);
-            return notificaciones.Any(n => n.IdUsuario == idUsuario);
+            return notificaciones.Any(n => EsVisible(n, idUsuario, incluirFinancieras));
         }
 
         /// <summary>
@@ -194,19 +198,40 @@ namespace Buddy.Controllers
             TipoNotificacion.MetaCumplida => "Meta cumplida",
             TipoNotificacion.InsigniaLogro => "Insignia por logro",
             TipoNotificacion.MedicionRegistrada => "Medición física",
+            TipoNotificacion.PagoRegistrado => "Pago registrado",
+            TipoNotificacion.MensualidadPorVencer => "Mensualidad por vencer",
+            TipoNotificacion.MensualidadVencida => "Mensualidad vencida",
             _ => throw new ArgumentOutOfRangeException(nameof(tipo))
         };
+
+        /// <summary>
+        /// Indica si un tipo de notificación corresponde a los pagos y vencimientos de mensualidades,
+        /// que solo pueden consultar el administrador y el propio socio.
+        /// </summary>
+        /// <param name="tipo">Tipo de notificación.</param>
+        /// <returns>true si es financiera; false en caso contrario.</returns>
+        public static bool EsFinanciera(TipoNotificacion tipo) =>
+            tipo is TipoNotificacion.PagoRegistrado or TipoNotificacion.MensualidadPorVencer or TipoNotificacion.MensualidadVencida;
+
+        /// <summary>
+        /// Obtiene las notificaciones de mensualidades de todos los socios, desde la más reciente hasta la más
+        /// antigua, para la vista del administrador. No cambia el estado de lectura, que pertenece a cada socio.
+        /// </summary>
+        /// <returns>Nueva lista con las notificaciones financieras, o una lista vacía.</returns>
+        public List<Notificacion> ObtenerNotificacionesFinancieras() =>
+            notificaciones.Where(n => EsFinanciera(n.Tipo)).OrderByDescending(n => n.Fecha).ThenByDescending(n => n.Id).ToList();
 
         /// <summary>
         /// Cuenta las notificaciones no leídas de un usuario.
         /// </summary>
         /// <param name="idUsuario">Identificador del usuario, mayor que cero.</param>
+        /// <param name="incluirFinancieras">false para tratar las notificaciones de mensualidades como inexistentes.</param>
         /// <returns>Cantidad de notificaciones no leídas.</returns>
         /// <exception cref="ArgumentException">Se produce cuando el identificador es menor o igual a cero.</exception>
-        public int ContarNoLeidas(int idUsuario)
+        public int ContarNoLeidas(int idUsuario, bool incluirFinancieras = true)
         {
             ValidarUsuario(idUsuario);
-            return notificaciones.Count(n => n.IdUsuario == idUsuario && !n.Leida);
+            return notificaciones.Count(n => EsVisible(n, idUsuario, incluirFinancieras) && !n.Leida);
         }
 
         /// <summary>
@@ -269,15 +294,18 @@ namespace Buddy.Controllers
             notificaciones.AddRange(copia);
         }
 
-        private Notificacion BuscarDelUsuario(int idUsuario, int idNotificacion)
+        private Notificacion BuscarDelUsuario(int idUsuario, int idNotificacion, bool incluirFinancieras = true)
         {
             ValidarUsuario(idUsuario);
             if (idNotificacion <= 0)
                 throw new ArgumentException("La notificación seleccionada no es válida.");
             // Una notificación de otro usuario se trata como inexistente, sin revelar a quién pertenece.
-            return notificaciones.FirstOrDefault(n => n.Id == idNotificacion && n.IdUsuario == idUsuario)
+            return notificaciones.FirstOrDefault(n => n.Id == idNotificacion && EsVisible(n, idUsuario, incluirFinancieras))
                 ?? throw new ArgumentException("La notificación seleccionada no existe.");
         }
+
+        private static bool EsVisible(Notificacion n, int idUsuario, bool incluirFinancieras) =>
+            n.IdUsuario == idUsuario && (incluirFinancieras || !EsFinanciera(n.Tipo));
 
         private bool ExisteEvento(int idUsuario, TipoNotificacion tipo, int idOrigen) =>
             notificaciones.Any(n => n.IdUsuario == idUsuario && n.Tipo == tipo && n.IdOrigen == idOrigen);

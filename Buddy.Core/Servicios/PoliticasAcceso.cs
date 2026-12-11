@@ -24,11 +24,18 @@ namespace Buddy.Servicios
         /// </summary>
         public const string Seguimiento = "Seguimiento";
 
+        /// <summary>
+        /// Pagos, facturas y notificaciones de mensualidades: administrador y socios. El entrenador no los consulta.
+        /// Cada socio consulta solo sus propios datos.
+        /// </summary>
+        public const string ConsultaPagos = "ConsultaPagos";
+
         private static readonly Dictionary<string, RolAcceso[]> rolesPorPolitica = new()
         {
             [GestionGimnasio] = [RolAcceso.Administrador],
             [Entrenamiento] = [RolAcceso.Administrador, RolAcceso.Entrenador],
-            [Seguimiento] = [RolAcceso.Administrador, RolAcceso.Entrenador, RolAcceso.Usuario]
+            [Seguimiento] = [RolAcceso.Administrador, RolAcceso.Entrenador, RolAcceso.Usuario],
+            [ConsultaPagos] = [RolAcceso.Administrador, RolAcceso.Usuario]
         };
 
 

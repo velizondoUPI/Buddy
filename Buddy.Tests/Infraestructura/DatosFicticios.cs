@@ -269,6 +269,26 @@ public static class DatosFicticios
         new(DateTime.Today.AddDays(-diasAtras).AddHours(8), pesoKg, estaturaCm, cinturaCm,
             PorcentajeGrasa: porcentajeGrasa);
 
+    // ===================== Mensualidades =====================
+
+    /// <summary>
+    /// Crea el pago de un mes con vencimiento relativo a hoy, sin pasar por el controlador,
+    /// para preparar mensualidades vigentes, por vencer o vencidas.
+    /// </summary>
+    public static PagoMensualidad Pago(int id, int venceEnDias, int idUsuario = 1)
+    {
+        DateTime vencimiento = DateTime.Today.AddDays(venceEnDias);
+        DateTime inicio = vencimiento.AddDays(-29);
+        DateTime pago = inicio < DateTime.Today ? inicio : DateTime.Today;
+        return new PagoMensualidad(id, idUsuario, "Persona Ficticia", 20_000m, pago, inicio, vencimiento, pago.AddHours(9));
+    }
+
+    /// <summary>
+    /// Guarda pagos ficticios en la carpeta temporal indicada.
+    /// </summary>
+    public static void GuardarPagos(string carpeta, params PagoMensualidad[] pagos) =>
+        new PagoMensualidadRepository(carpeta).GuardarPagos(pagos.ToList());
+
     // ===================== Asignaciones y visitas =====================
 
     /// <summary>

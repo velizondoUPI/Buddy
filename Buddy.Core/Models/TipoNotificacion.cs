@@ -21,6 +21,18 @@ namespace Buddy.Models
         /// <summary>
         /// Notificación generada cuando se registra una medición física del usuario.
         /// </summary>
-        MedicionRegistrada
+        MedicionRegistrada,
+        /// <summary>
+        /// Notificación generada cuando se registra el pago de una mensualidad.
+        /// </summary>
+        PagoRegistrado,
+        /// <summary>
+        /// Notificación generada cuando faltan cinco días o menos para el vencimiento de la mensualidad.
+        /// </summary>
+        MensualidadPorVencer,
+        /// <summary>
+        /// Notificación generada cuando la mensualidad venció sin un nuevo pago.
+        /// </summary>
+        MensualidadVencida
     }
 }

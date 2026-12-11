@@ -3012,8 +3012,9 @@ DebeFallar(() => NotificacionModelo(lectura: evento15.AddSeconds(-1)), "no puede
     "Fecha de lectura anterior a la notificación");
 Comprobar((int)TipoNotificacion.RutinaAsignada == 0 && (int)TipoNotificacion.MetaCumplida == 1 &&
           (int)TipoNotificacion.InsigniaLogro == 2 && (int)TipoNotificacion.MedicionRegistrada == 3 &&
-          Enum.GetValues<TipoNotificacion>().Length == 4,
-    "TipoNotificacion define exactamente RutinaAsignada = 0, MetaCumplida = 1, InsigniaLogro = 2 y MedicionRegistrada = 3");
+          (int)TipoNotificacion.PagoRegistrado == 4 && (int)TipoNotificacion.MensualidadPorVencer == 5 &&
+          (int)TipoNotificacion.MensualidadVencida == 6 && Enum.GetValues<TipoNotificacion>().Length == 7,
+    "TipoNotificacion conserva los valores 0 a 3 y define exactamente PagoRegistrado = 4, MensualidadPorVencer = 5 y MensualidadVencida = 6");
 
 Console.WriteLine("95. Registro de notificaciones y lotes");
 string carpeta95 = Path.Combine(carpeta15, "registro");
@@ -3399,7 +3400,8 @@ void ConArchivoBloqueado16(string ruta, Action accion)
 }
 
 Console.WriteLine("102. Tipos de notificación y compatibilidad (PBI 1.6.2)");
-Comprobar(Enum.GetNames<TipoNotificacion>().SequenceEqual(new[] { "RutinaAsignada", "MetaCumplida", "InsigniaLogro", "MedicionRegistrada" }),
+Comprobar(Enum.GetNames<TipoNotificacion>().SequenceEqual(new[] { "RutinaAsignada", "MetaCumplida", "InsigniaLogro", "MedicionRegistrada",
+        "PagoRegistrado", "MensualidadPorVencer", "MensualidadVencida" }),
     "Los tipos nuevos se agregaron al final y RutinaAsignada conserva su posición");
 string carpeta102 = Path.Combine(carpeta16, "compatibilidad");
 var metas102 = NuevoMetaController(carpeta102);
@@ -4951,7 +4953,7 @@ Comprobar(!jsonAnterior141.Contains("MedicionRegistrada") && !entorno141.Notific
 ResultadoMedicion resultado141 = entorno141.Notificador.RegistrarMedicion(1, new DatosMedicion(dia20.AddHours(9), 70m, 170m));
 List<Notificacion> todas141 = NuevoNotificacionController(carpeta141).ObtenerNotificacionesUsuario(1);
 Comprobar(!resultado141.NotificacionPendiente && todas141.Count == 4 && todas141.All(n => n.IdOrigen == 1) &&
-          todas141.Select(n => n.Tipo).OrderBy(t => t).SequenceEqual(Enum.GetValues<TipoNotificacion>()),
+          todas141.Select(n => n.Tipo).OrderBy(t => t).SequenceEqual(Enum.GetValues<TipoNotificacion>().Where(t => !NotificacionController.EsFinanciera(t))),
     "La notificación de medición convive con los tres tipos anteriores, aunque compartan el ID de origen");
 string json141 = File.ReadAllText(rutaNotificaciones141);
 Comprobar(json141.Contains("\"Tipo\": \"MedicionRegistrada\"") && json141.Contains("\"Tipo\": \"InsigniaLogro\""),

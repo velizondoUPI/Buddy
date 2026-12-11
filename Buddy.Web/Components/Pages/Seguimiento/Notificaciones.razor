@@ -6,6 +6,7 @@
 @* Historial de notificaciones de un socio, leídas y no leídas, con filtros y detalle.
    - Socio: consulta las suyas y las marca como leídas.
    - Administrador y entrenador: consultan en modo lectura las de los socios a los que tienen acceso.
+   - Las notificaciones de mensualidades no se muestran al entrenador, ni en los filtros ni por identificador.
    Ver el detalle no marca la notificación como leída. Al abrir la página o cambiar de socio
    se generan las notificaciones pendientes; Buddy.Core no duplica ningún evento. *@
 
@@ -67,7 +68,7 @@
                     <label class="form-label" for="tipo">Tipo</label>
                     <select id="tipo" class="form-select" @bind="filtroTipo">
                         <option value="">Todos los tipos</option>
-                        @foreach (TipoNotificacion tipo in Enum.GetValues<TipoNotificacion>())
+                        @foreach (TipoNotificacion tipo in Enum.GetValues<TipoNotificacion>().Where(t => VeFinancieras || !NotificacionController.EsFinanciera(t)))
                         {
                             <option value="@tipo">@NotificacionController.NombreTipo(tipo)</option>
                         }
@@ -196,6 +197,9 @@
     // Solo el socio marca notificaciones como leídas, y únicamente las suyas.
     private bool EsSocio => Sesion.Rol == RolAcceso.Usuario;
 
+    // El entrenador no consulta información financiera de los socios.
+    private bool VeFinancieras => PoliticasAcceso.Permite(PoliticasAcceso.ConsultaPagos, Sesion.Rol);
+
     protected override Task CargarAsync()
     {
         if (EsSocio)
@@ -235,7 +239,7 @@
         seleccionada = await ConsultarAsync(c =>
         {
             c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
-            return c.Notificaciones.ObtenerNotificacion(socio, idNotificacion);
+            return c.Notificaciones.ObtenerNotificacion(socio, idNotificacion, VeFinancieras);
         });
     }
 
@@ -315,9 +319,9 @@
         {
             c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
             return new ResultadoNotificaciones(
-                c.Notificaciones.ObtenerNotificacionesUsuario(socio, tipo, leida, desde, hasta),
-                c.Notificaciones.TieneNotificaciones(socio),
-                c.Notificaciones.ContarNoLeidas(socio),
+                c.Notificaciones.ObtenerNotificacionesUsuario(socio, tipo, leida, desde, hasta, VeFinancieras),
+                c.Notificaciones.TieneNotificaciones(socio, VeFinancieras),
+                c.Notificaciones.ContarNoLeidas(socio, VeFinancieras),
                 c.Notificaciones.DatosRecuperadosDelRespaldo);
         });
         if (resultado == null)

@@ -41,11 +41,12 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         // Act
         object?[] componentes = Componentes().Select(p => p.GetValue(contexto)).ToArray();
 
-        // Assert: 13 controladores de la etapa 4, CuentaController, ControlAccesoDatos y 3 notificadores.
-        Assert.HasCount(18, componentes);
+        // Assert: 13 controladores de la etapa 4, CuentaController, PagoMensualidadController,
+        // ControlAccesoDatos y 4 notificadores.
+        Assert.HasCount(20, componentes);
         Assert.IsTrue(componentes.All(c => c != null && ContextoBuddy.EsComponente(c.GetType())));
-        Assert.AreEqual(14, componentes.Count(c => c!.GetType().Name.EndsWith("Controller")));
-        Assert.AreEqual(18, componentes.Select(c => c!.GetType()).Distinct().Count());
+        Assert.AreEqual(15, componentes.Count(c => c!.GetType().Name.EndsWith("Controller")));
+        Assert.AreEqual(20, componentes.Select(c => c!.GetType()).Distinct().Count());
     }
 
     [TestMethod]
@@ -140,6 +141,22 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         Assert.AreEqual(usuario.NombreUsuario, otro.Usuarios.ObtenerUsuarios().Single().NombreUsuario);
     }
 
+    [TestMethod]
+    public void NotificadorPagos_UsaLosPagosYLasNotificacionesDelContexto()
+    {
+        // Arrange
+        var contexto = CrearContexto();
+        Usuario usuario = DatosFicticios.RegistrarUsuario(contexto.Usuarios);
+
+        // Act
+        contexto.NotificadorPagos.RegistrarPago(usuario.Id, 20_000m, DateTime.Today, DateTime.Today);
+        var otro = CrearContexto();
+
+        // Assert: el pago y su notificación se recuperan al crear otro contexto sobre la misma carpeta.
+        Assert.AreEqual("FAC-000001", otro.Pagos.ObtenerPagos(usuario.Id).Single().NumeroFactura);
+        Assert.AreEqual(TipoNotificacion.PagoRegistrado, otro.Notificaciones.ObtenerNotificacionesUsuario(usuario.Id).Single().Tipo);
+    }
+
     // ===================== Protección =====================
 
     [TestMethod]
@@ -179,5 +196,17 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         // Assert
         Assert.IsEmpty(sinRecuperar);
         CollectionAssert.AreEqual(new[] { "Rutinas" }, recuperados.ToArray());
+    }
+
+    [TestMethod]
+    public void ObtenerModulosRecuperados_IncluyeLasMensualidades()
+    {
+        // Arrange
+        DatosFicticios.GuardarPagos(Carpeta, DatosFicticios.Pago(1, venceEnDias: 10));
+        DatosFicticios.GuardarPagos(Carpeta, DatosFicticios.Pago(1, venceEnDias: 10));
+        File.WriteAllText(Path.Combine(Carpeta, "pagos_mensualidades.json"), "[ dañado");
+
+        // Act y Assert
+        CollectionAssert.AreEqual(new[] { "Mensualidades" }, CrearContexto().ObtenerModulosRecuperados().ToArray());
     }
 }

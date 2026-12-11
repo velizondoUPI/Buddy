@@ -110,6 +110,38 @@ public static class TextosBuddy
         _ => tipo.ToString()
     };
 
+    public static string Texto(EstadoMensualidad estado) => estado switch
+    {
+        EstadoMensualidad.SinPagos => "Sin pagos",
+        EstadoMensualidad.AlDia => "Al día",
+        EstadoMensualidad.PorVencer => "Por vencer",
+        EstadoMensualidad.Atrasado => "Atrasado",
+        _ => estado.ToString()
+    };
+
+    /// <summary>Color de la etiqueta con la que se muestra el estado de una mensualidad.</summary>
+    public static string ClaseEstado(EstadoMensualidad estado) => estado switch
+    {
+        EstadoMensualidad.AlDia => "text-bg-success",
+        EstadoMensualidad.PorVencer => "text-bg-warning",
+        EstadoMensualidad.Atrasado => "text-bg-danger",
+        _ => "text-bg-secondary"
+    };
+
+    /// <summary>Días que faltan para el vencimiento de una mensualidad, o días de atraso si ya venció.</summary>
+    public static string Vencimiento(int? diasRestantes) => diasRestantes switch
+    {
+        null => "—",
+        0 => "Vence hoy",
+        1 => "Falta 1 día",
+        -1 => "1 día de atraso",
+        > 1 => $"Faltan {diasRestantes} días",
+        _ => $"{-diasRestantes} días de atraso"
+    };
+
+    /// <summary>Monto en colones costarricenses, por ejemplo "₡20 000,00".</summary>
+    public static string Monto(decimal monto) => $"₡{monto:N2}";
+
     /// <summary>Días de una rutina separados por comas, por ejemplo "lunes, miércoles".</summary>
     public static string Dias(IEnumerable<DiaSemana> dias) => string.Join(", ", dias.Select(Texto));
 

@@ -1,0 +1,278 @@
+﻿@page "/pagos/mensualidades"
+@attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
+@inherits PaginaBuddy
+@using Buddy.Web.Seguimiento
+
+@* Control de mensualidades del administrador: registro de pagos, situación de todos los socios
+   (sin pagos, al día, por vencer y atrasados) y avisos financieros.
+   Los avisos de vencimiento se generan al abrir esta página u otra consulta del sistema,
+   no mediante un proceso en segundo plano; Buddy.Core no duplica ninguno. *@
+
+<PageTitle>Control de mensualidades · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Control de mensualidades</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (notificacionesPendientes)
+{
+    <div class="alert alert-warning" role="status">@SincronizacionSeguimiento.AvisoPagosPendientes</div>
+}
+
+@if (avisoPago != null)
+{
+    <div class="alert alert-warning" role="status">@avisoPago</div>
+}
+
+@if (pagosDeRespaldo)
+{
+    <div class="alert alert-warning" role="status">
+        Los pagos se recuperaron desde una copia de respaldo: se pueden consultar, pero no registrar nuevos.
+    </div>
+}
+
+@if (ultimoPago != null)
+{
+    <p id="ultimaFactura">
+        <a class="btn btn-sm btn-outline-primary" href="pagos/factura/@ultimoPago.Id">Ver factura @ultimoPago.NumeroFactura</a>
+    </p>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Registrar pago</h2>
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="CalcularPeriodoAsync" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="fechaPago">Fecha de pago</label>
+                <input id="fechaPago" type="date" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                       @bind="fechaPago" @bind:after="CalcularPeriodoAsync" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="monto">Monto</label>
+                <div class="input-group">
+                    <span class="input-group-text">₡</span>
+                    <input id="monto" type="number" min="1" step="0.01" class="form-control" @bind="monto" />
+                </div>
+            </div>
+            <div class="col-md-2">
+                @* Se desactiva mientras se guarda para no repetir la operación. *@
+                <button id="registrarPago" type="button" class="btn btn-primary w-100"
+                        style="--bs-btn-disabled-bg: var(--buddy-primario); --bs-btn-disabled-border-color: var(--buddy-primario)"
+                        disabled="@(procesando || pagosDeRespaldo || periodo == null)" @onclick="RegistrarAsync">Registrar pago</button>
+            </div>
+        </div>
+        <p id="periodo" class="form-text mt-3 mb-0">
+            @if (periodo == null)
+            {
+                <text>Seleccione un socio y la fecha de pago para ver el período que se cubrirá.</text>
+            }
+            else
+            {
+                <text>Este pago cubrirá del <strong>@TextosBuddy.Periodo(periodo.Inicio, periodo.Vencimiento)</strong>, ambos días incluidos.</text>
+            }
+        </p>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <h2 class="h5 mb-0">Situación de los socios</h2>
+            <div class="ms-auto">
+                <select id="estado" class="form-select form-select-sm" aria-label="Filtrar por estado" @bind="filtroEstado">
+                    <option value="">Todos los estados (@socios.Count)</option>
+                    @foreach (EstadoMensualidad estado in Enum.GetValues<EstadoMensualidad>())
+                    {
+                        <option value="@estado">@TextosBuddy.Texto(estado) (@socios.Count(s => s.Situacion.Estado == estado))</option>
+                    }
+                </select>
+            </div>
+        </div>
+        @if (!SociosFiltrados.Any())
+        {
+            <p class="mb-0 text-body-secondary">No hay socios en esta situación.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table id="tablaSocios" class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Socio</th>
+                            <th>Estado</th>
+                            <th>Último pago</th>
+                            <th class="text-end">Monto</th>
+                            <th class="ps-3">Vencimiento</th>
+                            <th>Días</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaSocio fila in SociosFiltrados)
+                        {
+                            PagoMensualidad? pago = fila.Situacion.UltimoPago;
+                            <tr id="socio-@fila.Id">
+                                <td>@fila.Nombre</td>
+                                <td><span class="badge @TextosBuddy.ClaseEstado(fila.Situacion.Estado)">@TextosBuddy.Texto(fila.Situacion.Estado)</span></td>
+                                <td>@(pago?.FechaPago.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="text-end text-nowrap">@(pago == null ? "—" : TextosBuddy.Monto(pago.Monto))</td>
+                                <td class="ps-3">@(pago?.FechaVencimiento.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="text-nowrap">@TextosBuddy.Vencimiento(fila.Situacion.DiasRestantes)</td>
+                                <td class="text-end">
+                                    @if (pago != null)
+                                    {
+                                        <a class="btn btn-sm btn-outline-secondary" href="pagos/factura/@pago.Id">Factura</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-1">Avisos financieros</h2>
+        <p class="form-text mt-0">
+            Pagos y vencimientos de todos los socios. Los avisos de vencimiento se generan al consultar el sistema
+            desde que faltan cinco días.
+        </p>
+        @if (avisos.Count == 0)
+        {
+            <p class="mb-0 text-body-secondary">No hay avisos financieros.</p>
+        }
+        else
+        {
+            <div class="table-responsive" style="max-height: 24rem">
+                <table id="tablaAvisos" class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Socio</th>
+                            <th>Evento</th>
+                            <th>Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (FilaAviso aviso in avisos)
+                        {
+                            <tr id="aviso-@aviso.Notificacion.Id">
+                                <td class="text-nowrap">@TextosBuddy.FechaHora(aviso.Notificacion.Fecha)</td>
+                                <td class="text-nowrap">@aviso.Socio</td>
+                                <td class="text-nowrap">@NotificacionController.NombreTipo(aviso.Notificacion.Tipo)</td>
+                                <td>@aviso.Notificacion.Mensaje</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.GestionGimnasio;
+
+    private sealed record FilaSocio(int Id, string Nombre, SituacionMensualidad Situacion);
+
+    private sealed record FilaAviso(string Socio, Notificacion Notificacion);
+
+    private sealed record ResultadoControl(List<FilaSocio> Socios, List<FilaAviso> Avisos, bool PagosDeRespaldo);
+
+    private int? idSocio;
+    private DateTime? fechaPago = DateTime.Today;
+    private decimal? monto = PagoMensualidadController.MontoSugerido;
+    private PeriodoMensualidad? periodo;
+    private bool procesando;
+    private string? avisoPago;
+    private PagoMensualidad? ultimoPago;
+    private EstadoMensualidad? filtroEstado;
+    private List<FilaSocio> socios = [];
+    private List<FilaAviso> avisos = [];
+    private bool notificacionesPendientes;
+    private bool pagosDeRespaldo;
+
+    private IEnumerable<FilaSocio> SociosFiltrados =>
+        socios.Where(s => filtroEstado == null || s.Situacion.Estado == filtroEstado);
+
+    protected override async Task CargarAsync()
+    {
+        // Una falla al sincronizar se muestra, pero no impide consultar la situación de los socios.
+        notificacionesPendientes = await ConsultarAsync(c => SincronizacionSeguimiento.SincronizarPagos(c, null));
+        await ActualizarTablasAsync();
+    }
+
+    private async Task ActualizarTablasAsync()
+    {
+        ResultadoControl? resultado = await ConsultarAsync(Consultar);
+        if (resultado == null)
+            return;
+        socios = resultado.Socios;
+        avisos = resultado.Avisos;
+        pagosDeRespaldo = resultado.PagosDeRespaldo;
+    }
+
+    private static ResultadoControl Consultar(ContextoBuddy contexto)
+    {
+        List<FilaSocio> socios = contexto.Usuarios.ObtenerUsuarios()
+            .OrderBy(u => u.Nombre)
+            .Select(u => new FilaSocio(u.Id, u.Nombre, contexto.Pagos.ObtenerSituacion(u.Id, DateTime.Today)))
+            .ToList();
+        Dictionary<int, string> nombres = socios.ToDictionary(s => s.Id, s => s.Nombre);
+        List<FilaAviso> avisos = contexto.Notificaciones.ObtenerNotificacionesFinancieras()
+            .Select(n => new FilaAviso(nombres.GetValueOrDefault(n.IdUsuario, $"Socio {n.IdUsuario}"), n))
+            .ToList();
+        return new ResultadoControl(socios, avisos, contexto.Pagos.DatosRecuperadosDelRespaldo);
+    }
+
+    // Muestra el período antes de confirmar; es el mismo que se envía al registrar el pago.
+    private async Task CalcularPeriodoAsync()
+    {
+        LimpiarMensajes();
+        avisoPago = null;
+        ultimoPago = null;
+        periodo = null;
+        if (idSocio is not int socio || fechaPago is not DateTime fecha)
+            return;
+        periodo = await ConsultarAsync(c => c.Pagos.CalcularPeriodo(socio, fecha));
+    }
+
+    private async Task RegistrarAsync()
+    {
+        if (procesando || periodo == null || fechaPago is not DateTime fecha)
+            return;
+        int? socio = idSocio;
+        decimal montoPagado = monto ?? 0;
+        DateTime inicioEsperado = periodo.Inicio;
+        ResultadoPago? resultado = null;
+        procesando = true;
+        avisoPago = null;
+        ultimoPago = null;
+        try
+        {
+            // El período esperado se valida dentro de la operación sincronizada: un segundo clic se rechaza.
+            if (await EjecutarAsync(c => resultado = c.NotificadorPagos.RegistrarPago(socio, montoPagado, fecha, inicioEsperado)))
+            {
+                ultimoPago = resultado!.Pago;
+                MensajeExito = $"Pago de {ultimoPago.NombreSocio} registrado con la factura {ultimoPago.NumeroFactura}.";
+                avisoPago = resultado.NotificacionPendiente ? NotificadorPagos.AvisoNotificacionPendiente : null;
+                idSocio = null;
+                periodo = null;
+                fechaPago = DateTime.Today;
+                monto = PagoMensualidadController.MontoSugerido;
+            }
+            // El registro ya generó los avisos del socio; si quedaron pendientes, se recuperan en otra consulta.
+            await ActualizarTablasAsync();
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+}

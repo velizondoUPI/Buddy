@@ -19,6 +19,9 @@ public sealed class PoliticasAccesoTests
     [DataRow(PoliticasAcceso.Seguimiento, RolAcceso.Administrador, true)]
     [DataRow(PoliticasAcceso.Seguimiento, RolAcceso.Entrenador, true)]
     [DataRow(PoliticasAcceso.Seguimiento, RolAcceso.Usuario, true)]
+    [DataRow(PoliticasAcceso.ConsultaPagos, RolAcceso.Administrador, true)]
+    [DataRow(PoliticasAcceso.ConsultaPagos, RolAcceso.Entrenador, false)]
+    [DataRow(PoliticasAcceso.ConsultaPagos, RolAcceso.Usuario, true)]
     public void Permite_AplicaLaTablaDePermisos(string politica, RolAcceso rol, bool esperado)
     {
         // Act y Assert
@@ -33,7 +36,11 @@ public sealed class PoliticasAccesoTests
         Assert.IsFalse(PoliticasAcceso.Permite("Desconocida", RolAcceso.Administrador));
         Assert.ThrowsExactly<ArgumentException>(() => PoliticasAcceso.RolesDe("Desconocida"));
         CollectionAssert.AreEquivalent(
-            new[] { PoliticasAcceso.GestionGimnasio, PoliticasAcceso.Entrenamiento, PoliticasAcceso.Seguimiento },
+            new[]
+            {
+                PoliticasAcceso.GestionGimnasio, PoliticasAcceso.Entrenamiento,
+                PoliticasAcceso.Seguimiento, PoliticasAcceso.ConsultaPagos
+            },
             PoliticasAcceso.Nombres.ToArray());
     }
 }

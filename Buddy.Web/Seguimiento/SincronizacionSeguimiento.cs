@@ -5,7 +5,7 @@ namespace Buddy.Web.Seguimiento;
 
 /// <summary>
 /// Recupera lo que quedó pendiente de un socio antes de consultar sus metas, insignias o notificaciones:
-/// las notificaciones de rutinas, mediciones y logros, y las insignias por logros e incumplimiento.
+/// las notificaciones de rutinas, mediciones, logros y mensualidades, y las insignias por logros e incumplimiento.
 /// Solo coordina a los notificadores de Buddy.Core, que no duplican insignias ni notificaciones,
 /// por lo que puede ejecutarse todas las veces que se abra una página.
 /// </summary>
@@ -20,6 +20,11 @@ public static class SincronizacionSeguimiento
     public const string AvisoPendientes =
         "Algunas notificaciones o insignias del socio quedaron pendientes porque hay datos recuperados " +
         "desde una copia de respaldo o no se pudieron guardar. Se generarán más adelante.";
+
+    /// <summary>Aviso que se muestra cuando no pudieron generarse las notificaciones de mensualidades.</summary>
+    public const string AvisoPagosPendientes =
+        "Las notificaciones de mensualidades quedaron pendientes porque hay datos recuperados " +
+        "desde una copia de respaldo. Se generarán más adelante.";
 
     /// <summary>
     /// Comprueba que la sesión pueda acceder al socio y procesa sus notificaciones e insignias pendientes.
@@ -43,10 +48,26 @@ public static class SincronizacionSeguimiento
         }
         // NotificadorLogros consulta por sí mismo los respaldos de metas, insignias y notificaciones.
         ResultadoLogros logros = contexto.NotificadorLogros.SincronizarNotificaciones(idSocio);
+        bool pagosPendientes = SincronizarPagos(contexto, idSocio);
         // Las insignias por incumplimiento no generan notificaciones (decisión S).
         if (!insigniasBloqueadas)
             contexto.Insignias.EvaluarInsigniasIncumplimiento(idSocio);
         return notificacionesBloqueadas || medicionesBloqueadas || insigniasBloqueadas ||
-               logros.InsigniasPendientes || logros.NotificacionesPendientes;
+               pagosPendientes || logros.InsigniasPendientes || logros.NotificacionesPendientes;
+    }
+
+    /// <summary>
+    /// Genera las notificaciones de pagos y vencimientos que falten. No existe un proceso en segundo plano:
+    /// los avisos de vencimiento se generan al consultar el sistema. Quien llama comprueba antes los permisos.
+    /// </summary>
+    /// <param name="contexto">Contexto de la operación de <see cref="AccesoBuddy"/> en curso.</param>
+    /// <param name="idSocio">Socio que se sincroniza, o null para todos.</param>
+    /// <returns>true si las notificaciones quedaron pendientes por datos recuperados desde un respaldo.</returns>
+    public static bool SincronizarPagos(ContextoBuddy contexto, int? idSocio)
+    {
+        if (contexto.Notificaciones.DatosRecuperadosDelRespaldo || contexto.Pagos.DatosRecuperadosDelRespaldo)
+            return true;
+        contexto.NotificadorPagos.SincronizarNotificaciones(idSocio);
+        return false;
     }
 }

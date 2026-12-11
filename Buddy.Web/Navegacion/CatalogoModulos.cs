@@ -57,6 +57,11 @@ public static class CatalogoModulos
             new("Estadísticas de progreso", "Evolución de las mediciones físicas.", "seguimiento/estadisticas", PoliticasAcceso.Seguimiento, Disponible: true),
             new("Insignias", "Logros obtenidos al cumplir metas.", "seguimiento/insignias", PoliticasAcceso.Seguimiento, Disponible: true),
             new("Notificaciones", "Avisos generados para cada socio.", "seguimiento/notificaciones", PoliticasAcceso.Seguimiento, Disponible: true)
+        ]),
+        new("Pagos",
+        [
+            new("Control de mensualidades", "Registro de pagos y situación de cada socio.", "pagos/mensualidades", PoliticasAcceso.GestionGimnasio, Disponible: true),
+            new("Historial de pagos", "Pagos realizados por cada socio y sus facturas.", "pagos/historial", PoliticasAcceso.ConsultaPagos, Disponible: true)
         ])
     ];
 

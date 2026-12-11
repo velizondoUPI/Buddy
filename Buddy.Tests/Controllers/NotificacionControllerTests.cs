@@ -307,6 +307,9 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
     [DataRow(TipoNotificacion.MetaCumplida, "Meta cumplida")]
     [DataRow(TipoNotificacion.InsigniaLogro, "Insignia por logro")]
     [DataRow(TipoNotificacion.MedicionRegistrada, "Medición física")]
+    [DataRow(TipoNotificacion.PagoRegistrado, "Pago registrado")]
+    [DataRow(TipoNotificacion.MensualidadPorVencer, "Mensualidad por vencer")]
+    [DataRow(TipoNotificacion.MensualidadVencida, "Mensualidad vencida")]
     public void NombreTipo_DevuelveElNombreParaMostrar(TipoNotificacion tipo, string nombre)
     {
         // Act y Assert
@@ -318,6 +321,62 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
     {
         // Act y Assert
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => NotificacionController.NombreTipo((TipoNotificacion)9));
+    }
+
+    // ===================== Notificaciones financieras =====================
+
+    [TestMethod]
+    [DataRow(TipoNotificacion.RutinaAsignada, false)]
+    [DataRow(TipoNotificacion.MetaCumplida, false)]
+    [DataRow(TipoNotificacion.InsigniaLogro, false)]
+    [DataRow(TipoNotificacion.MedicionRegistrada, false)]
+    [DataRow(TipoNotificacion.PagoRegistrado, true)]
+    [DataRow(TipoNotificacion.MensualidadPorVencer, true)]
+    [DataRow(TipoNotificacion.MensualidadVencida, true)]
+    public void EsFinanciera_SoloReconoceLosTiposDeMensualidades(TipoNotificacion tipo, bool esperado)
+    {
+        // Act y Assert
+        Assert.AreEqual(esperado, NotificacionController.EsFinanciera(tipo));
+    }
+
+    [TestMethod]
+    public void SinIncluirFinancieras_NoSeConsultanEnElHistorialNiPorIdentificador()
+    {
+        // Arrange: la notificación 1 es de una rutina, la 2 y la 3 son financieras.
+        var controlador = CrearControlador();
+        controlador.Registrar(
+        [
+            Datos(1),
+            Datos(1, tipo: TipoNotificacion.PagoRegistrado),
+            Datos(1, idUsuario: 2, tipo: TipoNotificacion.MensualidadVencida)
+        ]);
+
+        // Act y Assert
+        Assert.AreEqual("1", Ids(controlador.ObtenerNotificacionesUsuario(1, incluirFinancieras: false)));
+        Assert.AreEqual("", Ids(controlador.ObtenerNotificacionesUsuario(1, TipoNotificacion.PagoRegistrado, incluirFinancieras: false)));
+        Assert.AreEqual(1, controlador.ContarNoLeidas(1, incluirFinancieras: false));
+        Assert.IsFalse(controlador.TieneNotificaciones(2, incluirFinancieras: false));
+        Assert.AreEqual("La notificación seleccionada no existe.", Assert.ThrowsExactly<ArgumentException>(
+            () => controlador.ObtenerNotificacion(1, 2, incluirFinancieras: false)).Message);
+        Assert.AreEqual(2, controlador.ObtenerNotificacion(1, 2).Id);
+        Assert.AreEqual(2, controlador.ContarNoLeidas(1));
+    }
+
+    [TestMethod]
+    public void ObtenerNotificacionesFinancieras_IncluyeATodosLosSociosDeLaMasReciente()
+    {
+        // Arrange
+        var controlador = CrearControlador();
+        controlador.Registrar(
+        [
+            Datos(1, tipo: TipoNotificacion.PagoRegistrado, diasAtras: 5),
+            Datos(1, idUsuario: 2, tipo: TipoNotificacion.MensualidadVencida, diasAtras: 1),
+            Datos(1, idUsuario: 2, tipo: TipoNotificacion.MetaCumplida),
+            Datos(1, tipo: TipoNotificacion.MensualidadPorVencer, diasAtras: 1)
+        ]);
+
+        // Act y Assert
+        Assert.AreEqual("4|2|1", Ids(controlador.ObtenerNotificacionesFinancieras()));
     }
 
     // ===================== Lectura =====================

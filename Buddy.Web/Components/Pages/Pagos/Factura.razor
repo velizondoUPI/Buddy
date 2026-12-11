@@ -1,0 +1,78 @@
+﻿@page "/pagos/factura/{IdPago:int}"
+@attribute [Authorize(Policy = PoliticasAcceso.ConsultaPagos)]
+@inherits PaginaBuddy
+
+@* Factura interna de un pago, imprimible desde el navegador.
+   - Administrador: cualquier factura. Socio: solo las suyas; la de otro socio se trata como inexistente.
+   Los datos son los que se guardaron al pagar, aunque después cambie el nombre del socio. *@
+
+<PageTitle>@(pago?.NumeroFactura ?? "Factura") · Buddy</PageTitle>
+
+@* Al imprimir se muestra únicamente la factura, sin el menú ni los botones. *@
+<style>
+    @@media print {
+        .sidebar, main > .top-row, main > .pie, .no-imprimir { display: none !important; }
+        body { background-color: white; }
+        #factura { box-shadow: none !important; }
+    }
+</style>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (pago != null)
+{
+    <div id="factura" class="card shadow-sm mx-auto" style="max-width: 42rem">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-start border-bottom pb-3 mb-3">
+                <div>
+                    <div class="h4 mb-0">Buddy</div>
+                    <div class="text-body-secondary">Gestión de gimnasio</div>
+                </div>
+                <div class="text-end">
+                    <h1 class="h5 mb-0">Factura @pago.NumeroFactura</h1>
+                    <div class="small text-body-secondary">Emitida el @TextosBuddy.FechaHora(pago.FechaRegistro)</div>
+                </div>
+            </div>
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Socio</dt>
+                <dd class="col-sm-8">@pago.NombreSocio</dd>
+                <dt class="col-sm-4">Fecha de pago</dt>
+                <dd class="col-sm-8">@pago.FechaPago.ToString("dd/MM/yyyy")</dd>
+                <dt class="col-sm-4">Concepto</dt>
+                <dd class="col-sm-8">Mensualidad del gimnasio</dd>
+                <dt class="col-sm-4">Período cubierto</dt>
+                <dd class="col-sm-8">@TextosBuddy.Periodo(pago.FechaInicio, pago.FechaVencimiento)</dd>
+            </dl>
+            <div class="d-flex justify-content-between border-top pt-3 mt-3 h5">
+                <span>Total pagado</span>
+                <span id="total">@TextosBuddy.Monto(pago.Monto)</span>
+            </div>
+            <p class="small text-body-secondary mb-0 mt-4">Comprobante interno del gimnasio, sin validez fiscal.</p>
+        </div>
+    </div>
+    <div class="no-imprimir text-center mt-3">
+        <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir</button>
+        <a class="btn btn-outline-secondary" href="pagos/historial">Volver al historial</a>
+    </div>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.ConsultaPagos;
+
+    /// <summary>Identificador del pago indicado en la dirección.</summary>
+    [Parameter]
+    public int IdPago { get; set; }
+
+    private PagoMensualidad? pago;
+
+    protected override async Task CargarAsync()
+    {
+        SesionIniciada sesion = Sesion;
+        pago = await ConsultarAsync(c =>
+        {
+            PagoMensualidad encontrado = c.Pagos.ObtenerPago(IdPago, sesion.Rol == RolAcceso.Administrador ? null : sesion.IdPersona);
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, encontrado.IdUsuario);
+            return encontrado;
+        });
+    }
+}
