@@ -1,0 +1,170 @@
+﻿@page "/seguimiento/insignias"
+@attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
+@inherits PaginaBuddy
+@using Buddy.Web.Seguimiento
+
+@* Catálogo de insignias de un socio: las ocho del catálogo, diferenciando las obtenidas de las pendientes.
+   - Administrador: cualquier socio. Entrenador: solo sus socios (ControlAccesoDatos). Socio: solo las suyas.
+   Al abrir la página o cambiar de socio se evalúan sus insignias por logros e incumplimiento
+   y se sincronizan sus notificaciones pendientes; Buddy.Core no duplica ninguna. *@
+
+<PageTitle>Insignias · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Insignias</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (sincronizacionPendiente)
+{
+    <div class="alert alert-warning" role="status">@SincronizacionSeguimiento.AvisoPendientes</div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            @if (Sesion.Rol != RolAcceso.Usuario)
+            {
+                <div class="col-md-5">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="CargarSocioAsync" />
+                </div>
+            }
+            <div class="col-md-3">
+                <label class="form-label" for="tipo">Tipo</label>
+                <select id="tipo" class="form-select" @bind="filtroTipo" @bind:after="BuscarConFiltrosAsync">
+                    <option value="">Todas las insignias</option>
+                    @foreach (TipoInsignia tipo in Enum.GetValues<TipoInsignia>())
+                    {
+                        <option value="@tipo">@TextosBuddy.Texto(tipo)</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (idSocio == null)
+{
+    <p class="text-body-secondary">Seleccione un socio para consultar sus insignias.</p>
+}
+else if (filas.Count > 0)
+{
+    <p id="resumenInsignias" class="mb-3">
+        <span class="fw-semibold">@filas.Count(f => f.Obtenida != null) de @filas.Count</span> insignias obtenidas.
+        @if (totalObtenidas == 0)
+        {
+            <span class="text-body-secondary">@InsigniaController.MensajeSinInsignias</span>
+        }
+    </p>
+    <div class="row g-3">
+        @foreach (FilaInsignia fila in filas)
+        {
+            <div class="col-12 col-md-6 col-xl-3">
+                <div id="insignia-@fila.Insignia.Id" class="card h-100 shadow-sm @ClaseTarjeta(fila)">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h2 class="h6 mb-0">@fila.Insignia.Nombre</h2>
+                            @if (fila.Obtenida == null)
+                            {
+                                <span class="badge text-bg-light border text-body-secondary">Pendiente</span>
+                            }
+                            else
+                            {
+                                <span class="badge @(fila.Insignia.Tipo == TipoInsignia.Logro ? "text-bg-success" : "text-bg-secondary")">Obtenida</span>
+                            }
+                        </div>
+                        <div class="small text-body-secondary mb-2">@TextosBuddy.Texto(fila.Insignia.Tipo) · @fila.Insignia.Descripcion</div>
+                        @if (fila.Obtenida != null)
+                        {
+                            <p class="small mb-1">@fila.Obtenida.Mensaje</p>
+                            <div class="small text-body-secondary">
+                                Obtenida el @fila.Obtenida.FechaObtencion.ToString("dd/MM/yyyy")
+                                @if (fila.Meta != null)
+                                {
+                                    <span class="ms-1">· Meta: @fila.Meta</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+    <p class="form-text mt-3 mb-0">
+        Las insignias por incumplimiento son informativas: indican metas que vencieron sin cumplirse y sugieren cómo retomarlas.
+    </p>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private sealed record FilaInsignia(Insignia Insignia, InsigniaObtenida? Obtenida, string? Meta);
+
+    private sealed record ResultadoInsignias(List<FilaInsignia> Filas, int TotalObtenidas);
+
+    private int? idSocio;
+    private bool sincronizacionPendiente;
+    private TipoInsignia? filtroTipo;
+    private List<FilaInsignia> filas = [];
+    private int totalObtenidas;
+
+    protected override Task CargarAsync()
+    {
+        // El socio siempre consulta sus propias insignias.
+        if (Sesion.Rol == RolAcceso.Usuario)
+            idSocio = Sesion.IdPersona;
+        return CargarSocioAsync();
+    }
+
+    // Al cambiar de socio se descartan los mensajes y las insignias del socio anterior.
+    private async Task CargarSocioAsync()
+    {
+        LimpiarMensajes();
+        filas = [];
+        sincronizacionPendiente = false;
+        if (idSocio is not int socio)
+            return;
+        SesionIniciada sesion = Sesion;
+        // Una falla al sincronizar se muestra, pero no impide consultar las insignias.
+        sincronizacionPendiente = await ConsultarAsync(c => SincronizacionSeguimiento.Sincronizar(c, sesion, socio));
+        await BuscarAsync();
+    }
+
+    private Task BuscarConFiltrosAsync()
+    {
+        LimpiarMensajes();
+        return BuscarAsync();
+    }
+
+    // Combina el catálogo con las insignias obtenidas por el socio y la meta que originó cada una.
+    private async Task BuscarAsync()
+    {
+        filas = [];
+        if (idSocio is not int socio)
+            return;
+        TipoInsignia? tipo = filtroTipo;
+        SesionIniciada sesion = Sesion;
+        ResultadoInsignias? resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            List<InsigniaObtenida> obtenidas = c.Insignias.ObtenerInsigniasUsuario(socio);
+            Dictionary<int, string> metas = c.Metas.ObtenerMetasPorUsuario(socio).ToDictionary(m => m.Id, m => m.Descripcion);
+            List<FilaInsignia> catalogo = c.Insignias.ObtenerCatalogo(tipo)
+                .Select(insignia =>
+                {
+                    InsigniaObtenida? obtenida = obtenidas.FirstOrDefault(o => o.Insignia.Id == insignia.Id);
+                    return new FilaInsignia(insignia, obtenida, obtenida == null ? null : metas.GetValueOrDefault(obtenida.IdMetaOrigen));
+                })
+                .ToList();
+            return new ResultadoInsignias(catalogo, obtenidas.Count);
+        });
+        if (resultado == null)
+            return;
+        filas = resultado.Filas;
+        totalObtenidas = resultado.TotalObtenidas;
+    }
+
+    // Las obtenidas por logro se resaltan; las de incumplimiento usan un tono neutro, porque son informativas.
+    private static string ClaseTarjeta(FilaInsignia fila) => fila.Obtenida == null
+        ? "bg-body-tertiary text-body-secondary"
+        : fila.Insignia.Tipo == TipoInsignia.Logro ? "border-success" : "border-secondary";
+}

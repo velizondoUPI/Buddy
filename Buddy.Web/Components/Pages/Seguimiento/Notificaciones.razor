@@ -1,0 +1,332 @@
+﻿@page "/seguimiento/notificaciones"
+@attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
+@inherits PaginaBuddy
+@using Buddy.Web.Seguimiento
+
+@* Historial de notificaciones de un socio, leídas y no leídas, con filtros y detalle.
+   - Socio: consulta las suyas y las marca como leídas.
+   - Administrador y entrenador: consultan en modo lectura las de los socios a los que tienen acceso.
+   Ver el detalle no marca la notificación como leída. Al abrir la página o cambiar de socio
+   se generan las notificaciones pendientes; Buddy.Core no duplica ningún evento. *@
+
+<PageTitle>Notificaciones · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Notificaciones</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (sincronizacionPendiente)
+{
+    <div class="alert alert-warning" role="status">@SincronizacionSeguimiento.AvisoPendientes</div>
+}
+
+@if (datosDeRespaldo)
+{
+    <div class="alert alert-warning" role="status">
+        Las notificaciones se recuperaron desde una copia de respaldo: se pueden consultar, pero no marcar como leídas.
+    </div>
+}
+
+@if (!EsSocio)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="CargarSocioAsync" />
+                </div>
+            </div>
+            <p class="form-text mb-0 mt-2">Consulta de solo lectura: solo el socio puede marcar sus notificaciones como leídas.</p>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <h2 class="h5 mb-0">Historial de notificaciones</h2>
+            @if (idSocio != null)
+            {
+                <span id="noLeidas" class="badge rounded-pill text-bg-primary">@noLeidas sin leer</span>
+                @if (EsSocio)
+                {
+                    @* Se desactiva mientras se guarda para no repetir la operación. *@
+                    <button id="marcarTodas" type="button" class="btn btn-sm btn-outline-primary ms-auto"
+                            disabled="@(procesando || noLeidas == 0)" @onclick="MarcarTodasAsync">Marcar todas como leídas</button>
+                }
+            }
+        </div>
+        @if (idSocio == null)
+        {
+            <p class="mb-0 text-body-secondary">Seleccione un socio para consultar sus notificaciones.</p>
+        }
+        else
+        {
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="tipo">Tipo</label>
+                    <select id="tipo" class="form-select" @bind="filtroTipo">
+                        <option value="">Todos los tipos</option>
+                        @foreach (TipoNotificacion tipo in Enum.GetValues<TipoNotificacion>())
+                        {
+                            <option value="@tipo">@NotificacionController.NombreTipo(tipo)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="lectura">Estado</label>
+                    <select id="lectura" class="form-select" @bind="filtroLectura">
+                        <option value="">Todas</option>
+                        <option value="@FiltroNoLeidas">No leídas</option>
+                        <option value="@FiltroLeidas">Leídas</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="desde">Desde</label>
+                    <input id="desde" type="date" class="form-control" @bind="filtroDesde" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" for="hasta">Hasta</label>
+                    <input id="hasta" type="date" class="form-control" @bind="filtroHasta" />
+                </div>
+                <div class="col-md-2">
+                    <button id="buscar" type="button" class="btn btn-outline-primary w-100" @onclick="BuscarConFiltrosAsync">Buscar</button>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="@(seleccionada == null ? "col-12" : "col-lg-7")">
+                    @if (notificaciones.Count == 0)
+                    {
+                        <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table id="tablaNotificaciones" class="table table-sm table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Tipo</th>
+                                        <th>Título</th>
+                                        <th>Estado</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (Notificacion notificacion in notificaciones)
+                                    {
+                                        <tr id="notificacion-@notificacion.Id"
+                                            class="@(notificacion.Leida ? null : "fw-semibold") @(notificacion.Id == seleccionada?.Id ? "table-active" : null)">
+                                            <td class="text-nowrap">@TextosBuddy.FechaHora(notificacion.Fecha)</td>
+                                            <td class="text-nowrap">@NotificacionController.NombreTipo(notificacion.Tipo)</td>
+                                            <td>@notificacion.Titulo</td>
+                                            <td>
+                                                <span class="badge @(notificacion.Leida ? "text-bg-light border text-body-secondary" : "text-bg-primary")">
+                                                    @(notificacion.Leida ? "Leída" : "No leída")
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                        @onclick="() => VerAsync(notificacion.Id)">Ver</button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+                @if (seleccionada != null)
+                {
+                    <div class="col-lg-5">
+                        <div id="detalle" class="card h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h3 class="h6 mb-0">@seleccionada.Titulo</h3>
+                                    <button type="button" class="btn-close" aria-label="Cerrar detalle" @onclick="CerrarDetalle"></button>
+                                </div>
+                                <div class="small text-body-secondary mb-3">
+                                    @NotificacionController.NombreTipo(seleccionada.Tipo) · @TextosBuddy.FechaHora(seleccionada.Fecha)
+                                </div>
+                                <p>@seleccionada.Mensaje</p>
+                                @if (seleccionada.FechaLectura is DateTime leida)
+                                {
+                                    <p class="small text-body-secondary mb-0">Leída el @TextosBuddy.FechaHora(leida).</p>
+                                }
+                                else if (EsSocio)
+                                {
+                                    @* Se desactiva mientras se guarda para no repetir la operación. *@
+                                    <button id="marcarLeida" type="button" class="btn btn-sm btn-primary" disabled="@procesando"
+                                            @onclick="MarcarComoLeidaAsync">Marcar como leída</button>
+                                }
+                                else
+                                {
+                                    <p class="small text-body-secondary mb-0">El socio aún no la ha leído.</p>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private const string FiltroLeidas = "leidas";
+    private const string FiltroNoLeidas = "noLeidas";
+
+    private sealed record ResultadoNotificaciones(List<Notificacion> Notificaciones, bool TieneNotificaciones, int NoLeidas, bool DatosDeRespaldo);
+
+    private int? idSocio;
+    private bool sincronizacionPendiente;
+    private bool procesando;
+    private TipoNotificacion? filtroTipo;
+    private string filtroLectura = string.Empty;
+    private DateTime? filtroDesde;
+    private DateTime? filtroHasta;
+    private List<Notificacion> notificaciones = [];
+    private Notificacion? seleccionada;
+    private int noLeidas;
+    private string mensajeSinResultados = string.Empty;
+    private bool datosDeRespaldo;
+
+    // Solo el socio marca notificaciones como leídas, y únicamente las suyas.
+    private bool EsSocio => Sesion.Rol == RolAcceso.Usuario;
+
+    protected override Task CargarAsync()
+    {
+        if (EsSocio)
+            idSocio = Sesion.IdPersona;
+        return CargarSocioAsync();
+    }
+
+    // Al cambiar de socio se descartan los mensajes, el detalle y las notificaciones del socio anterior.
+    private async Task CargarSocioAsync()
+    {
+        LimpiarMensajes();
+        notificaciones = [];
+        seleccionada = null;
+        noLeidas = 0;
+        sincronizacionPendiente = false;
+        datosDeRespaldo = false;
+        if (idSocio is not int socio)
+            return;
+        SesionIniciada sesion = Sesion;
+        // Una falla al sincronizar se muestra, pero no impide consultar el historial.
+        sincronizacionPendiente = await ConsultarAsync(c => SincronizacionSeguimiento.Sincronizar(c, sesion, socio));
+        await BuscarAsync();
+    }
+
+    private Task VerAsync(int idNotificacion)
+    {
+        LimpiarMensajes();
+        return CargarDetalleAsync(idNotificacion);
+    }
+
+    // Consultar el detalle no marca la notificación como leída.
+    private async Task CargarDetalleAsync(int idNotificacion)
+    {
+        if (idSocio is not int socio)
+            return;
+        SesionIniciada sesion = Sesion;
+        seleccionada = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return c.Notificaciones.ObtenerNotificacion(socio, idNotificacion);
+        });
+    }
+
+    private void CerrarDetalle() => seleccionada = null;
+
+    private async Task MarcarComoLeidaAsync()
+    {
+        if (seleccionada == null)
+            return;
+        int idNotificacion = seleccionada.Id;
+        SesionIniciada sesion = Sesion;
+        if (await EscribirAsync(c =>
+            {
+                VerificarPropietario(c, sesion);
+                c.Notificaciones.MarcarComoLeida(sesion.IdPersona, idNotificacion);
+            }))
+            MensajeExito = "Notificación marcada como leída.";
+    }
+
+    private async Task MarcarTodasAsync()
+    {
+        SesionIniciada sesion = Sesion;
+        int marcadas = 0;
+        if (await EscribirAsync(c =>
+            {
+                VerificarPropietario(c, sesion);
+                marcadas = c.Notificaciones.MarcarTodasComoLeidas(sesion.IdPersona);
+            }))
+            MensajeExito = marcadas == 1 ? "Se marcó 1 notificación como leída." : $"Se marcaron {marcadas} notificaciones como leídas.";
+    }
+
+    // Ejecuta una escritura con los botones desactivados y después actualiza el historial, el contador y el detalle abierto.
+    private async Task<bool> EscribirAsync(Action<ContextoBuddy> operacion)
+    {
+        procesando = true;
+        try
+        {
+            bool completada = await EjecutarAsync(operacion);
+            await BuscarAsync();
+            if (seleccionada != null)
+                await CargarDetalleAsync(seleccionada.Id);
+            return completada;
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+
+    // La regla se comprueba dentro de la operación, no solo ocultando los botones al personal.
+    private static void VerificarPropietario(ContextoBuddy contexto, SesionIniciada sesion)
+    {
+        if (sesion.Rol != RolAcceso.Usuario)
+            throw new UnauthorizedAccessException(CuentaController.MensajeSinPermiso);
+        contexto.ControlAcceso.VerificarAccesoAUsuario(sesion, sesion.IdPersona);
+    }
+
+    private Task BuscarConFiltrosAsync()
+    {
+        LimpiarMensajes();
+        return BuscarAsync();
+    }
+
+    // No borra los mensajes, para conservar el resultado de la operación anterior.
+    private async Task BuscarAsync()
+    {
+        notificaciones = [];
+        mensajeSinResultados = string.Empty;
+        if (idSocio is not int socio)
+            return;
+        TipoNotificacion? tipo = filtroTipo;
+        bool? leida = filtroLectura switch { FiltroLeidas => true, FiltroNoLeidas => false, _ => null };
+        DateTime? desde = filtroDesde;
+        DateTime? hasta = filtroHasta;
+        SesionIniciada sesion = Sesion;
+        ResultadoNotificaciones? resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return new ResultadoNotificaciones(
+                c.Notificaciones.ObtenerNotificacionesUsuario(socio, tipo, leida, desde, hasta),
+                c.Notificaciones.TieneNotificaciones(socio),
+                c.Notificaciones.ContarNoLeidas(socio),
+                c.Notificaciones.DatosRecuperadosDelRespaldo);
+        });
+        if (resultado == null)
+            return;
+        notificaciones = resultado.Notificaciones;
+        noLeidas = resultado.NoLeidas;
+        datosDeRespaldo = resultado.DatosDeRespaldo;
+        mensajeSinResultados = resultado.TieneNotificaciones
+            ? NotificacionController.MensajeSinCoincidencias
+            : NotificacionController.MensajeSinNotificaciones;
+    }
+}

@@ -88,6 +88,28 @@ public static class TextosBuddy
         _ => estado.ToString()
     };
 
+    public static string Texto(EstadoMeta estado) => estado switch
+    {
+        EstadoMeta.EnProgreso => "En progreso",
+        EstadoMeta.Cumplida => "Cumplida",
+        EstadoMeta.Vencida => "Vencida",
+        _ => estado.ToString()
+    };
+
+    public static string Texto(SentidoMeta sentido) => sentido switch
+    {
+        SentidoMeta.Ascendente => "Aumentar",
+        SentidoMeta.Descendente => "Reducir",
+        _ => sentido.ToString()
+    };
+
+    public static string Texto(TipoInsignia tipo) => tipo switch
+    {
+        TipoInsignia.Logro => "Por logro",
+        TipoInsignia.Incumplimiento => "Por incumplimiento",
+        _ => tipo.ToString()
+    };
+
     /// <summary>Días de una rutina separados por comas, por ejemplo "lunes, miércoles".</summary>
     public static string Dias(IEnumerable<DiaSemana> dias) => string.Join(", ", dias.Select(Texto));
 

@@ -1,0 +1,353 @@
+﻿@page "/socios/metas"
+@attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
+@inherits PaginaBuddy
+@using System.Globalization
+@using Buddy.Web.Seguimiento
+
+@* Registro y seguimiento de las metas personales de los socios.
+   - Administrador: cualquier socio. Entrenador: solo sus socios (ControlAccesoDatos). Socio: solo las suyas.
+   Los permisos se comprueban dentro de cada operación. El progreso se actualiza con NotificadorLogros,
+   que evalúa las insignias por logros y notifica al socio cuando la meta se cumple.
+   Al abrir la página o cambiar de socio se sincronizan sus notificaciones e insignias pendientes. *@
+
+<PageTitle>Metas personales · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Metas personales</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (sincronizacionPendiente)
+{
+    <div class="alert alert-warning" role="status">@SincronizacionSeguimiento.AvisoPendientes</div>
+}
+
+@if (datosDeRespaldo)
+{
+    <div class="alert alert-warning" role="status">
+        Las metas se recuperaron desde una copia de respaldo: se pueden consultar, pero no registrar ni actualizar.
+    </div>
+}
+
+@if (Sesion.Rol != RolAcceso.Usuario)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="CargarSocioAsync" />
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (idSocio != null)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Registrar meta</h2>
+            <EditForm Model="formulario" OnSubmit="RegistrarAsync">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" for="descripcion">Descripción *</label>
+                        <InputText id="descripcion" class="form-control" @bind-Value="formulario.Descripcion"
+                                   maxlength="@MetaPersonal.LongitudMaximaDescripcion" placeholder="Por ejemplo: Bajar de peso" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label" for="unidad">Unidad *</label>
+                        <InputText id="unidad" class="form-control" @bind-Value="formulario.UnidadMedida"
+                                   maxlength="@MetaPersonal.LongitudMaximaUnidad" placeholder="kg, km, min…" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="fechaLimite">Fecha límite *</label>
+                        <InputDate id="fechaLimite" class="form-control" @bind-Value="formulario.FechaLimite" />
+                        <div class="form-text">Posterior a hoy y hasta @MetaController.PlazoMaximoAnios años.</div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="valorInicial">Valor inicial *</label>
+                        <InputNumber id="valorInicial" class="form-control" @bind-Value="formulario.ValorInicial" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="valorObjetivo">Valor objetivo *</label>
+                        <InputNumber id="valorObjetivo" class="form-control" @bind-Value="formulario.ValorObjetivo" />
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <p class="form-text mb-2">
+                        * Campos obligatorios. Los valores van de @MetaPersonal.ValorMinimo a @MetaPersonal.ValorMaximo.ToString("N0"),
+                        con hasta @MetaPersonal.DecimalesMaximos decimales. Si el objetivo es menor que el valor inicial, la meta es reducir.
+                    </p>
+                    @* Se desactiva mientras se guarda para no registrar dos veces la misma meta. *@
+                    <button type="submit" class="btn btn-primary" disabled="@guardando">Registrar meta</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Metas registradas</h2>
+        @if (idSocio == null)
+        {
+            <p class="mb-0 text-body-secondary">Seleccione un socio para consultar sus metas.</p>
+        }
+        else
+        {
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="estado">Estado</label>
+                    <select id="estado" class="form-select" @bind="filtroEstado" @bind:after="BuscarConFiltrosAsync">
+                        <option value="">Todas las metas</option>
+                        @foreach (EstadoMeta estado in Enum.GetValues<EstadoMeta>())
+                        {
+                            <option value="@estado">@TextosBuddy.Texto(estado)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            @if (metas.Count == 0)
+            {
+                <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table id="tablaMetas" class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Meta</th>
+                                <th class="text-end">Inicial</th>
+                                <th class="text-end">Objetivo</th>
+                                <th class="text-end">Actual</th>
+                                <th style="min-width: 9rem">Progreso</th>
+                                <th>Fecha límite</th>
+                                <th>Estado</th>
+                                <th>Actualizar progreso</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (MetaPersonal meta in metas)
+                            {
+                                EstadoMeta estado = meta.Estado;
+                                <tr>
+                                    <td>
+                                        <div class="fw-medium">@meta.Descripcion</div>
+                                        <div class="small text-body-secondary">
+                                            @TextosBuddy.Texto(meta.Sentido) · @(meta.FechaUltimaActualizacion is DateTime actualizada ? $"Actualizada el {TextosBuddy.FechaHora(actualizada)}" : "Sin actualizaciones")
+                                        </div>
+                                    </td>
+                                    <td class="text-end text-nowrap">@TextosBuddy.Medida(meta.ValorInicial, meta.UnidadMedida)</td>
+                                    <td class="text-end text-nowrap">@TextosBuddy.Medida(meta.ValorObjetivo, meta.UnidadMedida)</td>
+                                    <td class="text-end text-nowrap">@TextosBuddy.Medida(meta.ValorActual, meta.UnidadMedida)</td>
+                                    <td>
+                                        <div class="progress" role="progressbar" aria-label="Progreso de la meta"
+                                             aria-valuenow="@Porcentaje(meta)" aria-valuemin="0" aria-valuemax="100" style="height: .5rem">
+                                            <div class="progress-bar bg-primary" style="width: @Porcentaje(meta)%"></div>
+                                        </div>
+                                        <div class="small text-body-secondary">@meta.PorcentajeCumplimiento.ToString("0.#") %</div>
+                                    </td>
+                                    <td class="text-nowrap">@meta.FechaLimite.ToString("dd/MM/yyyy")</td>
+                                    <td><span class="badge @ClaseEstado(estado)">@TextosBuddy.Texto(estado)</span></td>
+                                    <td>
+                                        @if (estado == EstadoMeta.EnProgreso)
+                                        {
+                                            <div class="input-group input-group-sm" style="min-width: 12rem">
+                                                <input id="valor-@meta.Id" type="number" step="0.01" class="form-control"
+                                                       aria-label="Nuevo valor actual" @bind="nuevosValores[meta.Id]" />
+                                                @* Se desactiva mientras se guarda para no actualizar dos veces. *@
+                                                <button type="button" class="btn btn-outline-primary" disabled="@guardando"
+                                                        @onclick="() => ActualizarAsync(meta.Id)">Actualizar</button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-body-secondary">@(estado == EstadoMeta.Cumplida ? $"Cumplida el {TextosBuddy.FechaHora(meta.FechaCumplimiento!.Value)}" : "No admite cambios")</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="form-text mb-0 mt-2">Una meta vencida o cumplida ya no admite actualizaciones. El porcentaje no baja de 0 aunque el valor retroceda.</p>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private const string MensajeSinMetas = "No hay metas personales registradas.";
+    private const string MensajeSinCoincidencias = "No hay metas con el estado seleccionado.";
+
+    private sealed record ResultadoMetas(List<MetaPersonal> Metas, bool HayMetas, bool DatosDeRespaldo);
+
+    private sealed class FormularioMeta
+    {
+        public string? Descripcion { get; set; }
+        public string? UnidadMedida { get; set; }
+        public decimal? ValorInicial { get; set; }
+        public decimal? ValorObjetivo { get; set; }
+        public DateTime? FechaLimite { get; set; }
+    }
+
+    private int? idSocio;
+    private bool sincronizacionPendiente;
+    private bool guardando;
+    private FormularioMeta formulario = new();
+    private EstadoMeta? filtroEstado;
+    private List<MetaPersonal> metas = [];
+    // Valor escrito en la fila de cada meta en progreso, por identificador de meta.
+    private Dictionary<int, decimal?> nuevosValores = [];
+    private string mensajeSinResultados = string.Empty;
+    private bool datosDeRespaldo;
+
+    protected override Task CargarAsync()
+    {
+        // El socio siempre trabaja con sus propias metas.
+        if (Sesion.Rol == RolAcceso.Usuario)
+            idSocio = Sesion.IdPersona;
+        return CargarSocioAsync();
+    }
+
+    // Al cambiar de socio se descartan los mensajes, el formulario y los valores escritos del socio anterior.
+    private async Task CargarSocioAsync()
+    {
+        LimpiarMensajes();
+        formulario = new FormularioMeta();
+        metas = [];
+        nuevosValores = [];
+        sincronizacionPendiente = false;
+        datosDeRespaldo = false;
+        if (idSocio is not int socio)
+            return;
+        SesionIniciada sesion = Sesion;
+        // Una falla al sincronizar se muestra, pero no impide consultar las metas.
+        sincronizacionPendiente = await ConsultarAsync(c => SincronizacionSeguimiento.Sincronizar(c, sesion, socio));
+        await BuscarAsync();
+    }
+
+    private async Task RegistrarAsync()
+    {
+        if (idSocio is not int socio)
+            return;
+        FormularioMeta f = formulario;
+        SesionIniciada sesion = Sesion;
+        guardando = true;
+        try
+        {
+            // Los valores obligatorios vacíos se informan como requeridos, sin convertirlos en cero.
+            bool registrada = await EjecutarAsync(c =>
+            {
+                c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+                c.Metas.RegistrarMeta(socio, f.Descripcion ?? string.Empty, f.UnidadMedida ?? string.Empty,
+                    f.ValorInicial ?? throw new ArgumentException("Debe ingresar el valor inicial."),
+                    f.ValorObjetivo ?? throw new ArgumentException("Debe ingresar el valor objetivo."),
+                    f.FechaLimite ?? throw new ArgumentException("Debe ingresar la fecha límite."));
+            }, "Meta registrada correctamente.");
+            if (registrada)
+                formulario = new FormularioMeta();
+            await BuscarAsync();
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    private async Task ActualizarAsync(int idMeta)
+    {
+        decimal? valor = nuevosValores.GetValueOrDefault(idMeta);
+        SesionIniciada sesion = Sesion;
+        ResultadoProgreso? resultado = null;
+        guardando = true;
+        try
+        {
+            bool actualizada = await EjecutarAsync(c =>
+            {
+                VerificarAccesoAMeta(c, sesion, idMeta);
+                resultado = c.NotificadorLogros.ActualizarProgreso(idMeta,
+                    valor ?? throw new ArgumentException("Debe ingresar el valor actual."));
+            });
+            if (actualizada && resultado != null)
+            {
+                MensajeExito = MensajeProgreso(resultado);
+                nuevosValores.Remove(idMeta);
+            }
+            // Se recarga siempre: si el error ocurrió después de guardar el progreso, la tabla muestra lo que quedó
+            // guardado y una meta cumplida deja de ofrecer la actualización, por lo que no se repite.
+            await BuscarAsync();
+        }
+        finally
+        {
+            guardando = false;
+        }
+    }
+
+    // La meta se vuelve a buscar dentro de la operación para comprobar el acceso al socio al que pertenece.
+    private static void VerificarAccesoAMeta(ContextoBuddy contexto, SesionIniciada sesion, int idMeta)
+    {
+        MetaPersonal meta = contexto.Metas.ObtenerMetaPorId(idMeta)
+            ?? throw new ArgumentException("La meta seleccionada no existe.");
+        contexto.ControlAcceso.VerificarAccesoAUsuario(sesion, meta.IdUsuario);
+    }
+
+    private static string MensajeProgreso(ResultadoProgreso resultado)
+    {
+        ResultadoLogros logros = resultado.Logros;
+        if (logros.InsigniasPendientes || logros.NotificacionesPendientes)
+            return NotificadorLogros.AvisoLogrosPendientes;
+        if (resultado.Meta.FechaCumplimiento == null)
+            return "Progreso actualizado correctamente.";
+        string insignias = logros.InsigniasOtorgadas.Count == 0
+            ? string.Empty
+            : $" Insignias obtenidas: {string.Join(", ", logros.InsigniasOtorgadas.Select(i => i.Insignia.Nombre))}.";
+        return $"¡Meta cumplida!{insignias} Se notificó al socio.";
+    }
+
+    private Task BuscarConFiltrosAsync()
+    {
+        LimpiarMensajes();
+        return BuscarAsync();
+    }
+
+    // No borra los mensajes, para conservar el resultado de la operación anterior.
+    private async Task BuscarAsync()
+    {
+        metas = [];
+        mensajeSinResultados = string.Empty;
+        if (idSocio is not int socio)
+            return;
+        EstadoMeta? estado = filtroEstado;
+        SesionIniciada sesion = Sesion;
+        ResultadoMetas? resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return new ResultadoMetas(
+                c.Metas.ObtenerMetasPorUsuario(socio, estado),
+                c.Metas.ObtenerMetasPorUsuario(socio).Count > 0,
+                c.Metas.DatosRecuperadosDelRespaldo);
+        });
+        if (resultado == null)
+            return;
+        metas = resultado.Metas;
+        datosDeRespaldo = resultado.DatosDeRespaldo;
+        mensajeSinResultados = resultado.HayMetas ? MensajeSinCoincidencias : MensajeSinMetas;
+        // Se conservan los valores escritos en las metas que siguen en progreso.
+        nuevosValores = metas.Where(m => m.Estado == EstadoMeta.EnProgreso)
+            .ToDictionary(m => m.Id, m => nuevosValores.GetValueOrDefault(m.Id));
+    }
+
+    // El ancho de la barra usa punto decimal, sin depender de la cultura de la página.
+    private static string Porcentaje(MetaPersonal meta) =>
+        meta.PorcentajeCumplimiento.ToString(CultureInfo.InvariantCulture);
+
+    private static string ClaseEstado(EstadoMeta estado) => estado switch
+    {
+        EstadoMeta.Cumplida => "text-bg-success",
+        EstadoMeta.Vencida => "text-bg-secondary",
+        _ => "text-bg-primary"
+    };
+}
