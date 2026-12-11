@@ -79,6 +79,12 @@ namespace Buddy.Models
 
         public DateTime FechaRegistro { get; private set; }
 
+        /// <summary>
+        /// Aumenta al cambiar la contraseña o el estado, para invalidar las sesiones anteriores.
+        /// Vale 0 en los entrenadores guardados antes de existir este dato.
+        /// </summary>
+        public int VersionSesion { get; private set; }
+
 
         /// <summary>
         /// Calcula la edad actual del entrenador en años
@@ -113,18 +119,18 @@ namespace Buddy.Models
                 : $"{Nombre} {PrimerApellido} {SegundoApellido}";
 
 
-        /// <summary>Devuelve una copia del entrenador con otra contraseña.</summary>
+        /// <summary>Devuelve una copia del entrenador con otra contraseña y la siguiente versión de sesión.</summary>
         public Entrenador ConContrasena(string hash, string sal) =>
             new(Id, Identificacion, Nombre, PrimerApellido, SegundoApellido, FechaNacimiento, CorreoElectronico,
                 NombreUsuario, Telefono, hash, sal, Tipo, Especialidad, Certificaciones, AniosExperiencia,
-                Rol, Estado, FechaRegistro);
+                Rol, Estado, FechaRegistro, VersionSesion + 1);
 
 
-        /// <summary>Devuelve una copia del entrenador con otro estado de cuenta.</summary>
+        /// <summary>Devuelve una copia del entrenador con otro estado de cuenta y la siguiente versión de sesión.</summary>
         public Entrenador ConEstado(EstadoCuenta estado) =>
             new(Id, Identificacion, Nombre, PrimerApellido, SegundoApellido, FechaNacimiento, CorreoElectronico,
                 NombreUsuario, Telefono, ContrasenaHash, ContrasenaSalt, Tipo, Especialidad, Certificaciones,
-                AniosExperiencia, Rol, estado, FechaRegistro);
+                AniosExperiencia, Rol, estado, FechaRegistro, VersionSesion + 1);
 
 
 
@@ -151,6 +157,7 @@ namespace Buddy.Models
         /// <param name="rol">Rol asignado a la cuenta del entrenador.</param>
         /// <param name="estado">Estado de la cuenta del entrenador.</param>
         /// <param name="fechaRegistro">Fecha y hora del registro del entrenador.</param>
+        /// <param name="versionSesion">Versión de sesión de la cuenta; 0 si no se indica.</param>
         /// <exception cref="ArgumentOutOfRangeException">
         /// Se produce cuando el identificador es menor o igual a cero.
         /// </exception>
@@ -179,7 +186,8 @@ namespace Buddy.Models
             int aniosExperiencia,
             string rol,
             EstadoCuenta estado,
-            DateTime fechaRegistro)
+            DateTime fechaRegistro,
+            int versionSesion = 0)
         {
             if (id <= 0)
                 throw new ArgumentOutOfRangeException(nameof(id));
@@ -245,6 +253,10 @@ namespace Buddy.Models
                 throw new ArgumentException(
                     "La fecha de registro es obligatoria.", nameof(fechaRegistro));
 
+            if (versionSesion < 0)
+                throw new ArgumentException(
+                    "La versión de sesión no es válida.", nameof(versionSesion));
+
             Id = id;
             Identificacion = identificacion.Trim();
             Nombre = nombre.Trim();
@@ -267,6 +279,7 @@ namespace Buddy.Models
             Rol = rol.Trim();
             Estado = estado;
             FechaRegistro = fechaRegistro;
+            VersionSesion = versionSesion;
         }
     }
 }

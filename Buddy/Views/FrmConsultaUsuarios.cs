@@ -70,14 +70,14 @@ namespace Buddy.Views
             dgvUsuarios.Columns.Add("AlturaMetros", "Altura (m)");
             dgvUsuarios.Columns.Add("IMC", "IMC");
             
-            dgvUsuarios.Columns["Id"].FillWeight = 35;
-            dgvUsuarios.Columns["Nombre"].FillWeight = 160;
-            dgvUsuarios.Columns["NombreUsuario"].FillWeight = 120;
-            dgvUsuarios.Columns["CorreoElectronico"].FillWeight = 200;
-            dgvUsuarios.Columns["Edad"].FillWeight = 45;
-            dgvUsuarios.Columns["PesoKg"].FillWeight = 65;
-            dgvUsuarios.Columns["AlturaMetros"].FillWeight = 65;
-            dgvUsuarios.Columns["IMC"].FillWeight = 55;
+            dgvUsuarios.Columns["Id"]!.FillWeight = 35;
+            dgvUsuarios.Columns["Nombre"]!.FillWeight = 160;
+            dgvUsuarios.Columns["NombreUsuario"]!.FillWeight = 120;
+            dgvUsuarios.Columns["CorreoElectronico"]!.FillWeight = 200;
+            dgvUsuarios.Columns["Edad"]!.FillWeight = 45;
+            dgvUsuarios.Columns["PesoKg"]!.FillWeight = 65;
+            dgvUsuarios.Columns["AlturaMetros"]!.FillWeight = 65;
+            dgvUsuarios.Columns["IMC"]!.FillWeight = 55;
         }
 
         private void CargarUsuarios(int? idSeleccionar = null)
@@ -94,7 +94,7 @@ namespace Buddy.Views
                     usuario.Id,
                     usuario.Nombre,
                     usuario.NombreUsuario,
-                    usuario.CorreoElectronico,
+                    usuario.CorreoElectronico!,
                     usuario.Edad,
                     usuario.PesoKg,
                     usuario.AlturaMetros,

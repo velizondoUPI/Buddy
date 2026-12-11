@@ -519,6 +519,7 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
     {
         // Arrange
         var controlador = CrearControladorConDosEntrenadores();
+        controlador.CambiarContrasena(1, DatosFicticios.Contrasena, "Nueva12345", "Nueva12345");
         Entrenador antes = controlador.ObtenerEntrenadorPorId(1)!;
 
         // Act
@@ -537,6 +538,7 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(antes.ContrasenaHash, actualizado.ContrasenaHash);
         Assert.AreEqual(antes.ContrasenaSalt, actualizado.ContrasenaSalt);
         Assert.AreEqual(antes.Estado, actualizado.Estado);
+        Assert.AreEqual(1, actualizado.VersionSesion);
         Assert.AreEqual(antes.FechaRegistro, actualizado.FechaRegistro);
         Assert.AreEqual("entrenador.2", controlador.ObtenerEntrenadorPorId(2)!.NombreUsuario);
         Assert.AreEqual("Nuevo", CrearControlador().ObtenerEntrenadorPorId(1)!.Nombre);
@@ -692,7 +694,7 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
     // ===================== Copias del modelo =====================
 
     [TestMethod]
-    public void ConContrasenaYConEstado_SoloCambianEsosDatos()
+    public void ConContrasenaYConEstado_SoloCambianEsosDatosYLaVersionDeSesion()
     {
         // Arrange: un entrenador con todos los datos opcionales.
         Entrenador original = new(7, "ID-7", "Ana", "Uno", "Dos", new DateTime(1990, 1, 1), "ana@ejemplo.com", "ana.uno",
@@ -704,7 +706,8 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
 
         // Assert
         Assert.AreEqual("hash2|sal2|Inactivo", $"{copia.ContrasenaHash}|{copia.ContrasenaSalt}|{copia.Estado}");
-        Assert.AreEqual(Serializar(original),
+        Assert.AreEqual(2, copia.VersionSesion);
+        Assert.AreEqual(Serializar(original).Replace("\"VersionSesion\":0", "\"VersionSesion\":4"),
             Serializar(copia.ConContrasena("hash", "sal").ConEstado(EstadoCuenta.Activo)));
         Assert.AreEqual(EstadoCuenta.Activo, original.Estado);
 

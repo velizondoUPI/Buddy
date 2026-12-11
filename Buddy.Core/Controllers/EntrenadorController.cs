@@ -341,7 +341,8 @@ namespace Buddy.Controllers
                 profesionales.AniosExperiencia,
                 actual.Rol,
                 actual.Estado,
-                actual.FechaRegistro);
+                actual.FechaRegistro,
+                actual.VersionSesion);
 
             ReemplazarYGuardar(actualizado);
 

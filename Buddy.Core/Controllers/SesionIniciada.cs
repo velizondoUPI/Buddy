@@ -9,5 +9,8 @@ namespace Buddy.Controllers
     /// <param name="IdPersona">ID del administrador, del entrenador o del socio, según el rol.</param>
     /// <param name="Rol">Rol con el que inició sesión.</param>
     /// <param name="Nombre">Nombre que se muestra en la interfaz.</param>
-    public sealed record SesionIniciada(int IdPersona, RolAcceso Rol, string Nombre);
+    /// <param name="Version">
+    /// Versión de sesión de la cuenta al iniciar sesión. Si la cuenta cambia de versión, la sesión deja de ser válida.
+    /// </param>
+    public sealed record SesionIniciada(int IdPersona, RolAcceso Rol, string Nombre, int Version = 0);
 }

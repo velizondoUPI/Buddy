@@ -57,8 +57,8 @@ public static class SincronizacionSeguimiento
     }
 
     /// <summary>
-    /// Genera las notificaciones de pagos y vencimientos que falten. No existe un proceso en segundo plano:
-    /// los avisos de vencimiento se generan al consultar el sistema. Quien llama comprueba antes los permisos.
+    /// Genera las notificaciones de pagos y vencimientos que falten. La usan <see cref="AvisosVencimiento"/>,
+    /// al iniciar Buddy.Web y cada hora, y las páginas que muestran avisos, que comprueban antes los permisos.
     /// </summary>
     /// <param name="contexto">Contexto de la operación de <see cref="AccesoBuddy"/> en curso.</param>
     /// <param name="idSocio">Socio que se sincroniza, o null para todos.</param>

@@ -5,17 +5,12 @@
 <PageTitle>Inicio · Buddy</PageTitle>
 
 <section class="mb-4">
-    <h1 class="h3 mb-1">Panel de administración</h1>
+    <h1 class="h3 mb-1">@titulo</h1>
     <p class="text-body-secondary mb-0">
         Buddy centraliza la gestión de socios, entrenadores, clases y entrenamientos del gimnasio.
     </p>
 </section>
 
-<div class="alert alert-info border-0 shadow-sm" role="status">
-    <strong>Buddy.Web está en construcción.</strong>
-    Los módulos se habilitarán de forma progresiva. Mientras tanto, la gestión diaria continúa
-    en la aplicación de escritorio.
-</div>
 
 <div class="row g-3 mb-4">
     <div class="col-12 col-lg-4">
@@ -46,10 +41,7 @@
                         <p class="mb-0" role="status">Comprobando los datos…</p>
                         break;
                     case EstadoDatos.Disponible:
-                        <p class="mb-0">
-                            Los datos se cargaron correctamente. Buddy.Web utiliza un almacenamiento propio,
-                            independiente de la aplicación de escritorio.
-                        </p>
+                        <p class="mb-0">Los datos se cargaron correctamente.</p>
                         break;
                     case EstadoDatos.RecuperadosDelRespaldo:
                         <p class="mb-0">
@@ -72,9 +64,9 @@
             <div class="card-body">
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Módulos disponibles</h2>
                 <p class="display-6 fw-semibold mb-1">
-                    @CatalogoModulos.ModulosDisponibles <span class="fs-5 text-body-secondary">de @CatalogoModulos.TotalModulos</span>
+                    @areasVisibles.Sum(a => a.Modulos.Count(m => m.Disponible))
                 </p>
-                <p class="mb-0 text-body-secondary">Se habilitarán a medida que se completen sus pantallas.</p>
+                <p class="mb-0 text-body-secondary">Módulos que puede usar según su rol.</p>
             </div>
         </div>
     </div>
@@ -85,8 +77,8 @@
                 <h2 class="h6 text-body-secondary text-uppercase mb-2">Acceso y seguridad</h2>
                 <p class="mb-0">
                     Cada persona inicia sesión con su propia cuenta y solo ve los módulos de su rol:
-                    administrador, entrenador o socio. Las contraseñas se guardan cifradas y una
-                    cuenta desactivada pierde el acceso de inmediato.
+                    administrador, entrenador o socio. Las contraseñas se protegen mediante hashing con sal;
+                    Buddy no almacena la contraseña original. Una cuenta desactivada pierde el acceso de inmediato.
                 </p>
             </div>
         </div>
@@ -141,6 +133,7 @@
         NoDisponible
     }
 
+    private string titulo = "Inicio";
     private EstadoDatos estado = EstadoDatos.Verificando;
     private IReadOnlyList<string> modulosRecuperados = [];
     private IReadOnlyList<AreaBuddy> areasVisibles = [];
@@ -153,6 +146,13 @@
     {
         SesionIniciada? sesion = SesionClaims.ObtenerSesion((await EstadoAutenticacion).User);
         areasVisibles = sesion == null ? [] : CatalogoModulos.AreasPara(sesion.Rol);
+        titulo = sesion?.Rol switch
+        {
+            RolAcceso.Administrador => "Panel de administración",
+            RolAcceso.Entrenador => "Panel del entrenador",
+            RolAcceso.Usuario => "Mi panel",
+            _ => "Inicio"
+        };
 
         try
         {

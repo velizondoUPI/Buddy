@@ -11,11 +11,11 @@
         /// </summary>
         SinPagos,
         /// <summary>
-        /// La cobertura del socio está vigente y faltan más de cinco días para su vencimiento.
+        /// La cobertura del socio está vigente y faltan más de siete días para su vencimiento.
         /// </summary>
         AlDia,
         /// <summary>
-        /// La cobertura del socio está vigente y vence dentro de cinco días o menos, incluido el mismo día.
+        /// La cobertura del socio está vigente y vence dentro de siete días o menos, incluido el mismo día.
         /// </summary>
         PorVencer,
         /// <summary>

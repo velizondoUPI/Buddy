@@ -158,8 +158,9 @@ namespace Buddy.Controllers
         /// El objeto Usuario creado y registrado correctamente.
         /// </returns>
         /// <exception cref="ArgumentException">
-        /// Se produce cuando el correo es inválido o cuando
-        /// el nombre de usuario o correo ya están registrados.
+        /// Se produce cuando el correo es inválido, el nombre de
+        /// usuario o correo ya están registrados, o el peso o la
+        /// altura están fuera de los límites admitidos.
         /// </exception>
         public Usuario RegistrarUsuario(
             string nombre,
@@ -221,6 +222,8 @@ namespace Buddy.Controllers
             ValidarCuentasExternas(nombreUsuario, correoElectronico);
 
             
+            Usuario.ValidarPesoYAltura(pesoKg, alturaMetros);
+
             Usuario nuevoUsuario = new Usuario(
                 siguienteId,
                 nombre,
@@ -283,8 +286,9 @@ namespace Buddy.Controllers
         /// <param name="alturaMetros">Nueva altura en metros.</param>
         /// <param name="correoElectronico">Nuevo correo electrónico.</param>
         /// <exception cref="ArgumentException">
-        /// Se produce cuando el usuario no existe, el correo es inválido
-        /// o existen nombres de usuario o correos duplicados.
+        /// Se produce cuando el usuario no existe, el correo es inválido,
+        /// existen nombres de usuario o correos duplicados, o el peso
+        /// o la altura están fuera de los límites admitidos.
         /// </exception>
 
         public void ActualizarUsuario(
@@ -342,6 +346,8 @@ namespace Buddy.Controllers
             ValidarCuentasExternas(nombreUsuario, correoElectronico);
 
             
+            Usuario.ValidarPesoYAltura(pesoKg, alturaMetros);
+
             Usuario actualizado = new Usuario(
                 id,
                 nombre,

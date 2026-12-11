@@ -333,7 +333,8 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
     }
 
     [TestMethod]
-    [DataRow(6, EstadoMensualidad.AlDia)]
+    [DataRow(8, EstadoMensualidad.AlDia)]
+    [DataRow(7, EstadoMensualidad.PorVencer)]
     [DataRow(5, EstadoMensualidad.PorVencer)]
     [DataRow(1, EstadoMensualidad.PorVencer)]
     [DataRow(0, EstadoMensualidad.PorVencer)]

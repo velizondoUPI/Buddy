@@ -143,8 +143,10 @@ public sealed class MedicionControllerTests : PruebaConDatosTemporales
     [DataRow("peso", 0, "El peso debe ser mayor que 0 y menor o igual a 700.")]
     [DataRow("peso", 700.01, "El peso debe ser mayor que 0 y menor o igual a 700.")]
     [DataRow("peso", 70.123, "El peso admite como máximo 2 decimales.")]
-    [DataRow("estatura", 0, "La estatura debe ser mayor que 0 y menor o igual a 300.")]
-    [DataRow("estatura", 300.5, "La estatura debe ser mayor que 0 y menor o igual a 300.")]
+    [DataRow("estatura", 0, "La estatura debe estar entre 100 y 300 centímetros. Por ejemplo: 175.")]
+    [DataRow("estatura", 1.75, "La estatura debe estar entre 100 y 300 centímetros. Por ejemplo: 175.")]
+    [DataRow("estatura", 99.99, "La estatura debe estar entre 100 y 300 centímetros. Por ejemplo: 175.")]
+    [DataRow("estatura", 300.5, "La estatura debe estar entre 100 y 300 centímetros. Por ejemplo: 175.")]
     [DataRow("cintura", 0, "La cintura debe ser mayor que 0 y menor o igual a 300.")]
     [DataRow("grasa", 0, "El porcentaje de grasa debe ser mayor que 0 y menor que 100.")]
     [DataRow("grasa", 100, "El porcentaje de grasa debe ser mayor que 0 y menor que 100.")]
@@ -177,9 +179,30 @@ public sealed class MedicionControllerTests : PruebaConDatosTemporales
         MedicionFisica medicion = controlador.RegistrarMedicion(1,
             DatosFicticios.Medicion(pesoKg: 700m, estaturaCm: 300m, cinturaCm: 0.01m, porcentajeGrasa: 99.99m));
 
+        MedicionFisica estaturaMinima = controlador.RegistrarMedicion(2, DatosFicticios.Medicion(estaturaCm: 100m));
+
         // Assert
         Assert.AreEqual(700m, medicion.PesoKg);
         Assert.AreEqual(99.99m, medicion.PorcentajeGrasa);
+        Assert.AreEqual(100m, estaturaMinima.EstaturaCm);
+    }
+
+    [TestMethod]
+    public void MedicionGuardadaConEstaturaMenorAlMinimo_SeConserva()
+    {
+        // Arrange: un dato histórico escrito en metros, anterior a la validación.
+        DateTime fecha = DateTime.Today.AddDays(-5);
+        new MedicionRepository(Carpeta).GuardarMediciones(
+            [new MedicionFisica(1, 1, fecha, fecha, 70m, 1.75m, null, null, null, null, null, null)]);
+
+        // Act
+        var controlador = CrearControlador();
+        MedicionFisica nueva = controlador.RegistrarMedicion(1, DatosFicticios.Medicion());
+
+        // Assert
+        Assert.IsFalse(controlador.DatosRecuperadosDelRespaldo);
+        Assert.AreEqual(1.75m, controlador.ObtenerMedicion(1, 1).EstaturaCm);
+        Assert.AreEqual(2, nueva.Id);
     }
 
     [TestMethod]

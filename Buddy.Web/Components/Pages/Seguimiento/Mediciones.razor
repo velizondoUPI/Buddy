@@ -55,7 +55,10 @@
                         <div class="col-md-4">
                             <label class="form-label" for="estatura">Estatura (cm) *</label>
                             <InputNumber id="estatura" class="form-control" @bind-Value="formulario.EstaturaCm" />
-                            <div class="form-text">Mayor que 0 y hasta @MedicionFisica.EstaturaMaximaCm cm.</div>
+                            <div class="form-text">
+                                En centímetros, no en metros. Entre @MedicionController.EstaturaMinimaCm y
+                                @MedicionFisica.EstaturaMaximaCm cm; por ejemplo: 175.
+                            </div>
                         </div>
                     </div>
 

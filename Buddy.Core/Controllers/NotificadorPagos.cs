@@ -13,9 +13,10 @@ namespace Buddy.Controllers
     /// nunca deshace ni repite el pago.
     /// </summary>
     /// <remarks>
-    /// Los avisos de vencimiento no se generan mediante un proceso en segundo plano, sino al consultar el sistema:
-    /// las páginas invocan <see cref="SincronizarNotificaciones"/>. Por eso el aviso previo se genera en la primera
-    /// consulta realizada cuando faltan entre cinco y cero días, y no solo el quinto día exacto.
+    /// Los avisos de vencimiento se generan con <see cref="SincronizarNotificaciones"/>, que Buddy.Web ejecuta al
+    /// iniciar, cada hora y al abrir algunas páginas. El aviso previo se genera en la primera ejecución realizada
+    /// cuando faltan <see cref="PagoMensualidadController.DiasAvisoVencimiento"/> días o menos, y no solo ese día
+    /// exacto: si el servidor estuvo apagado, se genera al volver a iniciarlo.
     /// Solo se evalúa la cobertura más reciente de cada socio: un período ya renovado no genera avisos.
     /// </remarks>
     public class NotificadorPagos

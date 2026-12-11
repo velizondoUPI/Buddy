@@ -38,6 +38,12 @@ namespace Buddy.Controllers
     public class MedicionController
     {
         /// <summary>
+        /// Estatura mínima admitida al registrar, en centímetros. No se exige al cargar las mediciones guardadas,
+        /// para que un dato antiguo no impida consultarlas.
+        /// </summary>
+        public const decimal EstaturaMinimaCm = 100m;
+
+        /// <summary>
         /// Mensaje para un historial sin ninguna medición registrada.
         /// </summary>
         public const string MensajeSinMediciones = "No hay mediciones físicas registradas.";
@@ -110,7 +116,7 @@ namespace Buddy.Controllers
         /// <exception cref="ArgumentNullException">Se produce cuando los datos son null.</exception>
         /// <exception cref="ArgumentException">
         /// Se produce cuando el usuario no es válido o no existe, algún valor no cumple las reglas de
-        /// <see cref="MedicionFisica"/>, la fecha de la medición es futura o anterior al nacimiento del usuario,
+        /// <see cref="MedicionFisica"/>, la estatura es menor que <see cref="EstaturaMinimaCm"/>, la fecha de la medición es futura o anterior al nacimiento del usuario,
         /// o el usuario ya tiene una medición con la misma fecha y hora.
         /// </exception>
         /// <exception cref="InvalidOperationException">
@@ -128,6 +134,9 @@ namespace Buddy.Controllers
             ArgumentNullException.ThrowIfNull(datos);
             if (datos.FechaMedicion > ahora)
                 throw new ArgumentException("La fecha de la medición no puede ser futura.");
+            // Detecta la estatura escrita en metros, por ejemplo 1,75 en lugar de 175.
+            if (datos.EstaturaCm < EstaturaMinimaCm || datos.EstaturaCm > MedicionFisica.EstaturaMaximaCm)
+                throw new ArgumentException("La estatura debe estar entre 100 y 300 centímetros. Por ejemplo: 175.");
             // El modelo valida todos los valores y la fecha vacía antes de las reglas que dependen del usuario.
             MedicionFisica nueva = new MedicionFisica(siguienteId, idUsuario.Value, datos.FechaMedicion, ahora,
                 datos.PesoKg, datos.EstaturaCm, datos.CinturaCm, datos.PechoCm, datos.CaderaCm, datos.BrazoCm,

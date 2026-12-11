@@ -1,11 +1,13 @@
 ﻿using Buddy.Servicios;
 using Buddy.Web.Components;
 using Buddy.Web.Configuracion;
+using Buddy.Web.Seguimiento;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AgregarBuddy();
 builder.AgregarAutenticacionBuddy();
+builder.Services.AddHostedService<AvisosVencimiento>();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 

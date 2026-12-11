@@ -7,7 +7,7 @@ using Buddy.Tests.Infraestructura;
 namespace Buddy.Tests.Controllers;
 
 /// <summary>
-/// Pruebas de <see cref="NotificadorPagos"/>: avisos de pagos y vencimientos, límites de los cinco días,
+/// Pruebas de <see cref="NotificadorPagos"/>: avisos de pagos y vencimientos, límites de los siete días,
 /// períodos renovados, duplicados, notificaciones pendientes, respaldos y registros simultáneos.
 /// </summary>
 [TestClass]
@@ -130,7 +130,8 @@ public sealed class NotificadorPagosTests : PruebaConDatosTemporales
     // ===================== Vencimientos =====================
 
     [TestMethod]
-    [DataRow(6, null)]
+    [DataRow(8, null)]
+    [DataRow(7, TipoNotificacion.MensualidadPorVencer)]
     [DataRow(5, TipoNotificacion.MensualidadPorVencer)]
     [DataRow(3, TipoNotificacion.MensualidadPorVencer)]
     [DataRow(0, TipoNotificacion.MensualidadPorVencer)]
@@ -151,6 +152,27 @@ public sealed class NotificadorPagosTests : PruebaConDatosTemporales
             : [TipoNotificacion.PagoRegistrado, aviso.Value];
         CollectionAssert.AreEqual(esperados, Tipos(notificaciones));
         Assert.IsEmpty(repetidas);
+    }
+
+    [TestMethod]
+    public void Sincronizar_TrasReiniciar_NoRepiteElAvisoNiCambiaSuLectura()
+    {
+        // Arrange: el aviso ya se generó y el socio lo leyó.
+        DatosFicticios.GuardarPagos(Carpeta, DatosFicticios.Pago(1, 7));
+        var (notificador, notificaciones, _) = CrearNotificador();
+        notificador.SincronizarNotificaciones();
+        int idAviso = notificaciones.ObtenerNotificacionesUsuario(1, TipoNotificacion.MensualidadPorVencer).Single().Id;
+        notificaciones.MarcarComoLeida(1, idAviso);
+        string huella = Huella(ArchivoNotificaciones);
+
+        // Act
+        var (reiniciado, recargadas, _) = CrearNotificador();
+        List<Notificacion> generadas = reiniciado.SincronizarNotificaciones();
+
+        // Assert
+        Assert.IsEmpty(generadas);
+        Assert.IsTrue(recargadas.ObtenerNotificacion(1, idAviso).Leida);
+        Assert.AreEqual(huella, Huella(ArchivoNotificaciones));
     }
 
     [TestMethod]
@@ -221,6 +243,25 @@ public sealed class NotificadorPagosTests : PruebaConDatosTemporales
     }
 
     // ===================== Concurrencia =====================
+
+    [TestMethod]
+    public async Task Sincronizar_RevisionesSimultaneas_GeneranUnSoloAvisoPorSocio()
+    {
+        // Arrange: equivale a la revisión automática mientras varias personas abren páginas.
+        DatosFicticios.UsuariosRegistrados(Carpeta);
+        DatosFicticios.GuardarPagos(Carpeta,
+            DatosFicticios.Pago(1, venceEnDias: 7), DatosFicticios.Pago(2, venceEnDias: 6, idUsuario: 2));
+        using var acceso = new AccesoBuddy(Carpeta);
+
+        // Act
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(i => Task.Run(() => acceso.EjecutarAsync(
+            c => { c.NotificadorPagos.SincronizarNotificaciones(i % 2 == 0 ? null : 1); }))));
+        int[] avisos = await acceso.EjecutarAsync(c => new[] { 1, 2 }.Select(id =>
+            c.Notificaciones.ObtenerNotificacionesUsuario(id, TipoNotificacion.MensualidadPorVencer).Count).ToArray());
+
+        // Assert
+        CollectionAssert.AreEqual(new[] { 1, 1 }, avisos);
+    }
 
     [TestMethod]
     public async Task RegistrarPago_OperacionesSimultaneasDelMismoPeriodo_SoloGuardaUna()

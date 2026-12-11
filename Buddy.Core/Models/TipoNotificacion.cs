@@ -27,7 +27,7 @@ namespace Buddy.Models
         /// </summary>
         PagoRegistrado,
         /// <summary>
-        /// Notificación generada cuando faltan cinco días o menos para el vencimiento de la mensualidad.
+        /// Notificación generada cuando faltan siete días o menos para el vencimiento de la mensualidad.
         /// </summary>
         MensualidadPorVencer,
         /// <summary>

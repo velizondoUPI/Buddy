@@ -38,6 +38,12 @@ namespace Buddy.Models
         /// <summary>Fecha en que se creó la cuenta.</summary>
         public DateTime FechaCreacion { get; private set; }
 
+        /// <summary>
+        /// Aumenta al cambiar la contraseña o el estado, para invalidar las sesiones anteriores.
+        /// Vale 0 en las cuentas guardadas antes de existir este dato.
+        /// </summary>
+        public int VersionSesion { get; private set; }
+
 
         /// <summary>
         /// Crea una cuenta y valida que sus datos correspondan a su rol.
@@ -52,7 +58,8 @@ namespace Buddy.Models
             string contrasenaHash,
             string contrasenaSal,
             EstadoCuenta estado,
-            DateTime fechaCreacion)
+            DateTime fechaCreacion,
+            int versionSesion = 0)
         {
             if (id <= 0)
                 throw new ArgumentException("El ID de la cuenta debe ser mayor que cero.", nameof(id));
@@ -72,6 +79,9 @@ namespace Buddy.Models
             if (!Enum.IsDefined(estado))
                 throw new ArgumentException("El estado de la cuenta no es válido.", nameof(estado));
 
+            if (versionSesion < 0)
+                throw new ArgumentException("La versión de sesión no es válida.", nameof(versionSesion));
+
             Id = id;
             Rol = rol;
             NombreUsuario = nombreUsuario?.Trim();
@@ -80,15 +90,16 @@ namespace Buddy.Models
             ContrasenaSal = contrasenaSal;
             Estado = estado;
             FechaCreacion = fechaCreacion;
+            VersionSesion = versionSesion;
         }
 
 
-        /// <summary>Devuelve una copia de la cuenta con otra contraseña.</summary>
+        /// <summary>Devuelve una copia de la cuenta con otra contraseña y la siguiente versión de sesión.</summary>
         public CuentaAcceso ConContrasena(string hash, string sal) =>
-            new(Id, Rol, NombreUsuario, IdUsuario, hash, sal, Estado, FechaCreacion);
+            new(Id, Rol, NombreUsuario, IdUsuario, hash, sal, Estado, FechaCreacion, VersionSesion + 1);
 
-        /// <summary>Devuelve una copia de la cuenta con otro estado.</summary>
+        /// <summary>Devuelve una copia de la cuenta con otro estado y la siguiente versión de sesión.</summary>
         public CuentaAcceso ConEstado(EstadoCuenta estado) =>
-            new(Id, Rol, NombreUsuario, IdUsuario, ContrasenaHash, ContrasenaSal, estado, FechaCreacion);
+            new(Id, Rol, NombreUsuario, IdUsuario, ContrasenaHash, ContrasenaSal, estado, FechaCreacion, VersionSesion + 1);
     }
 }

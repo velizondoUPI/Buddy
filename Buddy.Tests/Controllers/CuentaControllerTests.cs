@@ -10,7 +10,8 @@ namespace Buddy.Tests.Controllers;
 /// Pruebas de <see cref="CuentaController"/>: administrador inicial, inicio de sesión de los tres roles,
 /// contraseñas guardadas como hash, cuentas de socios vinculadas por ID, mantenimiento de las cuentas de
 /// socios y entrenadores reservado al administrador, activación y desactivación, conservación de los datos,
-/// protección del administrador, nombres de usuario únicos, persistencia y respaldos.
+/// invalidación de las sesiones anteriores, protección del administrador, nombres de usuario únicos,
+/// persistencia y respaldos.
 /// Se usa <see cref="ContextoBuddy"/> para probar las mismas conexiones que usa Buddy.Web.
 /// </summary>
 [TestClass]
@@ -257,8 +258,8 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.IsFalse(activaTrasDesactivar);
         Assert.IsNull(inicioTrasDesactivar);
         Assert.AreEqual(EstadoCuenta.Inactivo, estado);
-        Assert.IsTrue(contexto.Cuentas.EstaActiva(sesionAbierta));
-        Assert.IsNotNull(contexto.Cuentas.IniciarSesion("ficticia.uno", ClaveSocio));
+        Assert.IsFalse(contexto.Cuentas.EstaActiva(sesionAbierta));
+        Assert.IsTrue(contexto.Cuentas.EstaActiva(contexto.Cuentas.IniciarSesion("ficticia.uno", ClaveSocio)!));
     }
 
     // ===================== Cuentas de entrenadores =====================
@@ -330,11 +331,12 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         contexto.Cuentas.ActivarCuentaEntrenador(SesionAdministrador, 1);
         ContextoBuddy reactivado = CrearContexto();
 
-        // Assert: límite conocido, la sesión anterior vuelve a ser válida al reactivar la cuenta.
+        // Assert: la sesión anterior no recupera el acceso al reactivar la cuenta ni al reiniciar.
         Assert.IsFalse(desactivado.Cuentas.EstaActiva(sesionAbierta));
         Assert.IsNull(desactivado.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
-        Assert.IsTrue(reactivado.Cuentas.EstaActiva(sesionAbierta));
-        Assert.IsNotNull(reactivado.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena));
+        Assert.IsFalse(reactivado.Cuentas.EstaActiva(sesionAbierta));
+        Assert.IsTrue(reactivado.Cuentas.EstaActiva(
+            reactivado.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena)!));
     }
 
     [TestMethod]
@@ -395,6 +397,82 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.ThrowsExactly<InvalidOperationException>(
             () => recuperado.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1"));
         Assert.AreEqual("[ dañado", File.ReadAllText(archivo));
+    }
+
+    // ===================== Versión de sesión =====================
+
+    [TestMethod]
+    public void RestablecerContrasenas_InvalidanSoloLasSesionesDeEsaCuenta()
+    {
+        // Arrange: todos tienen una sesión abierta.
+        DatosFicticios.GuardarEntrenadores(Carpeta, DatosFicticios.EntrenadorFicticio(1), DatosFicticios.EntrenadorFicticio(2));
+        ContextoBuddy contexto = CrearContextoConCuentas();
+        contexto.Cuentas.CrearCuentaUsuario(SesionAdministrador, 2, ClaveSocio, ClaveSocio);
+        SesionIniciada socio = contexto.Cuentas.IniciarSesion("ficticia.uno", ClaveSocio)!;
+        SesionIniciada otroSocio = contexto.Cuentas.IniciarSesion("ficticio.dos", ClaveSocio)!;
+        SesionIniciada entrenador = contexto.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena)!;
+        SesionIniciada otroEntrenador = contexto.Cuentas.IniciarSesion("entrenador.2", DatosFicticios.Contrasena)!;
+
+        // Act
+        contexto.Cuentas.RestablecerContrasenaUsuario(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1");
+        bool entrenadorSigueActivo = contexto.Cuentas.EstaActiva(entrenador);
+        contexto.Cuentas.RestablecerContrasenaEntrenador(SesionAdministrador, 1, "NuevaClave1", "NuevaClave1");
+
+        // Assert: el resultado es el mismo después de reiniciar la aplicación.
+        Assert.IsTrue(entrenadorSigueActivo);
+        foreach (ContextoBuddy actual in new[] { contexto, CrearContexto() })
+        {
+            Assert.IsFalse(actual.Cuentas.EstaActiva(socio));
+            Assert.IsFalse(actual.Cuentas.EstaActiva(entrenador));
+            Assert.IsTrue(actual.Cuentas.EstaActiva(otroSocio));
+            Assert.IsTrue(actual.Cuentas.EstaActiva(otroEntrenador));
+            Assert.IsTrue(actual.Cuentas.EstaActiva(SesionAdministrador));
+            Assert.IsTrue(actual.Cuentas.EstaActiva(actual.Cuentas.IniciarSesion("ficticia.uno", "NuevaClave1")!));
+            Assert.IsTrue(actual.Cuentas.EstaActiva(actual.Cuentas.IniciarSesion("entrenador.1", "NuevaClave1")!));
+        }
+    }
+
+    [TestMethod]
+    public void CuentasGuardadasSinVersionDeSesion_SeCarganConLaVersionCeroYFuncionan()
+    {
+        // Arrange: archivos con el formato anterior, sin la propiedad VersionSesion.
+        CrearContextoConCuentas();
+        foreach (string archivo in new[] { ArchivoCuentas, Path.Combine(Carpeta, "entrenadores.json") })
+        {
+            string anterior = System.Text.RegularExpressions.Regex.Replace(
+                File.ReadAllText(archivo), @",\s*""VersionSesion"": 0", string.Empty);
+            Assert.IsFalse(anterior.Contains("VersionSesion"));
+            File.WriteAllText(archivo, anterior);
+        }
+
+        // Act
+        ContextoBuddy contexto = CrearContexto();
+        SesionIniciada socio = contexto.Cuentas.IniciarSesion("ficticia.uno", ClaveSocio)!;
+        SesionIniciada entrenador = contexto.Cuentas.IniciarSesion("entrenador.1", DatosFicticios.Contrasena)!;
+        contexto.Cuentas.DesactivarCuentaUsuario(SesionAdministrador, 1);
+
+        // Assert
+        Assert.IsFalse(contexto.Cuentas.DatosRecuperadosDelRespaldo);
+        Assert.IsFalse(contexto.Entrenadores.DatosRecuperadosDelRespaldo);
+        Assert.AreEqual("0|0", $"{socio.Version}|{entrenador.Version}");
+        Assert.IsTrue(contexto.Cuentas.EstaActiva(entrenador));
+        Assert.IsFalse(contexto.Cuentas.EstaActiva(socio));
+        StringAssert.Contains(File.ReadAllText(ArchivoCuentas), "\"VersionSesion\": 1");
+    }
+
+    [TestMethod]
+    public void CuentaAccesoYEntrenador_VersionDeSesionNegativa_LanzaArgumentException()
+    {
+        // Act
+        var cuenta = Assert.ThrowsExactly<ArgumentException>(() => new CuentaAcceso(
+            1, RolAcceso.Usuario, null, 1, "hash", "sal", EstadoCuenta.Activo, DateTime.Today, -1));
+        var entrenador = Assert.ThrowsExactly<ArgumentException>(() => new Entrenador(
+            1, "ID-1", "Ana", "Uno", null, DatosFicticios.Nacimiento, "ana@ejemplo.com", "ana.uno", "88881234", "hash", "sal",
+            TipoEntrenador.EntrenadorPersonal, EspecialidadEntrenador.EntrenamientoFuerza, null, 1,
+            Entrenador.RolEntrenador, EstadoCuenta.Activo, DateTime.Today, -1));
+
+        // Assert
+        Assert.AreEqual("versionSesion|versionSesion", $"{cuenta.ParamName}|{entrenador.ParamName}");
     }
 
     // ===================== Protección del administrador y conservación de datos =====================

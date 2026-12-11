@@ -33,10 +33,15 @@
                 <div class="col-md-6">
                     <label class="form-label" for="peso">Peso (kg)</label>
                     <InputNumber id="peso" class="form-control" step="0.1" @bind-Value="formulario.PesoKg" />
+                    <div class="form-text">En kilogramos. Mayor que 0 y hasta @Usuario.PesoMaximoKg kg.</div>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="altura">Altura (m)</label>
                     <InputNumber id="altura" class="form-control" step="0.01" @bind-Value="formulario.AlturaMetros" />
+                    <div class="form-text">
+                        En metros, no en centímetros. Entre @Usuario.AlturaMinimaMetros.ToString("0.00") y
+                        @Usuario.AlturaMaximaMetros.ToString("0.00") m; por ejemplo: @(1.75m.ToString("0.00")).
+                    </div>
                 </div>
             </div>
 

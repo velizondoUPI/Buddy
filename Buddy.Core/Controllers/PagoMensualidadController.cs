@@ -25,7 +25,7 @@ namespace Buddy.Controllers
         /// <summary>
         /// Días antes del vencimiento a partir de los cuales una mensualidad está por vencer.
         /// </summary>
-        public const int DiasAvisoVencimiento = 5;
+        public const int DiasAvisoVencimiento = 7;
 
         /// <summary>
         /// Mensaje para un historial sin ningún pago registrado.

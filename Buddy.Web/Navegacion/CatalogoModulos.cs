@@ -78,14 +78,4 @@ public static class CatalogoModulos
         Areas.Select(a => a with { Modulos = a.Modulos.Where(m => PoliticasAcceso.Permite(m.Politica, rol)).ToList() })
             .Where(a => a.Modulos.Count > 0)
             .ToList();
-
-    /// <summary>
-    /// Cantidad total de módulos.
-    /// </summary>
-    public static int TotalModulos => Areas.Sum(a => a.Modulos.Count);
-
-    /// <summary>
-    /// Cantidad de módulos ya disponibles.
-    /// </summary>
-    public static int ModulosDisponibles => Areas.Sum(a => a.Modulos.Count(m => m.Disponible));
 }

@@ -18,9 +18,9 @@ namespace Buddy.Controllers
     /// que sea un administrador activo. Ninguna permite desactivar la cuenta del administrador,
     /// para que el sistema nunca quede sin acceso administrativo.
     /// <para>
-    /// Al desactivar una cuenta, sus sesiones abiertas dejan de ser válidas. Hay dos límites conocidos:
-    /// restablecer la contraseña no cierra las sesiones abiertas, y si la cuenta se reactiva, una sesión
-    /// anterior que no se usó mientras estaba inactiva puede volver a ser válida hasta que venza.
+    /// Cada cuenta guarda una versión de sesión que aumenta al cambiar su contraseña o su estado. La sesión
+    /// recuerda la versión con la que se inició, por lo que las anteriores dejan de ser válidas y no
+    /// recuperan el acceso aunque la cuenta se reactive o la aplicación se reinicie.
     /// </para>
     /// </summary>
     public class CuentaController : ICuentasRegistradas
@@ -89,7 +89,8 @@ namespace Buddy.Controllers
 
 
         /// <summary>
-        /// Indica si la sesión sigue siendo válida: la persona existe y su cuenta está activa.
+        /// Indica si la sesión sigue siendo válida: la persona existe, su cuenta está activa y conserva la
+        /// versión de sesión con la que se inició.
         /// Se consulta en cada operación protegida y periódicamente en las sesiones abiertas.
         /// </summary>
         public bool EstaActiva(SesionIniciada sesion)
@@ -98,10 +99,12 @@ namespace Buddy.Controllers
 
             return sesion.Rol switch
             {
-                RolAcceso.Administrador => BuscarAdministrador(sesion.IdPersona)?.Estado == EstadoCuenta.Activo,
-                RolAcceso.Entrenador => ObtenerEntrenadores().ObtenerEntrenadorPorId(sesion.IdPersona)?.Estado == EstadoCuenta.Activo,
+                RolAcceso.Administrador => EsVigente(BuscarAdministrador(sesion.IdPersona), sesion),
+                RolAcceso.Entrenador => ObtenerEntrenadores().ObtenerEntrenadorPorId(sesion.IdPersona) is Entrenador entrenador &&
+                                        entrenador.Estado == EstadoCuenta.Activo &&
+                                        entrenador.VersionSesion == sesion.Version,
                 RolAcceso.Usuario => BuscarUsuario(sesion.IdPersona) != null &&
-                                     BuscarCuentaDeUsuario(sesion.IdPersona)?.Estado == EstadoCuenta.Activo,
+                                     EsVigente(BuscarCuentaDeUsuario(sesion.IdPersona), sesion),
                 _ => false
             };
         }
@@ -159,7 +162,7 @@ namespace Buddy.Controllers
 
         /// <summary>
         /// Asigna una contraseña nueva a la cuenta de un socio, por ejemplo cuando la olvidó.
-        /// No cierra las sesiones que ya estén abiertas.
+        /// Sus sesiones abiertas dejan de ser válidas.
         /// </summary>
         /// <exception cref="UnauthorizedAccessException">Quien lo solicita no es un administrador activo.</exception>
         /// <exception cref="ArgumentException">El socio no tiene cuenta o la contraseña no es válida.</exception>
@@ -199,7 +202,7 @@ namespace Buddy.Controllers
 
         /// <summary>
         /// Asigna una contraseña nueva a un entrenador, sin pedir la anterior.
-        /// No cierra las sesiones que ya estén abiertas.
+        /// Sus sesiones abiertas dejan de ser válidas.
         /// </summary>
         /// <exception cref="UnauthorizedAccessException">Quien lo solicita no es un administrador activo.</exception>
         /// <exception cref="ArgumentException">El entrenador no existe o la contraseña no es válida.</exception>
@@ -248,7 +251,7 @@ namespace Buddy.Controllers
             CuentaAcceso? cuenta = BuscarAdministrador(nombre);
 
             return cuenta != null && EsValida(cuenta, contrasena)
-                ? new SesionIniciada(cuenta.Id, RolAcceso.Administrador, cuenta.NombreUsuario!)
+                ? new SesionIniciada(cuenta.Id, RolAcceso.Administrador, cuenta.NombreUsuario!, cuenta.VersionSesion)
                 : null;
         }
 
@@ -263,7 +266,8 @@ namespace Buddy.Controllers
                 ServicioContrasenas.VerificarContrasena(contrasena, entrenador.ContrasenaHash, entrenador.ContrasenaSalt);
 
             return valido
-                ? new SesionIniciada(entrenador!.Id, RolAcceso.Entrenador, $"{entrenador.Nombre} {entrenador.PrimerApellido}")
+                ? new SesionIniciada(entrenador!.Id, RolAcceso.Entrenador,
+                    $"{entrenador.Nombre} {entrenador.PrimerApellido}", entrenador.VersionSesion)
                 : null;
         }
 
@@ -275,9 +279,13 @@ namespace Buddy.Controllers
             CuentaAcceso? cuenta = usuario == null ? null : BuscarCuentaDeUsuario(usuario.Id);
 
             return cuenta != null && EsValida(cuenta, contrasena)
-                ? new SesionIniciada(usuario!.Id, RolAcceso.Usuario, usuario.Nombre)
+                ? new SesionIniciada(usuario!.Id, RolAcceso.Usuario, usuario.Nombre, cuenta.VersionSesion)
                 : null;
         }
+
+
+        private static bool EsVigente(CuentaAcceso? cuenta, SesionIniciada sesion) =>
+            cuenta != null && cuenta.Estado == EstadoCuenta.Activo && cuenta.VersionSesion == sesion.Version;
 
 
         private static bool EsValida(CuentaAcceso cuenta, string contrasena) =>

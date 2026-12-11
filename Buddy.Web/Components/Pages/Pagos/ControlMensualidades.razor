@@ -5,8 +5,8 @@
 
 @* Control de mensualidades del administrador: registro de pagos, situación de todos los socios
    (sin pagos, al día, por vencer y atrasados) y avisos financieros.
-   Los avisos de vencimiento se generan al abrir esta página u otra consulta del sistema,
-   no mediante un proceso en segundo plano; Buddy.Core no duplica ninguno. *@
+   Los avisos de vencimiento se generan automáticamente (AvisosVencimiento) y también al abrir
+   esta página; Buddy.Core no duplica ninguno. *@
 
 <PageTitle>Control de mensualidades · Buddy</PageTitle>
 
@@ -140,8 +140,8 @@
     <div class="card-body">
         <h2 class="h5 mb-1">Avisos financieros</h2>
         <p class="form-text mt-0">
-            Pagos y vencimientos de todos los socios. Los avisos de vencimiento se generan al consultar el sistema
-            desde que faltan cinco días.
+            Pagos y vencimientos de todos los socios. Los avisos de vencimiento se generan automáticamente
+            desde que faltan @PagoMensualidadController.DiasAvisoVencimiento días.
         </p>
         @if (avisos.Count == 0)
         {

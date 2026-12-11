@@ -17,6 +17,9 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
     private const string MensajeNombreUsuarioDuplicado = "El nombre de usuario ya está registrado.";
     private const string MensajeCorreoDuplicado = "El correo electrónico ya está registrado.";
 
+    private const string MensajePeso = "El peso debe ser mayor que 0 y menor o igual a 700 kilogramos.";
+    private const string MensajeAltura = "La altura debe estar entre 1,00 y 2,50 metros. Por ejemplo: 1,75.";
+
     private string ArchivoUsuarios => Path.Combine(Carpeta, "usuarios.json");
 
     private UsuarioController CrearControlador() => new(new UsuarioRepository(Carpeta));
@@ -266,23 +269,69 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
     }
 
     [TestMethod]
-    [DataRow(0.0, 1.65, "pesoKg")]
-    [DataRow(-1.0, 1.65, "pesoKg")]
-    [DataRow(60.0, 0.0, "alturaMetros")]
-    [DataRow(60.0, -1.65, "alturaMetros")]
-    public void RegistrarUsuario_PesoOAlturaNoPositivos_LanzaArgumentOutOfRangeException(
-        double pesoKg, double alturaMetros, string parametro)
+    [DataRow(0.0, 1.65, MensajePeso)]
+    [DataRow(-1.0, 1.65, MensajePeso)]
+    [DataRow(700.01, 1.65, MensajePeso)]
+    [DataRow(60.0, 0.0, MensajeAltura)]
+    [DataRow(60.0, -1.65, MensajeAltura)]
+    [DataRow(60.0, 0.99, MensajeAltura)]
+    [DataRow(60.0, 2.51, MensajeAltura)]
+    [DataRow(60.0, 175.0, MensajeAltura)]
+    public void RegistrarUsuario_PesoOAlturaFueraDeLosLimites_LanzaExcepcion(
+        double pesoKg, double alturaMetros, string mensaje)
     {
         // Arrange
         var controlador = CrearControlador();
 
         // Act
-        var error = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => DatosFicticios.RegistrarUsuario(
+        var error = Assert.ThrowsExactly<ArgumentException>(() => DatosFicticios.RegistrarUsuario(
             controlador, pesoKg: (decimal)pesoKg, alturaMetros: (decimal)alturaMetros));
 
         // Assert
-        Assert.AreEqual(parametro, error.ParamName);
+        Assert.AreEqual(mensaje, error.Message);
         Assert.AreEqual(0, controlador.ObtenerUsuarios().Count);
+    }
+
+    [TestMethod]
+    [DataRow(0.01, 1.00)]
+    [DataRow(700.0, 2.50)]
+    public void RegistrarYActualizarUsuario_PesoYAlturaEnLosLimites_SeAceptan(double pesoKg, double alturaMetros)
+    {
+        // Arrange
+        var controlador = CrearControlador();
+
+        // Act
+        Usuario registrado = DatosFicticios.RegistrarUsuario(
+            controlador, pesoKg: (decimal)pesoKg, alturaMetros: (decimal)alturaMetros);
+        DatosFicticios.ActualizarUsuario(controlador, 1, pesoKg: (decimal)pesoKg, alturaMetros: (decimal)alturaMetros);
+
+        // Assert
+        Assert.AreEqual((decimal)alturaMetros, registrado.AlturaMetros);
+        Assert.AreEqual((decimal)pesoKg, controlador.ObtenerUsuarios().Single().PesoKg);
+    }
+
+    [TestMethod]
+    public void UsuarioGuardadoConAlturaFueraDeLosLimites_SeCargaYPuedeCorregirse()
+    {
+        // Arrange: un dato histórico de 175 metros, anterior a la validación.
+        new UsuarioRepository(Carpeta).GuardarUsuarios(
+        [
+            new Usuario(1, "Persona Ficticia", "ficticia.uno", DatosFicticios.Nacimiento, 60m, 175m, "uno@ejemplo.com"),
+            new Usuario(2, "Otra Persona", "ficticio.dos", DatosFicticios.Nacimiento, 70m, 1.70m, "dos@ejemplo.com")
+        ]);
+
+        // Act
+        var controlador = CrearControlador();
+        decimal alturaCargada = controlador.ObtenerUsuarios()[0].AlturaMetros;
+        var error = Assert.ThrowsExactly<ArgumentException>(
+            () => DatosFicticios.ActualizarUsuario(controlador, 1, alturaMetros: 175m));
+        DatosFicticios.ActualizarUsuario(controlador, 1, alturaMetros: 1.75m);
+
+        // Assert
+        Assert.AreEqual(175m, alturaCargada);
+        Assert.AreEqual(MensajeAltura, error.Message);
+        CollectionAssert.AreEqual(new[] { 1.75m, 1.70m },
+            CrearControlador().ObtenerUsuarios().Select(u => u.AlturaMetros).ToArray());
     }
 
     [TestMethod]
@@ -622,18 +671,25 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
     }
 
     [TestMethod]
-    public void ActualizarUsuario_DatoPersonalInvalido_LanzaExcepcionYConservaLosDatos()
+    [DataRow(0.0, 1.65, MensajePeso)]
+    [DataRow(700.01, 1.65, MensajePeso)]
+    [DataRow(60.0, 0.99, MensajeAltura)]
+    [DataRow(60.0, 175.0, MensajeAltura)]
+    public void ActualizarUsuario_PesoOAlturaFueraDeLosLimites_LanzaExcepcionYConservaLosDatos(
+        double pesoKg, double alturaMetros, string mensaje)
     {
         // Arrange
         var controlador = CrearControlador();
         DatosFicticios.RegistrarUsuario(controlador);
 
         // Act
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
-            () => DatosFicticios.ActualizarUsuario(controlador, 1, pesoKg: 0m));
+        var error = Assert.ThrowsExactly<ArgumentException>(() => DatosFicticios.ActualizarUsuario(
+            controlador, 1, pesoKg: (decimal)pesoKg, alturaMetros: (decimal)alturaMetros));
 
         // Assert
+        Assert.AreEqual(mensaje, error.Message);
         Assert.AreEqual(60m, controlador.ObtenerUsuarios().Single().PesoKg);
+        Assert.AreEqual(1.65m, controlador.ObtenerUsuarios().Single().AlturaMetros);
     }
 
     [TestMethod]
