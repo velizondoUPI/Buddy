@@ -42,6 +42,7 @@ namespace Buddy.Servicios
             typeof(EstadisticasProgresoController),
             typeof(CuentaController),
             typeof(PagoMensualidadController),
+            typeof(CatalogoEjerciciosController),
             typeof(ControlAccesoDatos),
             typeof(NotificadorLogros),
             typeof(NotificadorMediciones),
@@ -66,6 +67,7 @@ namespace Buddy.Servicios
         private readonly EstadisticasProgresoController estadisticas;
         private readonly CuentaController cuentas;
         private readonly PagoMensualidadController pagos;
+        private readonly CatalogoEjerciciosController catalogoEjercicios;
         private readonly ControlAccesoDatos controlAcceso;
         private readonly NotificadorLogros notificadorLogros;
         private readonly NotificadorMediciones notificadorMediciones;
@@ -117,6 +119,7 @@ namespace Buddy.Servicios
             estadisticas = new EstadisticasProgresoController(mediciones);
             controlAcceso = new ControlAccesoDatos(cuentas, asignaciones);
             pagos = new PagoMensualidadController(new PagoMensualidadRepository(carpetaDatos), buscarUsuario);
+            catalogoEjercicios = new CatalogoEjerciciosController(new EjercicioCatalogoRepository(carpetaDatos));
 
             notificadorLogros = new NotificadorLogros(metas, insignias, notificaciones);
             notificadorMediciones = new NotificadorMediciones(notificaciones, mediciones);
@@ -173,6 +176,9 @@ namespace Buddy.Servicios
         /// <summary>Pagos de mensualidades, facturas y situación de los socios.</summary>
         public PagoMensualidadController Pagos => Verificar(pagos);
 
+        /// <summary>Catálogo de ejercicios que se seleccionan en las rutinas.</summary>
+        public CatalogoEjerciciosController CatalogoEjercicios => Verificar(catalogoEjercicios);
+
         /// <summary>Actualiza metas y genera las insignias y notificaciones de logros.</summary>
         public NotificadorLogros NotificadorLogros => Verificar(notificadorLogros);
 
@@ -208,7 +214,8 @@ namespace Buddy.Servicios
                 ("Mediciones", mediciones.DatosRecuperadosDelRespaldo),
                 ("Cargas de entrenamiento", registrosPeso.DatosRecuperadosDelRespaldo),
                 ("Cuentas de acceso", cuentas.DatosRecuperadosDelRespaldo),
-                ("Mensualidades", pagos.DatosRecuperadosDelRespaldo)
+                ("Mensualidades", pagos.DatosRecuperadosDelRespaldo),
+                ("Catálogo de ejercicios", catalogoEjercicios.DatosRecuperadosDelRespaldo)
             };
 
             return modulos.Where(m => m.Recuperado).Select(m => m.Nombre).ToList().AsReadOnly();

@@ -73,6 +73,13 @@ public static class TextosBuddy
         _ => dificultad.ToString()
     };
 
+    public static string Texto(EstadoEjercicio estado) => estado switch
+    {
+        EstadoEjercicio.Activo => "Activo",
+        EstadoEjercicio.Inactivo => "Inactivo",
+        _ => estado.ToString()
+    };
+
     public static string Texto(EstadoRutina estado) => estado switch
     {
         EstadoRutina.Activa => "Activa",

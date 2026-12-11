@@ -47,6 +47,7 @@ public static class CatalogoModulos
         ]),
         new("Entrenamiento",
         [
+            new("Catálogo de ejercicios", "Ejercicios que se pueden elegir en las rutinas.", "entrenamiento/ejercicios", PoliticasAcceso.GestionGimnasio, Disponible: true),
             new("Rutinas", "Creación y modificación de rutinas de ejercicio.", "entrenamiento/rutinas", PoliticasAcceso.Entrenamiento, Disponible: true),
             new("Asignación de rutinas", "Rutinas asignadas a cada socio y su vigencia.", "entrenamiento/asignaciones", PoliticasAcceso.Entrenamiento, Disponible: true),
             new("Cargas de entrenamiento", "Peso, series y repeticiones por ejercicio.", "entrenamiento/cargas", PoliticasAcceso.Seguimiento, Disponible: true),

@@ -4,7 +4,9 @@
 @inherits PaginaBuddy
 
 @* Creación y modificación de rutinas con sus ejercicios.
-   Al modificar, cada ejercicio existente conserva su identificador, para no separar su historial de cargas. *@
+   Los ejercicios se eligen del catálogo. Al modificar, cada ejercicio existente conserva su identificador, para no
+   separar su historial de cargas, aunque esté inactivo o sea anterior al catálogo; si se sustituye por otro, Buddy.Core
+   le asigna uno nuevo. La selección se comprueba contra la rutina almacenada dentro de la operación de guardado. *@
 
 <PageTitle>@Titulo · Buddy</PageTitle>
 
@@ -99,7 +101,7 @@
                 {
                     int indice = i;
                     FilaEjercicio ejercicio = formulario.Ejercicios[i];
-                    <div class="border rounded p-3 mb-3 @(indice == filaConError ? "border-danger border-2" : "")">
+                    <div @key="ejercicio" class="border rounded p-3 mb-3 @(indice == filaConError ? "border-danger border-2" : "")">
                         <div class="row g-2">
                             <div class="col-md-2">
                                 <label class="form-label" for="ej-dia-@indice">Día</label>
@@ -117,7 +119,17 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label" for="ej-nombre-@indice">Ejercicio</label>
-                                <input id="ej-nombre-@indice" class="form-control" @bind="ejercicio.Nombre" />
+                                <select id="ej-nombre-@indice" class="form-select" @bind="ejercicio.Nombre" @bind:after="() => SugerirDescripcion(ejercicio)">
+                                    <option value="">Seleccione un ejercicio</option>
+                                    @if (ejercicio.Original is EjercicioRutina original)
+                                    {
+                                        <option value="@original.Nombre">@original.Nombre (actual)</option>
+                                    }
+                                    @foreach (EjercicioCatalogo opcion in OpcionesPara(ejercicio))
+                                    {
+                                        <option value="@opcion.Nombre">@opcion.Nombre</option>
+                                    }
+                                </select>
                             </div>
                             <div class="col-md-5">
                                 <label class="form-label" for="ej-descripcion-@indice">Descripción o indicación de ejecución</label>
@@ -166,10 +178,11 @@
     [Parameter]
     public int? IdRutina { get; set; }
 
-    /// <summary>Ejercicio tal como se edita en pantalla. Id es null para los ejercicios nuevos.</summary>
+    /// <summary>Ejercicio tal como se edita en pantalla. Id y Original son null para los ejercicios nuevos.</summary>
     private sealed class FilaEjercicio
     {
         public int? Id { get; set; }
+        public EjercicioRutina? Original { get; init; }
         public DiaSemana? Dia { get; set; }
         public int? Orden { get; set; }
         public string? Nombre { get; set; }
@@ -196,6 +209,7 @@
     // Es null mientras se carga, o si la rutina no existe o pertenece a otro entrenador.
     private FormularioRutina? formulario;
     private int? filaConError;
+    private List<EjercicioCatalogo> catalogo = [];
 
     // Aviso de Buddy.Core sobre las asignaciones afectadas y el aviso que la persona ya aceptó.
     private string? advertencia;
@@ -205,6 +219,7 @@
 
     protected override async Task CargarAsync()
     {
+        await CargarCatalogoAsync();
         if (IdRutina == null)
         {
             formulario = new FormularioRutina();
@@ -225,6 +240,20 @@
             formulario = CrearFormulario(rutina);
     }
 
+    // Solo se ofrecen los ejercicios activos del catálogo.
+    private async Task CargarCatalogoAsync() =>
+        catalogo = await ConsultarAsync(c => c.CatalogoEjercicios.ObtenerEjercicios(EstadoEjercicio.Activo)) ?? [];
+
+    // El ejercicio que ya tenía la fila se muestra aparte como "(actual)" y no se repite.
+    private IEnumerable<EjercicioCatalogo> OpcionesPara(FilaEjercicio fila) =>
+        catalogo.Where(e => fila.Original == null || !CatalogoEjerciciosController.SonEquivalentes(e.Nombre, fila.Original.Nombre));
+
+    // Al elegir un ejercicio se sugiere su descripción, que se puede ajustar; al volver al actual se recupera la suya.
+    private void SugerirDescripcion(FilaEjercicio fila) =>
+        fila.Descripcion = fila.Original != null && fila.Nombre == fila.Original.Nombre
+            ? fila.Original.Descripcion
+            : catalogo.FirstOrDefault(e => e.Nombre == fila.Nombre)?.Descripcion;
+
     // Los ejercicios existentes se copian con su identificador para que Buddy.Core los conserve.
     private static FormularioRutina CrearFormulario(Rutina rutina) => new()
     {
@@ -238,6 +267,7 @@
         Ejercicios = rutina.Ejercicios.Select(e => new FilaEjercicio
         {
             Id = e.Id,
+            Original = e,
             Dia = e.Dia,
             Orden = e.Orden,
             Nombre = e.Nombre,
@@ -301,7 +331,7 @@
                 if (idRutina == null)
                 {
                     guardada = c.Rutinas.CrearRutina(responsable, f.Nombre ?? "", f.Objetivo, f.Dificultad,
-                        f.Descripcion ?? "", f.DuracionMinutos ?? 0, dias, ejercicios);
+                        f.Descripcion ?? "", f.DuracionMinutos ?? 0, dias, c.CatalogoEjercicios.PrepararSeleccion(ejercicios, null));
                     return;
                 }
 
@@ -309,6 +339,7 @@
                     ?? throw new ArgumentException("La rutina seleccionada no existe.");
                 PermisosEntrenamiento.VerificarEdicionRutina(sesion, actual);
 
+                List<DatosEjercicio> seleccion = c.CatalogoEjercicios.PrepararSeleccion(ejercicios, actual);
                 string? aviso = c.Rutinas.ObtenerAdvertenciaModificacion(idRutina.Value, dias);
                 if (aviso != null && aviso != aceptada)
                 {
@@ -317,7 +348,7 @@
                 }
 
                 guardada = c.Rutinas.ModificarRutina(idRutina.Value, responsable, f.Nombre ?? "", f.Objetivo,
-                    f.Dificultad, f.Descripcion ?? "", f.DuracionMinutos ?? 0, dias, ejercicios);
+                    f.Dificultad, f.Descripcion ?? "", f.DuracionMinutos ?? 0, dias, seleccion);
             }
             catch (ValidacionEjercicioException ex)
             {
@@ -328,6 +359,8 @@
 
         filaConError = indiceConError;
         advertencia = nuevaAdvertencia;
+        // El catálogo pudo cambiar mientras se llenaba el formulario.
+        await CargarCatalogoAsync();
 
         if (guardada == null)
             return;

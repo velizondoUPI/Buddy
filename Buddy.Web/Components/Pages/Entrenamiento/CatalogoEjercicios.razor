@@ -1,0 +1,192 @@
+﻿@page "/entrenamiento/ejercicios"
+@attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
+@inherits PaginaBuddy
+
+@* Catálogo de ejercicios, administrado solo por el administrador. Los entrenadores eligen de él al crear o modificar rutinas.
+   Los ejercicios no se eliminan: al desactivarlos dejan de ofrecerse, pero las rutinas que los tenían no cambian. *@
+
+<PageTitle>Catálogo de ejercicios · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Catálogo de ejercicios</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (datosDeRespaldo)
+{
+    <div class="alert alert-warning" role="status">
+        El catálogo se recuperó desde una copia de respaldo: se puede consultar, pero no modificar.
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h2 class="h5 mb-3">@(idEditado == null ? "Registrar ejercicio" : "Editar ejercicio")</h2>
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label" for="nombre">Nombre</label>
+                <input id="nombre" class="form-control" maxlength="@EjercicioCatalogo.LongitudMaximaNombre" @bind="nombre" />
+            </div>
+            <div class="col-md-8">
+                <label class="form-label" for="descripcion">Descripción o indicación de ejecución</label>
+                <input id="descripcion" class="form-control" maxlength="@EjercicioCatalogo.LongitudMaximaDescripcion" @bind="descripcion" />
+            </div>
+        </div>
+        @if (idEditado != null)
+        {
+            <p class="form-text mb-0">Los cambios se aplican a las próximas selecciones; las rutinas ya creadas conservan el nombre y la descripción que tenían.</p>
+        }
+        <div class="mt-3 d-flex gap-2">
+            @* Se desactiva mientras se guarda para no repetir la operación. *@
+            <button type="button" class="btn btn-primary" disabled="@procesando" @onclick="GuardarAsync">@(idEditado == null ? "Registrar ejercicio" : "Guardar cambios")</button>
+            @if (idEditado != null)
+            {
+                <button type="button" class="btn btn-outline-secondary" @onclick="LimpiarFormulario">Cancelar</button>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <h2 class="h5 mb-0">Ejercicios</h2>
+            <div class="ms-auto">
+                <select id="estado" class="form-select form-select-sm" aria-label="Filtrar por estado" @bind="filtroEstado">
+                    <option value="">Todos los estados (@ejercicios.Count)</option>
+                    @foreach (EstadoEjercicio estado in Enum.GetValues<EstadoEjercicio>())
+                    {
+                        <option value="@estado">@TextosBuddy.Texto(estado) (@ejercicios.Count(e => e.Estado == estado))</option>
+                    }
+                </select>
+            </div>
+        </div>
+        @if (!EjerciciosFiltrados.Any())
+        {
+            <p class="mb-0 text-body-secondary">No hay ejercicios que mostrar.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table id="tablaEjercicios" class="table table-sm table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Descripción</th>
+                            <th>Estado</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (EjercicioCatalogo ejercicio in EjerciciosFiltrados)
+                        {
+                            <tr id="ejercicio-@ejercicio.Id" @key="ejercicio.Id" class="@(ejercicio.Id == idEditado ? "table-active" : null)">
+                                <td class="fw-medium">@ejercicio.Nombre</td>
+                                <td class="small text-body-secondary">@ejercicio.Descripcion</td>
+                                <td>
+                                    <span class="badge @(ejercicio.Estado == EstadoEjercicio.Activo ? "text-bg-success" : "text-bg-secondary")">@TextosBuddy.Texto(ejercicio.Estado)</span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@(procesando || datosDeRespaldo)"
+                                            @onclick="() => Editar(ejercicio)">Editar</button>
+                                    <button type="button" class="btn btn-sm @(ejercicio.Estado == EstadoEjercicio.Activo ? "btn-outline-danger" : "btn-outline-success")"
+                                            disabled="@(procesando || datosDeRespaldo)" @onclick="() => CambiarEstadoAsync(ejercicio)">
+                                        @(ejercicio.Estado == EstadoEjercicio.Activo ? "Desactivar" : "Reactivar")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.GestionGimnasio;
+
+    private sealed record ResultadoCatalogo(List<EjercicioCatalogo> Ejercicios, bool DatosDeRespaldo);
+
+    private List<EjercicioCatalogo> ejercicios = [];
+    private EstadoEjercicio? filtroEstado;
+    private bool datosDeRespaldo;
+    private bool procesando;
+
+    // Es null cuando el formulario registra un ejercicio nuevo.
+    private int? idEditado;
+    private string? nombre;
+    private string? descripcion;
+
+    private IEnumerable<EjercicioCatalogo> EjerciciosFiltrados =>
+        ejercicios.Where(e => filtroEstado == null || e.Estado == filtroEstado);
+
+    protected override async Task CargarAsync()
+    {
+        ResultadoCatalogo? resultado = await ConsultarAsync(c =>
+            new ResultadoCatalogo(c.CatalogoEjercicios.ObtenerEjercicios(), c.CatalogoEjercicios.DatosRecuperadosDelRespaldo));
+        if (resultado == null)
+            return;
+        ejercicios = resultado.Ejercicios;
+        datosDeRespaldo = resultado.DatosDeRespaldo;
+    }
+
+    private void Editar(EjercicioCatalogo ejercicio)
+    {
+        LimpiarMensajes();
+        idEditado = ejercicio.Id;
+        nombre = ejercicio.Nombre;
+        descripcion = ejercicio.Descripcion;
+    }
+
+    private void LimpiarFormulario()
+    {
+        idEditado = null;
+        nombre = null;
+        descripcion = null;
+    }
+
+    private async Task GuardarAsync()
+    {
+        // Después de guardar, el segundo clic de un doble clic llega con el formulario vacío: se conserva el mensaje de éxito.
+        if (MensajeExito != null && nombre == null && descripcion == null)
+            return;
+        SesionIniciada sesion = Sesion;
+        int? id = idEditado;
+        string nombreNuevo = nombre ?? "";
+        string descripcionNueva = descripcion ?? "";
+        bool guardado = id == null
+            ? await EscribirAsync(c => c.CatalogoEjercicios.Registrar(sesion, nombreNuevo, descripcionNueva), "Ejercicio registrado correctamente.")
+            : await EscribirAsync(c => c.CatalogoEjercicios.Editar(sesion, id.Value, nombreNuevo, descripcionNueva), "Ejercicio actualizado correctamente.");
+        if (guardado)
+            LimpiarFormulario();
+    }
+
+    private async Task CambiarEstadoAsync(EjercicioCatalogo ejercicio)
+    {
+        SesionIniciada sesion = Sesion;
+        if (ejercicio.Estado == EstadoEjercicio.Activo)
+            await EscribirAsync(c => c.CatalogoEjercicios.Desactivar(sesion, ejercicio.Id),
+                $"\"{ejercicio.Nombre}\" se desactivó. Las rutinas que lo incluyen no cambian.");
+        else
+            await EscribirAsync(c => c.CatalogoEjercicios.Reactivar(sesion, ejercicio.Id),
+                $"\"{ejercicio.Nombre}\" vuelve a estar disponible para las rutinas.");
+    }
+
+    // Ejecuta el cambio con los botones desactivados y actualiza la lista. Un segundo clic se ignora.
+    private async Task<bool> EscribirAsync(Action<ContextoBuddy> operacion, string mensajeExito)
+    {
+        if (procesando)
+            return false;
+        procesando = true;
+        try
+        {
+            bool completada = await EjecutarAsync(operacion, mensajeExito);
+            await CargarAsync();
+            return completada;
+        }
+        finally
+        {
+            procesando = false;
+        }
+    }
+}
