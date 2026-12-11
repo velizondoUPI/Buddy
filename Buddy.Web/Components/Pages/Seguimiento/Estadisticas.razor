@@ -1,0 +1,271 @@
+﻿@page "/seguimiento/estadisticas"
+@attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
+@inherits PaginaBuddy
+
+@* Estadísticas de progreso físico de un socio, calculadas por EstadisticasProgresoController a partir de sus
+   mediciones: resumen del período, los nueve indicadores y el gráfico de evolución de uno de ellos.
+   El socio consulta solo las suyas; el entrenador, las de sus socios; el administrador, las de cualquier socio.
+   El acceso se comprueba en cada consulta con ControlAccesoDatos. Las diferencias se muestran sin interpretarlas. *@
+
+<PageTitle>Estadísticas de progreso · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Estadísticas de progreso</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            @if (Sesion.Rol != RolAcceso.Usuario)
+            {
+                <div class="col-md-4">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="BuscarConFiltrosAsync" />
+                </div>
+            }
+            <div class="col-md-2">
+                <label class="form-label" for="desde">Desde</label>
+                <input id="desde" type="date" class="form-control" @bind="filtroDesde" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="hasta">Hasta</label>
+                <input id="hasta" type="date" class="form-control" @bind="filtroHasta" />
+            </div>
+            <div class="col-md-2">
+                <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarConFiltrosAsync">Buscar</button>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center mt-3">
+            <span class="text-body-secondary small">Períodos rápidos:</span>
+            <button type="button" id="ultimoMes" class="btn btn-sm btn-outline-secondary" @onclick="() => ElegirPeriodoAsync(1)">Último mes</button>
+            <button type="button" id="ultimosTresMeses" class="btn btn-sm btn-outline-secondary" @onclick="() => ElegirPeriodoAsync(3)">Últimos 3 meses</button>
+            <button type="button" id="todo" class="btn btn-sm btn-outline-secondary" @onclick="() => ElegirPeriodoAsync(null)">Todo</button>
+        </div>
+    </div>
+</div>
+
+@if (resultado?.DatosDeRespaldo == true)
+{
+    <div class="alert alert-warning" role="status">@EstadisticasProgresoController.MensajeDatosDeRespaldo</div>
+}
+
+@if (idSocio == null)
+{
+    <p class="text-body-secondary">Seleccione un socio para consultar sus estadísticas.</p>
+}
+else if (resultado == null)
+{
+    @* La consulta no se completó; el motivo se muestra en el mensaje de error. *@
+}
+else if (resultado.Resumen.CantidadMediciones == 0)
+{
+    <p class="text-body-secondary">
+        @(resultado.HayMediciones ? MedicionController.MensajeSinCoincidencias : MedicionController.MensajeSinMediciones)
+    </p>
+}
+else
+{
+    ResumenProgreso resumen = resultado.Resumen;
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-body-secondary small">Mediciones en el período</div>
+                    <div class="fs-4 fw-semibold" id="cantidadMediciones">@resumen.CantidadMediciones</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-body-secondary small">Primera medición</div>
+                    <div class="fs-4 fw-semibold">@TextosBuddy.FechaHora(resumen.FechaPrimeraMedicion!.Value)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-body-secondary small">Última medición</div>
+                    <div class="fs-4 fw-semibold">@TextosBuddy.FechaHora(resumen.FechaUltimaMedicion!.Value)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Indicadores</h2>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0" id="tablaIndicadores">
+                    <thead>
+                        <tr>
+                            <th>Indicador</th>
+                            <th class="text-end">Valor inicial</th>
+                            <th class="text-end">Valor final</th>
+                            <th class="text-end">Diferencia</th>
+                            <th class="text-end">Valores</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (EstadisticaIndicador indicador in resumen.Indicadores)
+                        {
+                            <tr>
+                                <td>@EstadisticasProgresoController.NombreIndicador(indicador.Tipo)</td>
+                                @if (indicador.CantidadValores == 0)
+                                {
+                                    <td colspan="3" class="text-end text-body-secondary">Sin valores en el período</td>
+                                }
+                                else
+                                {
+                                    <td class="text-end">
+                                        @TextosBuddy.Medida(indicador.ValorInicial, indicador.Unidad)
+                                        <div class="small text-body-secondary">@TextosBuddy.FechaHora(indicador.FechaInicial!.Value)</div>
+                                    </td>
+                                    <td class="text-end">
+                                        @TextosBuddy.Medida(indicador.ValorFinal, indicador.Unidad)
+                                        <div class="small text-body-secondary">@TextosBuddy.FechaHora(indicador.FechaFinal!.Value)</div>
+                                    </td>
+                                    <td class="text-end">
+                                        @TextosBuddy.Diferencia(indicador.Diferencia, indicador.UnidadDiferencia)
+                                        @if (indicador.Diferencia == null)
+                                        {
+                                            <div class="small text-body-secondary">@EstadisticasProgresoController.MensajeDatosInsuficientes</div>
+                                        }
+                                    </td>
+                                }
+                                <td class="text-end">@indicador.CantidadValores</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="form-text mb-0 mt-2">
+                La diferencia es el valor final menos el valor inicial de cada indicador dentro del período. Solo indica
+                el cambio registrado: no se interpreta como mejora o empeoramiento ni constituye una valoración médica.
+                Cada indicador usa únicamente las mediciones en las que se registró.
+            </p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-md-6">
+                    <h2 class="h5 mb-0">Evolución</h2>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="indicador">Indicador</label>
+                    <select id="indicador" class="form-select" @bind="indicadorGrafico" @bind:after="BuscarAsync">
+                        @foreach (TipoIndicadorFisico tipo in Enum.GetValues<TipoIndicadorFisico>())
+                        {
+                            <option value="@tipo">@EstadisticasProgresoController.NombreIndicador(tipo)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <GraficoEvolucion Puntos="resultado.Evolucion" Indicador="@NombreGrafico" Unidad="@UnidadGrafico" />
+
+            @if (resultado.Evolucion.Count > 0)
+            {
+                <div class="table-responsive mt-3">
+                    <table class="table table-sm align-middle mb-0" id="tablaEvolucion">
+                        <thead>
+                            <tr>
+                                <th>Fecha de la medición</th>
+                                <th class="text-end">@NombreGrafico (@UnidadGrafico)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (PuntoEvolucion punto in resultado.Evolucion)
+                            {
+                                <tr>
+                                    <td>@TextosBuddy.FechaHora(punto.FechaMedicion)</td>
+                                    <td class="text-end">
+                                        @if (punto.Valor == null)
+                                        {
+                                            <span class="text-body-secondary">No se registró en esta medición</span>
+                                        }
+                                        else
+                                        {
+                                            @TextosBuddy.Medida(punto.Valor)
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private sealed record ResultadoEstadisticas(
+        ResumenProgreso Resumen, List<PuntoEvolucion> Evolucion, bool HayMediciones, bool DatosDeRespaldo);
+
+    private int? idSocio;
+    private DateTime? filtroDesde;
+    private DateTime? filtroHasta;
+    private TipoIndicadorFisico indicadorGrafico = TipoIndicadorFisico.Peso;
+
+    private ResultadoEstadisticas? resultado;
+
+    private string NombreGrafico => EstadisticasProgresoController.NombreIndicador(indicadorGrafico);
+
+    // La unidad del indicador la define Buddy.Core en cada estadística.
+    private string UnidadGrafico =>
+        resultado?.Resumen.Indicadores.First(i => i.Tipo == indicadorGrafico).Unidad ?? string.Empty;
+
+    protected override Task CargarAsync()
+    {
+        // El socio siempre consulta sus propias estadísticas.
+        if (Sesion.Rol == RolAcceso.Usuario)
+            idSocio = Sesion.IdPersona;
+
+        return BuscarAsync();
+    }
+
+    // Períodos rápidos: los últimos meses hasta hoy, o todas las mediciones (sin límites).
+    private Task ElegirPeriodoAsync(int? meses)
+    {
+        filtroHasta = meses == null ? null : DateTime.Today;
+        filtroDesde = meses == null ? null : DateTime.Today.AddMonths(-meses.Value);
+        return BuscarConFiltrosAsync();
+    }
+
+    private Task BuscarConFiltrosAsync()
+    {
+        LimpiarMensajes();
+        return BuscarAsync();
+    }
+
+    // Una sola operación calcula el resumen, los indicadores y la evolución del indicador elegido,
+    // para que todo corresponda a los mismos datos.
+    private async Task BuscarAsync()
+    {
+        resultado = null;
+
+        if (idSocio is not int socio)
+            return;
+
+        DateTime? desde = filtroDesde;
+        DateTime? hasta = filtroHasta;
+        TipoIndicadorFisico indicador = indicadorGrafico;
+        SesionIniciada sesion = Sesion;
+
+        resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return new ResultadoEstadisticas(
+                c.Estadisticas.ObtenerEstadisticas(socio, desde, hasta),
+                c.Estadisticas.ObtenerEvolucion(socio, indicador, desde, hasta),
+                c.Mediciones.HayMediciones(socio),
+                c.Estadisticas.DatosRecuperadosDelRespaldo);
+        });
+    }
+}

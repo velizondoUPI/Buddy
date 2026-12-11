@@ -37,7 +37,7 @@ public static class CatalogoModulos
         [
             new("Usuarios", "Registro y actualización de los socios del gimnasio.", "socios/usuarios", PoliticasAcceso.GestionGimnasio, Disponible: true),
             new("Visitas", "Control de entradas y salidas del gimnasio.", "socios/visitas", PoliticasAcceso.GestionGimnasio, Disponible: true),
-            new("Mediciones físicas", "Peso, estatura, perímetros y porcentaje de grasa.", "socios/mediciones", PoliticasAcceso.Seguimiento),
+            new("Mediciones físicas", "Peso, estatura, perímetros y porcentaje de grasa.", "socios/mediciones", PoliticasAcceso.Seguimiento, Disponible: true),
             new("Metas personales", "Objetivos de cada socio y su avance.", "socios/metas", PoliticasAcceso.Seguimiento)
         ]),
         new("Equipo y clases",
@@ -54,7 +54,7 @@ public static class CatalogoModulos
         ]),
         new("Seguimiento",
         [
-            new("Estadísticas de progreso", "Evolución de las mediciones físicas.", "seguimiento/estadisticas", PoliticasAcceso.Seguimiento),
+            new("Estadísticas de progreso", "Evolución de las mediciones físicas.", "seguimiento/estadisticas", PoliticasAcceso.Seguimiento, Disponible: true),
             new("Insignias", "Logros obtenidos al cumplir metas.", "seguimiento/insignias", PoliticasAcceso.Seguimiento),
             new("Notificaciones", "Avisos generados para cada socio.", "seguimiento/notificaciones", PoliticasAcceso.Seguimiento)
         ])

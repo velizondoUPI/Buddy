@@ -1,0 +1,324 @@
+﻿@page "/socios/mediciones"
+@attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
+@inherits PaginaBuddy
+
+@* Registro y consulta de las mediciones físicas de los socios.
+   - Administrador: registra y consulta las de cualquier socio.
+   - Entrenador: registra y consulta solo las de sus socios (ControlAccesoDatos).
+   - Socio: solo consulta las suyas.
+   Los permisos se comprueban dentro de cada operación. El registro usa NotificadorMediciones,
+   que guarda la medición y genera la notificación del socio. *@
+
+<PageTitle>Mediciones físicas · Buddy</PageTitle>
+
+<h1 class="h3 mb-3">Mediciones físicas</h1>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (datosDeRespaldo)
+{
+    <div class="alert alert-warning" role="status">
+        Las mediciones se recuperaron desde una copia de respaldo: se pueden consultar, pero no registrar nuevas.
+    </div>
+}
+
+@if (Sesion.Rol != RolAcceso.Usuario)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-5">
+                    <SelectorSocio Id="socio" @bind-IdUsuario="idSocio" @bind-IdUsuario:after="CargarSocioAsync" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (idSocio != null)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Registrar medición</h2>
+
+                <EditForm Model="formulario" OnSubmit="RegistrarAsync">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label" for="fecha">Fecha y hora de la medición *</label>
+                            <InputDate id="fecha" Type="InputDateType.DateTimeLocal" class="form-control"
+                                       @bind-Value="formulario.Fecha" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="peso">Peso (kg) *</label>
+                            <InputNumber id="peso" class="form-control" @bind-Value="formulario.PesoKg" />
+                            <div class="form-text">Mayor que 0 y hasta @MedicionFisica.PesoMaximoKg kg.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="estatura">Estatura (cm) *</label>
+                            <InputNumber id="estatura" class="form-control" @bind-Value="formulario.EstaturaCm" />
+                            <div class="form-text">Mayor que 0 y hasta @MedicionFisica.EstaturaMaximaCm cm.</div>
+                        </div>
+                    </div>
+
+                    <h3 class="h6 mt-4 mb-1">Medidas opcionales</h3>
+                    <p class="form-text mt-0">
+                        Perímetros mayores que 0 y hasta @MedicionFisica.PerimetroMaximoCm cm; grasa corporal mayor que 0 y
+                        menor que @MedicionFisica.LimitePorcentajeGrasa %. Brazo y muslo deben medirse siempre del mismo lado.
+                    </p>
+                    <div class="row g-3">
+                        <div class="col-md-2">
+                            <label class="form-label" for="cintura">Cintura (cm)</label>
+                            <InputNumber id="cintura" class="form-control" @bind-Value="formulario.CinturaCm" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="pecho">Pecho (cm)</label>
+                            <InputNumber id="pecho" class="form-control" @bind-Value="formulario.PechoCm" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="cadera">Cadera (cm)</label>
+                            <InputNumber id="cadera" class="form-control" @bind-Value="formulario.CaderaCm" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="brazo">Brazo (cm)</label>
+                            <InputNumber id="brazo" class="form-control" @bind-Value="formulario.BrazoCm" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="muslo">Muslo (cm)</label>
+                            <InputNumber id="muslo" class="form-control" @bind-Value="formulario.MusloCm" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label" for="grasa">Grasa corporal (%)</label>
+                            <InputNumber id="grasa" class="form-control" @bind-Value="formulario.PorcentajeGrasa" />
+                        </div>
+                    </div>
+
+                    <div class="mt-3">
+                        <p class="form-text mb-2">* Campos obligatorios. Todos los valores admiten hasta @MedicionFisica.DecimalesMaximos decimales.</p>
+                        @* Se desactiva mientras se guarda para no registrar dos veces la misma medición. *@
+                        <button type="submit" class="btn btn-primary" disabled="@registrando">Registrar medición</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <h2 class="h5 mb-3">Historial de mediciones</h2>
+
+        @if (idSocio == null)
+        {
+            <p class="mb-0 text-body-secondary">Seleccione un socio para consultar sus mediciones.</p>
+        }
+        else
+        {
+            <div class="row g-3 align-items-end mb-3">
+                <div class="col-md-3">
+                    <label class="form-label" for="desde">Desde</label>
+                    <input id="desde" type="date" class="form-control" @bind="filtroDesde" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="hasta">Hasta</label>
+                    <input id="hasta" type="date" class="form-control" @bind="filtroHasta" />
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-primary w-100" @onclick="BuscarConFiltrosAsync">Buscar</button>
+                </div>
+            </div>
+
+            @if (mediciones.Count == 0)
+            {
+                <p class="mb-0 text-body-secondary">@mensajeSinResultados</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th class="text-end">Peso (kg)</th>
+                                <th class="text-end">Estatura (cm)</th>
+                                <th class="text-end">IMC</th>
+                                <th class="text-end">Cintura (cm)</th>
+                                <th class="text-end">Pecho (cm)</th>
+                                <th class="text-end">Cadera (cm)</th>
+                                <th class="text-end">Brazo (cm)</th>
+                                <th class="text-end">Muslo (cm)</th>
+                                <th class="text-end">Grasa (%)</th>
+                                <th>Registrada</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (MedicionFisica medicion in mediciones)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@TextosBuddy.FechaHora(medicion.FechaMedicion)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.PesoKg)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.EstaturaCm)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.Imc)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.CinturaCm)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.PechoCm)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.CaderaCm)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.BrazoCm)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.MusloCm)</td>
+                                    <td class="text-end">@TextosBuddy.Medida(medicion.PorcentajeGrasa)</td>
+                                    <td class="text-nowrap small text-body-secondary">@TextosBuddy.FechaHora(medicion.FechaRegistro)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="form-text mb-0 mt-2">El IMC se calcula con el peso y la estatura de cada medición. "—" indica una medida que no se registró.</p>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private sealed record ResultadoMediciones(List<MedicionFisica> Mediciones, bool HayMediciones, bool DatosDeRespaldo);
+
+    private sealed class FormularioMedicion
+    {
+        public DateTime? Fecha { get; set; } = AhoraSinSegundos();
+        public decimal? PesoKg { get; set; }
+        public decimal? EstaturaCm { get; set; }
+        public decimal? CinturaCm { get; set; }
+        public decimal? PechoCm { get; set; }
+        public decimal? CaderaCm { get; set; }
+        public decimal? BrazoCm { get; set; }
+        public decimal? MusloCm { get; set; }
+        public decimal? PorcentajeGrasa { get; set; }
+
+        // El campo de fecha y hora trabaja con minutos, por lo que se omiten los segundos.
+        private static DateTime AhoraSinSegundos()
+        {
+            DateTime ahora = DateTime.Now;
+            return new DateTime(ahora.Year, ahora.Month, ahora.Day, ahora.Hour, ahora.Minute, 0);
+        }
+    }
+
+    private int? idSocio;
+
+    // Registro (administrador y entrenador)
+    private FormularioMedicion formulario = new();
+    private bool registrando;
+
+    // Consulta
+    private DateTime? filtroDesde;
+    private DateTime? filtroHasta;
+    private List<MedicionFisica> mediciones = [];
+    private string mensajeSinResultados = string.Empty;
+    private bool datosDeRespaldo;
+
+    protected override Task CargarAsync()
+    {
+        // El socio siempre consulta sus propias mediciones.
+        if (Sesion.Rol == RolAcceso.Usuario)
+            idSocio = Sesion.IdPersona;
+
+        return CargarSocioAsync();
+    }
+
+    private Task CargarSocioAsync()
+    {
+        LimpiarMensajes();
+        formulario = new FormularioMedicion();
+        return BuscarAsync();
+    }
+
+    // ===================== Registro =====================
+
+    private async Task RegistrarAsync()
+    {
+        if (idSocio is not int socio)
+            return;
+
+        FormularioMedicion f = formulario;
+        SesionIniciada sesion = Sesion;
+        ResultadoMedicion? resultado = null;
+
+        registrando = true;
+        try
+        {
+            bool registrada = await EjecutarAsync(c =>
+            {
+                VerificarPermisoRegistro(c, sesion, socio);
+                resultado = c.NotificadorMediciones.RegistrarMedicion(socio, CrearDatos(f));
+            });
+
+            if (registrada && resultado != null)
+            {
+                MensajeExito = resultado.NotificacionPendiente
+                    ? NotificadorMediciones.AvisoNotificacionPendiente
+                    : "Medición registrada correctamente. Se notificó al socio.";
+                formulario = new FormularioMedicion();
+            }
+
+            // Se recarga siempre: si falló la notificación, la medición ya quedó guardada y debe verse.
+            // Ante un error se conserva el formulario, incluida la fecha, para corregir y reintentar.
+            await BuscarAsync();
+        }
+        finally
+        {
+            registrando = false;
+        }
+    }
+
+    // Solo el administrador y el entrenador registran mediciones, y únicamente de los socios a los que tienen acceso.
+    private static void VerificarPermisoRegistro(ContextoBuddy contexto, SesionIniciada sesion, int socio)
+    {
+        if (sesion.Rol is not (RolAcceso.Administrador or RolAcceso.Entrenador))
+            throw new UnauthorizedAccessException(CuentaController.MensajeSinPermiso);
+        contexto.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+    }
+
+    // Los campos obligatorios vacíos se informan como requeridos, sin convertirlos en cero.
+    // Las medidas opcionales vacías se envían en null, que Buddy.Core interpreta como no registradas.
+    private static DatosMedicion CrearDatos(FormularioMedicion f) => new(
+        f.Fecha ?? throw new ArgumentException("Debe ingresar la fecha y hora de la medición."),
+        f.PesoKg ?? throw new ArgumentException("Debe ingresar el peso."),
+        f.EstaturaCm ?? throw new ArgumentException("Debe ingresar la estatura."),
+        f.CinturaCm, f.PechoCm, f.CaderaCm, f.BrazoCm, f.MusloCm, f.PorcentajeGrasa);
+
+    // ===================== Consulta =====================
+
+    private Task BuscarConFiltrosAsync()
+    {
+        LimpiarMensajes();
+        return BuscarAsync();
+    }
+
+    // No borra los mensajes, para conservar el resultado del registro anterior.
+    private async Task BuscarAsync()
+    {
+        mediciones = [];
+
+        if (idSocio is not int socio)
+            return;
+
+        DateTime? desde = filtroDesde;
+        DateTime? hasta = filtroHasta;
+        SesionIniciada sesion = Sesion;
+
+        ResultadoMediciones? resultado = await ConsultarAsync(c =>
+        {
+            c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
+            return new ResultadoMediciones(
+                c.Mediciones.ObtenerMediciones(socio, desde, hasta),
+                c.Mediciones.HayMediciones(socio),
+                c.Mediciones.DatosRecuperadosDelRespaldo);
+        });
+
+        if (resultado == null)
+            return;
+
+        mediciones = resultado.Mediciones;
+        datosDeRespaldo = resultado.DatosDeRespaldo;
+        mensajeSinResultados = resultado.HayMediciones
+            ? MedicionController.MensajeSinCoincidencias
+            : MedicionController.MensajeSinMediciones;
+    }
+}

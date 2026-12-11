@@ -5,8 +5,8 @@ namespace Buddy.Web.Navegacion;
 
 /// <summary>
 /// Textos en español de los valores que se muestran en las pantallas.
-/// Son los mismos que usa Windows Forms (TextosEntrenador, TextosRutina y TextosAsignacion),
-/// que Buddy.Web no puede referenciar.
+/// Los de los catálogos son los mismos que usa Windows Forms (TextosEntrenador, TextosRutina y TextosAsignacion),
+/// que Buddy.Web no puede referenciar. Los números usan la cultura configurada para Buddy.Web.
 /// </summary>
 public static class TextosBuddy
 {
@@ -96,4 +96,25 @@ public static class TextosBuddy
 
     /// <summary>Período de una asignación, por ejemplo "01/12/2026 – 31/12/2026".</summary>
     public static string Periodo(DateTime inicio, DateTime fin) => $"{inicio:dd/MM/yyyy} – {fin:dd/MM/yyyy}";
+
+    /// <summary>Fecha con hora, por ejemplo "10/12/2026 08:30".</summary>
+    public static string FechaHora(DateTime fecha) => fecha.ToString("dd/MM/yyyy HH:mm");
+
+    /// <summary>Valor de una medida con hasta dos decimales, o un guion si no se registró.</summary>
+    public static string Medida(decimal? valor) => valor.HasValue ? valor.Value.ToString("0.##") : "—";
+
+    /// <summary>Valor de una medida con su unidad, por ejemplo "72,5 kg", o un guion si no se registró.</summary>
+    public static string Medida(decimal? valor, string unidad) => valor.HasValue ? $"{Medida(valor)} {unidad}" : "—";
+
+    /// <summary>
+    /// Diferencia entre el valor final y el inicial con su signo, por ejemplo "+1,5 kg" o "−2 cm".
+    /// Solo informa el cambio: no lo califica como mejora o empeoramiento.
+    /// </summary>
+    public static string Diferencia(decimal? diferencia, string unidad) => diferencia switch
+    {
+        null => "—",
+        > 0 => $"+{Medida(diferencia)} {unidad}",
+        < 0 => $"−{Medida(-diferencia)} {unidad}",
+        _ => $"0 {unidad}"
+    };
 }
