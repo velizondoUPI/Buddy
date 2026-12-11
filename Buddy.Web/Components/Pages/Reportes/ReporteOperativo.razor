@@ -1,0 +1,91 @@
+﻿@page "/reportes/operativo"
+@attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
+@inherits PaginaBuddy
+
+@* Reporte de solo lectura con la situación actual del gimnasio. No tiene filtro por período. *@
+
+<PageTitle>Reporte operativo · Buddy</PageTitle>
+
+<h1 class="h3 mb-1">Reporte operativo</h1>
+<p class="text-body-secondary">Situación actual del gimnasio al @fechaConsulta.ToString("dd/MM/yyyy").</p>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (reporte?.DatosDeRespaldo.Count > 0)
+{
+    <div class="alert alert-warning" role="status">
+        Estos datos se recuperaron desde una copia de respaldo y podrían no incluir los últimos cambios:
+        @string.Join(", ", reporte.DatosDeRespaldo).
+    </div>
+}
+
+@if (reporte != null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3"><Indicador Titulo="Total de socios" Valor="@reporte.TotalSocios.ToString()" /></div>
+        <div class="col-6 col-xl-3"><Indicador Titulo="Entrenadores activos" Valor="@reporte.EntrenadoresActivos.ToString()" /></div>
+        <div class="col-6 col-xl-3"><Indicador Titulo="Rutinas activas" Valor="@reporte.RutinasActivas.ToString()" /></div>
+        <div class="col-6 col-xl-3"><Indicador Titulo="Clases activas" Valor="@reporte.ClasesActivas.ToString()" /></div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Detalle por estado</h2>
+            <div class="table-responsive">
+                <table id="tablaDetalle" class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Categoría</th>
+                            <th>Estado</th>
+                            <th class="text-end">Cantidad</th>
+                        </tr>
+                    </thead>
+                    @foreach (Categoria categoria in Categorias(reporte))
+                    {
+                        <tbody>
+                            @foreach ((string estado, int cantidad) in categoria.Estados)
+                            {
+                                <tr>
+                                    <td>@categoria.Nombre</td>
+                                    <td>@estado</td>
+                                    <td class="text-end">@cantidad</td>
+                                </tr>
+                            }
+                            <tr class="table-light fw-semibold">
+                                <td>@categoria.Nombre</td>
+                                <td>Total</td>
+                                <td class="text-end">@categoria.Total</td>
+                            </tr>
+                        </tbody>
+                    }
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.GestionGimnasio;
+
+    private sealed record Categoria(string Nombre, int Total, params (string Estado, int Cantidad)[] Estados);
+
+    private readonly DateTime fechaConsulta = DateTime.Today;
+
+    // Nombre completo: la página se llama igual que el modelo.
+    private Buddy.Models.ReporteOperativo? reporte;
+
+    protected override async Task CargarAsync() =>
+        reporte = await ConsultarAsync(c => c.Reportes.ObtenerReporteOperativo(Sesion, fechaConsulta));
+
+    private static Categoria[] Categorias(Buddy.Models.ReporteOperativo r) =>
+    [
+        new("Cuentas de socios", r.TotalSocios,
+            ("Activas", r.SociosConCuentaActiva), ("Inactivas", r.SociosConCuentaInactiva), ("Sin cuenta", r.SociosSinCuenta)),
+        new("Entrenadores", r.TotalEntrenadores,
+            ("Activos", r.EntrenadoresActivos), ("Inactivos", r.EntrenadoresInactivos)),
+        new("Asignaciones de rutinas", r.TotalAsignaciones,
+            ("Programadas", r.AsignacionesProgramadas), ("Activas", r.AsignacionesActivas), ("Finalizadas", r.AsignacionesFinalizadas)),
+        new("Clases grupales", r.TotalClases,
+            ("Activas", r.ClasesActivas), ("Inactivas", r.ClasesInactivas))
+    ];
+}

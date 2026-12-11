@@ -42,11 +42,11 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         object?[] componentes = Componentes().Select(p => p.GetValue(contexto)).ToArray();
 
         // Assert: 13 controladores de la etapa 4, CuentaController, PagoMensualidadController,
-        // CatalogoEjerciciosController, ControlAccesoDatos y 4 notificadores.
-        Assert.HasCount(21, componentes);
+        // CatalogoEjerciciosController, ReporteController, ControlAccesoDatos y 4 notificadores.
+        Assert.HasCount(22, componentes);
         Assert.IsTrue(componentes.All(c => c != null && ContextoBuddy.EsComponente(c.GetType())));
-        Assert.AreEqual(16, componentes.Count(c => c!.GetType().Name.EndsWith("Controller")));
-        Assert.AreEqual(21, componentes.Select(c => c!.GetType()).Distinct().Count());
+        Assert.AreEqual(17, componentes.Count(c => c!.GetType().Name.EndsWith("Controller")));
+        Assert.AreEqual(22, componentes.Select(c => c!.GetType()).Distinct().Count());
     }
 
     [TestMethod]

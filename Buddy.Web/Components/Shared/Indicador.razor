@@ -1,0 +1,17 @@
+﻿@* Tarjeta con el título y el valor de un indicador de los reportes. *@
+
+<div class="card h-100 shadow-sm">
+    <div class="card-body">
+        <h3 class="h6 text-body-secondary mb-2">@Titulo</h3>
+        <p class="fs-2 fw-semibold text-nowrap mb-0">@Valor</p>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Titulo { get; set; } = string.Empty;
+
+    /// <summary>Valor ya preparado para mostrarse.</summary>
+    [Parameter, EditorRequired]
+    public string Valor { get; set; } = string.Empty;
+}

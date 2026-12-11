@@ -63,6 +63,11 @@ public static class CatalogoModulos
         [
             new("Control de mensualidades", "Registro de pagos y situación de cada socio.", "pagos/mensualidades", PoliticasAcceso.GestionGimnasio, Disponible: true),
             new("Historial de pagos", "Pagos realizados por cada socio y sus facturas.", "pagos/historial", PoliticasAcceso.ConsultaPagos, Disponible: true)
+        ]),
+        new("Reportes",
+        [
+            new("Reporte financiero", "Ingresos por período y situación de las mensualidades.", "reportes/financiero", PoliticasAcceso.GestionGimnasio, Disponible: true),
+            new("Reporte operativo", "Socios, entrenadores, rutinas y clases según su estado.", "reportes/operativo", PoliticasAcceso.GestionGimnasio, Disponible: true)
         ])
     ];
 

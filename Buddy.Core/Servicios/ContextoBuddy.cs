@@ -43,6 +43,7 @@ namespace Buddy.Servicios
             typeof(CuentaController),
             typeof(PagoMensualidadController),
             typeof(CatalogoEjerciciosController),
+            typeof(ReporteController),
             typeof(ControlAccesoDatos),
             typeof(NotificadorLogros),
             typeof(NotificadorMediciones),
@@ -68,6 +69,7 @@ namespace Buddy.Servicios
         private readonly CuentaController cuentas;
         private readonly PagoMensualidadController pagos;
         private readonly CatalogoEjerciciosController catalogoEjercicios;
+        private readonly ReporteController reportes;
         private readonly ControlAccesoDatos controlAcceso;
         private readonly NotificadorLogros notificadorLogros;
         private readonly NotificadorMediciones notificadorMediciones;
@@ -120,6 +122,7 @@ namespace Buddy.Servicios
             controlAcceso = new ControlAccesoDatos(cuentas, asignaciones);
             pagos = new PagoMensualidadController(new PagoMensualidadRepository(carpetaDatos), buscarUsuario);
             catalogoEjercicios = new CatalogoEjerciciosController(new EjercicioCatalogoRepository(carpetaDatos));
+            reportes = new ReporteController(usuarios, cuentas, entrenadores, rutinas, asignaciones, clases, pagos);
 
             notificadorLogros = new NotificadorLogros(metas, insignias, notificaciones);
             notificadorMediciones = new NotificadorMediciones(notificaciones, mediciones);
@@ -178,6 +181,9 @@ namespace Buddy.Servicios
 
         /// <summary>Catálogo de ejercicios que se seleccionan en las rutinas.</summary>
         public CatalogoEjerciciosController CatalogoEjercicios => Verificar(catalogoEjercicios);
+
+        /// <summary>Reportes administrativos de solo lectura.</summary>
+        public ReporteController Reportes => Verificar(reportes);
 
         /// <summary>Actualiza metas y genera las insignias y notificaciones de logros.</summary>
         public NotificadorLogros NotificadorLogros => Verificar(notificadorLogros);
