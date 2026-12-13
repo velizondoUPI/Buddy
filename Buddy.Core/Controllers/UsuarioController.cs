@@ -64,6 +64,12 @@ namespace Buddy.Controllers
         }
 
         /// <summary>
+        /// Indica si los usuarios se recuperaron desde la copia de respaldo.
+        /// En ese caso el repositorio no permite guardar cambios.
+        /// </summary>
+        public bool DatosRecuperadosDelRespaldo => repositorio.DatosRecuperadosDelRespaldo;
+
+        /// <summary>
         /// Configura un componente externo para verificar si existen
         /// nombres de usuario o correos electrónicos registrados.
         /// </summary>

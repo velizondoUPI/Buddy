@@ -45,6 +45,7 @@ namespace Buddy.Servicios
             typeof(CatalogoEjerciciosController),
             typeof(ReporteController),
             typeof(ResumenInicioController),
+            typeof(CargaInicialController),
             typeof(ControlAccesoDatos),
             typeof(NotificadorLogros),
             typeof(NotificadorMediciones),
@@ -72,6 +73,7 @@ namespace Buddy.Servicios
         private readonly CatalogoEjerciciosController catalogoEjercicios;
         private readonly ReporteController reportes;
         private readonly ResumenInicioController resumenInicio;
+        private readonly CargaInicialController cargaInicial;
         private readonly ControlAccesoDatos controlAcceso;
         private readonly NotificadorLogros notificadorLogros;
         private readonly NotificadorMediciones notificadorMediciones;
@@ -127,6 +129,7 @@ namespace Buddy.Servicios
             reportes = new ReporteController(usuarios, cuentas, entrenadores, rutinas, asignaciones, clases, pagos);
             resumenInicio = new ResumenInicioController(
                 cuentas, reportes, rutinas, asignaciones, clases, metas, insignias, pagos);
+            cargaInicial = new CargaInicialController(cuentas, usuarios, entrenadores);
 
             notificadorLogros = new NotificadorLogros(metas, insignias, notificaciones);
             notificadorMediciones = new NotificadorMediciones(notificaciones, mediciones);
@@ -191,6 +194,9 @@ namespace Buddy.Servicios
 
         /// <summary>Indicadores de la pantalla de inicio de cada rol, de solo lectura.</summary>
         public ResumenInicioController ResumenInicio => Verificar(resumenInicio);
+
+        /// <summary>Carga inicial de socios y entrenadores desde archivos CSV.</summary>
+        public CargaInicialController CargaInicial => Verificar(cargaInicial);
 
         /// <summary>Actualiza metas y genera las insignias y notificaciones de logros.</summary>
         public NotificadorLogros NotificadorLogros => Verificar(notificadorLogros);

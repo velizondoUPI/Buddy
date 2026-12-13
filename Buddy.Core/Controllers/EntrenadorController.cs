@@ -620,7 +620,8 @@ namespace Buddy.Controllers
                 aniosExperiencia);
         }
 
-        private static void ValidarContrasenaNueva(string contrasena, string confirmacion)
+        // Interno para que la carga inicial valide la contraseña antes de leer el archivo, con la misma regla.
+        internal static void ValidarContrasenaNueva(string contrasena, string confirmacion)
         {
             if (string.IsNullOrEmpty(contrasena) ||
                 contrasena.Length < LongitudMinimaContrasena)
