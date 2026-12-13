@@ -8,7 +8,7 @@ using Buddy.Models;
 namespace Buddy.Controllers
 {
     /// <summary>
-    /// Importa la carga inicial de socios y entrenadores desde archivos CSV.
+    /// Importa la carga inicial de socios, entrenadores y rutinas desde archivos CSV.
     /// </summary>
     /// <remarks>
     /// <para>Solo puede usarlo un administrador activo. Cada importación sigue estos pasos:</para>
@@ -39,28 +39,55 @@ namespace Buddy.Controllers
             ["identificacion", "nombre", "primer_apellido", "segundo_apellido", "fecha_nacimiento", "correo",
              "nombre_usuario", "telefono", "tipo", "especialidad", "certificaciones", "anios_experiencia"]);
 
+        /// <summary>
+        /// Columnas del archivo de rutinas. La clave identifica la rutina dentro de los dos archivos y el
+        /// entrenador se indica con su nombre de usuario.
+        /// </summary>
+        public static IReadOnlyList<string> ColumnasRutinas { get; } = Array.AsReadOnly(
+            ["clave", "entrenador", "nombre", "objetivo", "dificultad", "descripcion", "duracion_minutos"]);
+
+        /// <summary>
+        /// Columnas del archivo de ejercicios de las rutinas. Los días de cada rutina son los días de sus ejercicios.
+        /// </summary>
+        public static IReadOnlyList<string> ColumnasEjerciciosRutina { get; } = Array.AsReadOnly(
+            ["clave_rutina", "dia", "orden", "ejercicio", "series", "repeticiones", "descanso_segundos", "peso_kg", "indicaciones"]);
+
         /// <summary>Motivo de la fila que no se pudo guardar cuando se interrumpe la importación.</summary>
         public const string MotivoErrorDeGuardado = "No se pudo guardar el registro por un error al guardar los datos.";
+
+        /// <summary>Motivo de un ejercicio cuya clave no corresponde a ninguna rutina del archivo de rutinas.</summary>
+        public const string MotivoEjercicioSinRutina = "la clave no corresponde a ninguna rutina del archivo de rutinas.";
 
         private const string ColumnaNombreUsuario = "nombre_usuario";
         private const string ColumnaCorreo = "correo";
         private const string ColumnaIdentificacion = "identificacion";
         private const string ColumnaFechaNacimiento = "fecha_nacimiento";
         private const string ColumnaNombre = "nombre";
+        private const string ColumnaClave = "clave";
+        private const string ColumnaClaveRutina = "clave_rutina";
 
         private readonly CuentaController cuentas;
         private readonly UsuarioController usuarios;
         private readonly EntrenadorController entrenadores;
+        private readonly RutinaController rutinas;
+        private readonly CatalogoEjerciciosController catalogo;
 
         /// <summary>
         /// Inicializa el controlador con los controladores que verifican la sesión y registran los datos.
         /// </summary>
         /// <exception cref="ArgumentNullException">Alguno de los controladores es null.</exception>
-        public CargaInicialController(CuentaController cuentas, UsuarioController usuarios, EntrenadorController entrenadores)
+        public CargaInicialController(
+            CuentaController cuentas,
+            UsuarioController usuarios,
+            EntrenadorController entrenadores,
+            RutinaController rutinas,
+            CatalogoEjerciciosController catalogo)
         {
             this.cuentas = cuentas ?? throw new ArgumentNullException(nameof(cuentas));
             this.usuarios = usuarios ?? throw new ArgumentNullException(nameof(usuarios));
             this.entrenadores = entrenadores ?? throw new ArgumentNullException(nameof(entrenadores));
+            this.rutinas = rutinas ?? throw new ArgumentNullException(nameof(rutinas));
+            this.catalogo = catalogo ?? throw new ArgumentNullException(nameof(catalogo));
         }
 
         /// <summary>
@@ -85,7 +112,7 @@ namespace Buddy.Controllers
             ArchivoCsv archivo = LectorCsv.Leer(contenido, ColumnasUsuarios);
             ControlDuplicados duplicados = new();
 
-            return Importar(archivo, fila => LeerUsuario(fila, duplicados), RegistrarUsuario);
+            return Importar(archivo, IdentificadorPersona, fila => LeerUsuario(fila, duplicados), RegistrarUsuario);
         }
 
         /// <summary>
@@ -121,13 +148,90 @@ namespace Buddy.Controllers
 
             return Importar(
                 archivo,
+                IdentificadorPersona,
                 fila => LeerEntrenador(fila, duplicados),
                 datos => RegistrarEntrenador(datos, contrasenaInicial));
         }
 
+        /// <summary>
+        /// Importa rutinas desde dos archivos CSV: uno con los datos generales (<see cref="ColumnasRutinas"/>) y otro
+        /// con sus ejercicios (<see cref="ColumnasEjerciciosRutina"/>), unidos por la clave de la rutina.
+        /// Cada rutina se crea con <see cref="RutinaController.CrearRutina"/>, como desde la pantalla de rutinas.
+        /// </summary>
+        /// <remarks>
+        /// La unidad que se importa o se rechaza es la rutina completa, con todos sus ejercicios. Se rechaza si el
+        /// entrenador no existe o no es un entrenador personal activo, si algún ejercicio tiene un error o no está
+        /// activo en el catálogo, o si su entrenador ya tiene una rutina activa con un nombre equivalente.
+        /// Los ejercicios cuya clave no corresponde a ninguna rutina del archivo se informan como rechazados.
+        /// </remarks>
+        /// <param name="administrador">Sesión de quien realiza la importación.</param>
+        /// <param name="contenidoRutinas">Bytes del archivo CSV de rutinas.</param>
+        /// <param name="contenidoEjercicios">Bytes del archivo CSV de ejercicios.</param>
+        /// <returns>Las rutinas importadas y los registros rechazados, con la línea y el motivo.</returns>
+        /// <exception cref="ArgumentNullException">La sesión o algún contenido son null.</exception>
+        /// <exception cref="UnauthorizedAccessException">Quien importa no es un administrador activo.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// Los entrenadores, las rutinas o el catálogo se recuperaron desde una copia de respaldo; no se importa nada.
+        /// </exception>
+        /// <exception cref="ArgumentException">
+        /// Alguno de los archivos tiene un error de estructura; no se importa nada.
+        /// </exception>
+        /// <exception cref="ImportacionInterrumpidaException">Un error de guardado detuvo la importación.</exception>
+        public ResultadoImportacion ImportarRutinas(
+            SesionIniciada administrador, byte[] contenidoRutinas, byte[] contenidoEjercicios)
+        {
+            VerificarAdministrador(administrador);
+            VerificarRespaldo(entrenadores.DatosRecuperadosDelRespaldo, "Los entrenadores fueron recuperados");
+            VerificarRespaldo(rutinas.DatosRecuperadosDelRespaldo, "Las rutinas fueron recuperadas");
+            VerificarRespaldo(catalogo.DatosRecuperadosDelRespaldo, "Los ejercicios del catálogo fueron recuperados");
+
+            ArchivoCsv archivoRutinas = LeerArchivo(contenidoRutinas, ColumnasRutinas, "rutinas");
+            ArchivoCsv archivoEjercicios = LeerArchivo(contenidoEjercicios, ColumnasEjerciciosRutina, "ejercicios");
+
+            // Una fila de ejercicios mal formada no se puede asociar a su rutina: se rechazan ambos archivos
+            // para no importar una rutina incompleta.
+            RegistroRechazado? malFormada = archivoEjercicios.FilasRechazadas.FirstOrDefault();
+            if (malFormada != null)
+                throw new ArgumentException($"Archivo de ejercicios, línea {malFormada.Linea}: {malFormada.Motivo}");
+
+            ILookup<string, FilaCsv> ejerciciosPorClave = archivoEjercicios.Filas.ToLookup(
+                f => f.Valor(ColumnaClaveRutina).Trim(), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> claves = archivoRutinas.Filas
+                .Select(f => f.Valor(ColumnaClave).Trim())
+                .Where(c => c.Length > 0)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            ControlDuplicados duplicados = new();
+
+            ResultadoImportacion resultado = Importar(
+                archivoRutinas,
+                fila => fila.Valor(ColumnaClave).Trim(),
+                fila => LeerRutina(fila, ejerciciosPorClave, duplicados),
+                RegistrarRutina);
+
+            // Sus líneas son del archivo de ejercicios; el motivo lo indica para no confundirlas con las de rutinas.
+            foreach (FilaCsv huerfana in archivoEjercicios.Filas.Where(f => !claves.Contains(f.Valor(ColumnaClaveRutina).Trim())))
+                resultado.AgregarRechazado(huerfana.Linea, huerfana.Valor(ColumnaClaveRutina).Trim(),
+                    $"Archivo de ejercicios, línea {huerfana.Linea}: {MotivoEjercicioSinRutina}");
+
+            return resultado;
+        }
+
         // ===================== Proceso común =====================
 
-        private static ResultadoImportacion Importar<T>(ArchivoCsv archivo, Func<FilaCsv, T> leer, Action<T> registrar)
+        private static ArchivoCsv LeerArchivo(byte[] contenido, IReadOnlyList<string> columnas, string nombre)
+        {
+            try
+            {
+                return LectorCsv.Leer(contenido, columnas);
+            }
+            catch (ArgumentException ex) when (ex is not ArgumentNullException)
+            {
+                throw new ArgumentException($"Archivo de {nombre}: {ex.Message}", ex);
+            }
+        }
+
+        private static ResultadoImportacion Importar<T>(
+            ArchivoCsv archivo, Func<FilaCsv, string> identificador, Func<FilaCsv, T> leer, Action<T> registrar)
         {
             ResultadoImportacion resultado = new();
             resultado.AgregarRechazados(archivo.FilasRechazadas);
@@ -142,7 +246,7 @@ namespace Buddy.Controllers
                 }
                 catch (ArgumentException ex)
                 {
-                    resultado.AgregarRechazado(fila.Linea, Identificador(fila), Motivo(ex));
+                    resultado.AgregarRechazado(fila.Linea, identificador(fila), Motivo(ex));
                 }
             }
 
@@ -153,17 +257,17 @@ namespace Buddy.Controllers
                 try
                 {
                     registrar(leidas[i].Datos);
-                    resultado.AgregarImportado(fila.Linea, Identificador(fila));
+                    resultado.AgregarImportado(fila.Linea, identificador(fila));
                 }
                 catch (ArgumentException ex)
                 {
-                    resultado.AgregarRechazado(fila.Linea, Identificador(fila), Motivo(ex));
+                    resultado.AgregarRechazado(fila.Linea, identificador(fila), Motivo(ex));
                 }
                 catch (Exception ex) when (EsErrorDeGuardado(ex))
                 {
-                    resultado.AgregarRechazado(fila.Linea, Identificador(fila), MotivoErrorDeGuardado);
+                    resultado.AgregarRechazado(fila.Linea, identificador(fila), MotivoErrorDeGuardado);
                     foreach ((FilaCsv pendiente, _) in leidas.Skip(i + 1))
-                        resultado.AgregarRechazado(pendiente.Linea, Identificador(pendiente),
+                        resultado.AgregarRechazado(pendiente.Linea, identificador(pendiente),
                             $"No se procesó porque la importación se detuvo en la línea {fila.Linea}.");
 
                     throw new ImportacionInterrumpidaException(resultado, fila.Linea, ex);
@@ -176,7 +280,7 @@ namespace Buddy.Controllers
         private static bool EsErrorDeGuardado(Exception ex) =>
             ex is IOException or UnauthorizedAccessException or InvalidOperationException;
 
-        private static string Identificador(FilaCsv fila) =>
+        private static string IdentificadorPersona(FilaCsv fila) =>
             CamposCsv.TextoOpcional(fila, ColumnaNombreUsuario) ?? string.Empty;
 
         // Los modelos indican a veces el parámetro inválido; ese detalle técnico no forma parte del motivo.
@@ -275,5 +379,87 @@ namespace Buddy.Controllers
                 datos.Identificacion, datos.Nombre, datos.PrimerApellido, datos.SegundoApellido, datos.FechaNacimiento,
                 datos.Correo, datos.NombreUsuario, datos.Telefono, contrasenaInicial, contrasenaInicial,
                 datos.Tipo, datos.Especialidad, datos.Certificaciones, datos.AniosExperiencia);
+
+        // ===================== Rutinas =====================
+
+        private sealed record DatosRutina(
+            string Entrenador,
+            string Nombre,
+            ObjetivoRutina Objetivo,
+            NivelDificultad Dificultad,
+            string Descripcion,
+            int DuracionMinutos,
+            List<DatosEjercicio> Ejercicios);
+
+        private static DatosRutina LeerRutina(
+            FilaCsv fila, ILookup<string, FilaCsv> ejerciciosPorClave, ControlDuplicados duplicados)
+        {
+            string clave = CamposCsv.Texto(fila, ColumnaClave);
+            DatosRutina datos = new(
+                CamposCsv.Texto(fila, "entrenador"),
+                CamposCsv.Texto(fila, ColumnaNombre),
+                CamposCsv.Enumerado<ObjetivoRutina>(fila, "objetivo"),
+                CamposCsv.Enumerado<NivelDificultad>(fila, "dificultad"),
+                CamposCsv.Texto(fila, "descripcion"),
+                CamposCsv.Entero(fila, "duracion_minutos"),
+                ejerciciosPorClave[clave].Select(LeerEjercicio).OrderBy(e => e.Dia).ThenBy(e => e.Orden).ToList());
+
+            if (datos.Ejercicios.Count == 0)
+                throw new ArgumentException("La rutina no tiene ejercicios en el archivo de ejercicios.");
+
+            duplicados.Verificar(
+                fila.Linea,
+                (ColumnaClave, clave),
+                ("entrenador y nombre", $"{datos.Entrenador}|{datos.Nombre}"));
+            return datos;
+        }
+
+        // La descripción se toma del catálogo al registrar la rutina.
+        private static DatosEjercicio LeerEjercicio(FilaCsv fila)
+        {
+            try
+            {
+                return new DatosEjercicio(
+                    CamposCsv.Texto(fila, "ejercicio"),
+                    string.Empty,
+                    CamposCsv.Enumerado<DiaSemana>(fila, "dia"),
+                    CamposCsv.Entero(fila, "orden"),
+                    CamposCsv.Entero(fila, "series"),
+                    CamposCsv.Entero(fila, "repeticiones"),
+                    CamposCsv.Entero(fila, "descanso_segundos"),
+                    CamposCsv.DecimalOpcional(fila, "peso_kg"),
+                    CamposCsv.TextoOpcional(fila, "indicaciones"));
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ArgumentException($"Archivo de ejercicios, línea {fila.Linea}: {ex.Message}", ex);
+            }
+        }
+
+        // Usa las mismas reglas que la pantalla de rutinas: el catálogo comprueba los ejercicios y
+        // RutinaController valida al entrenador, los datos generales, los días y cada ejercicio.
+        private void RegistrarRutina(DatosRutina datos)
+        {
+            Entrenador creador = entrenadores.ObtenerEntrenadores().FirstOrDefault(
+                    e => string.Equals(e.NombreUsuario, datos.Entrenador, StringComparison.OrdinalIgnoreCase))
+                ?? throw new ArgumentException($"No existe un entrenador con el nombre de usuario \"{datos.Entrenador}\".");
+
+            if (rutinas.ObtenerRutinasDisponibles().Exists(r =>
+                    r.IdEntrenadorCreador == creador.Id && CatalogoEjerciciosController.SonEquivalentes(r.Nombre, datos.Nombre)))
+                throw new ArgumentException("El entrenador ya tiene una rutina activa con ese nombre.");
+
+            List<EjercicioCatalogo> activos = catalogo.ObtenerEjercicios(EstadoEjercicio.Activo);
+            List<DatosEjercicio> ejercicios = catalogo.PrepararSeleccion(
+                datos.Ejercicios.Select(e => e with
+                {
+                    Descripcion = activos.Find(a => CatalogoEjerciciosController.SonEquivalentes(a.Nombre, e.Nombre))
+                        ?.Descripcion ?? string.Empty
+                }).ToList(),
+                rutinaGuardada: null);
+
+            rutinas.CrearRutina(
+                creador.Id, datos.Nombre, datos.Objetivo, datos.Dificultad, datos.Descripcion, datos.DuracionMinutos,
+                ejercicios.Select(e => e.Dia!.Value).Distinct(), ejercicios);
+        }
     }
 }

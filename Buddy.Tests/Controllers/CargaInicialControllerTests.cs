@@ -71,11 +71,18 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
     {
         // Arrange
         ContextoBuddy contexto = CrearContexto();
+        CuentaController c = contexto.Cuentas;
+        UsuarioController u = contexto.Usuarios;
+        EntrenadorController e = contexto.Entrenadores;
+        RutinaController r = contexto.Rutinas;
+        CatalogoEjerciciosController k = contexto.CatalogoEjercicios;
 
         // Act y Assert
-        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(null!, contexto.Usuarios, contexto.Entrenadores));
-        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(contexto.Cuentas, null!, contexto.Entrenadores));
-        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(contexto.Cuentas, contexto.Usuarios, null!));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(null!, u, e, r, k));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(c, null!, e, r, k));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(c, u, null!, r, k));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(c, u, e, null!, k));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(c, u, e, r, null!));
     }
 
     // ===================== Socios =====================
@@ -497,6 +504,8 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
                 () => contexto.CargaInicial.ImportarUsuarios(sesion, CsvUsuarios(FilaSocio(1)))).Message);
             Assert.AreEqual(CuentaController.MensajeSinPermiso, Assert.ThrowsExactly<UnauthorizedAccessException>(
                 () => contexto.CargaInicial.ImportarEntrenadores(sesion, CsvEntrenadores(FilaEntrenador(1)), ContrasenaInicial, ContrasenaInicial)).Message);
+            Assert.AreEqual(CuentaController.MensajeSinPermiso, Assert.ThrowsExactly<UnauthorizedAccessException>(
+                () => contexto.CargaInicial.ImportarRutinas(sesion, CsvRutinas(FilaRutina("R1")), CsvEjercicios(FilaEjercicio("R1")))).Message);
         }
 
         Assert.ThrowsExactly<ArgumentNullException>(() => contexto.CargaInicial.ImportarUsuarios(null!, CsvUsuarios(FilaSocio(1))));
@@ -614,5 +623,224 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.AreEqual($"2|entrena.01|{CargaInicialController.MotivoErrorDeGuardado}", Rechazos(error.Resultado));
         Assert.DoesNotContain(ContrasenaInicial, error.Message);
         Assert.HasCount(1, contexto.Entrenadores.ObtenerEntrenadores());
+    }
+
+    // ===================== Rutinas =====================
+
+    private string ArchivoRutinas => Path.Combine(Carpeta, "rutinas.json");
+
+    private static byte[] CsvRutinas(params string[] filas) => Csv(CargaInicialController.ColumnasRutinas, filas);
+
+    private static byte[] CsvEjercicios(params string[] filas) => Csv(CargaInicialController.ColumnasEjerciciosRutina, filas);
+
+    private static string FilaRutina(string clave, string entrenador = "entrena.01", string nombre = "") =>
+        $"{clave},{entrenador},{(nombre.Length == 0 ? "Rutina " + clave : nombre)},DesarrolloFuerza,Intermedio,Rutina ficticia {clave},60";
+
+    private static string FilaEjercicio(string clave, string dia = "Lunes", int orden = 1, string ejercicio = "Sentadillas") =>
+        $"{clave},{dia},{orden},{ejercicio},4,10,90,,";
+
+    // Contexto con administrador, el entrenador personal entrena.01 y el instructor de clases entrena.02.
+    private ContextoBuddy CrearContextoConEntrenadores()
+    {
+        ContextoBuddy contexto = CrearContextoConAdministrador();
+        contexto.CargaInicial.ImportarEntrenadores(Administrador,
+            CsvEntrenadores(FilaEntrenador(1), FilaEntrenador(2, "InstructorClasesGrupales", "Yoga")), ContrasenaInicial, ContrasenaInicial);
+        return contexto;
+    }
+
+    [TestMethod]
+    public void ImportarRutinas_ArchivosValidos_CreaLasRutinasConSusEjerciciosDiasYDescripcionesDelCatalogo()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConEntrenadores();
+
+        // Act: los ejercicios pueden venir desordenados y con otra escritura del nombre del catálogo.
+        ResultadoImportacion resultado = contexto.CargaInicial.ImportarRutinas(Administrador,
+            CsvRutinas(FilaRutina("R1", nombre: "Fuerza básica"), FilaRutina("r2", "ENTRENA.01")),
+            CsvEjercicios(
+                "R1,Miercoles,1,press de banca,3,8,120,40.5,Bajar lento",
+                FilaEjercicio("R1", "Lunes", 2, "Peso muerto"),
+                FilaEjercicio("R1", "Lunes", 1, " sentadillas "),
+                FilaEjercicio("R2", "Viernes")));
+
+        // Assert: se leen de nuevo desde los archivos.
+        Assert.AreEqual("2:R1,3:r2", Importados(resultado));
+        Assert.IsEmpty(resultado.Rechazados);
+
+        List<Rutina> guardadas = CrearContexto().Rutinas.ObtenerRutinas();
+        Assert.HasCount(2, guardadas);
+        Rutina fuerza = guardadas[0];
+        Assert.AreEqual("Fuerza básica|DesarrolloFuerza|Intermedio|60|1|Activa|Lunes,Miercoles",
+            $"{fuerza.Nombre}|{fuerza.Objetivo}|{fuerza.Dificultad}|{fuerza.DuracionMinutos}|{fuerza.IdEntrenadorCreador}|" +
+            $"{fuerza.Estado}|{string.Join(',', fuerza.DiasEntrenamiento)}");
+        Assert.AreEqual("Lunes 1 Sentadillas 4x10 90s |Lunes 2 Peso muerto 4x10 90s |Miercoles 1 Press de banca 3x8 120s 40.5|",
+            string.Concat(fuerza.Ejercicios.Select(e =>
+                $"{e.Dia} {e.Orden} {e.Nombre} {e.Series}x{e.Repeticiones} {e.DescansoSegundos}s " +
+                $"{e.PesoRecomendadoKg?.ToString(System.Globalization.CultureInfo.InvariantCulture)}|")));
+        Assert.AreEqual("Bajar lento", fuerza.Ejercicios[2].Indicaciones);
+        EjercicioCatalogo sentadillas = contexto.CatalogoEjercicios.ObtenerEjercicios().First(e => e.Nombre == "Sentadillas");
+        Assert.AreEqual(sentadillas.Descripcion, fuerza.Ejercicios[0].Descripcion);
+        Assert.AreEqual("Rutina r2|Viernes", $"{guardadas[1].Nombre}|{string.Join(',', guardadas[1].DiasEntrenamiento)}");
+    }
+
+    [TestMethod]
+    public void ImportarRutinas_RegistrosInvalidos_RechazaLaRutinaCompletaConSuMotivo()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConEntrenadores();
+        string[] rutinas =
+        [
+            FilaRutina("R1"),
+            FilaRutina("R2", "no.existe"),
+            FilaRutina("R3", "entrena.02"),
+            FilaRutina("R4"),
+            FilaRutina("R5"),
+            FilaRutina("R6"),
+            FilaRutina("R1", nombre: "Otra"),
+            FilaRutina("R8", nombre: "Rutina R1"),
+            "R9,entrena.01,Objetivo malo,Correr,Intermedio,Descripción,60",
+            ",entrena.01,Sin clave,DesarrolloFuerza,Intermedio,Descripción,60",
+            "R11,entrena.01,Faltan valores"
+        ];
+        string[] ejercicios =
+        [
+            FilaEjercicio("R1"), FilaEjercicio("R2"), FilaEjercicio("R3"),
+            FilaEjercicio("R4", ejercicio: "Salto mortal"),
+            "R5,Lunes,1,Sentadillas,tres,10,90,,",
+            FilaEjercicio("R8"), FilaEjercicio("R9"),
+            FilaEjercicio("R99"), FilaEjercicio(""), FilaEjercicio("R11")
+        ];
+
+        // Act
+        ResultadoImportacion resultado = contexto.CargaInicial.ImportarRutinas(Administrador, CsvRutinas(rutinas), CsvEjercicios(ejercicios));
+
+        // Assert: R6 no tiene ejercicios; R1 y "Rutina R1" se repiten; las tres últimas filas son ejercicios sin rutina.
+        Assert.AreEqual("2:R1", Importados(resultado));
+        static bool SinRutina(RegistroRechazado r) => r.Motivo.EndsWith(CargaInicialController.MotivoEjercicioSinRutina);
+        Dictionary<int, string> motivos = resultado.Rechazados.Where(r => !SinRutina(r))
+            .ToDictionary(r => r.Linea, r => $"{r.Identificador}|{r.Motivo}");
+        StringAssert.StartsWith(motivos[3], "R2|No existe un entrenador con el nombre de usuario \"no.existe\".");
+        StringAssert.StartsWith(motivos[4], "R3|Solo un entrenador personal puede crear rutinas");
+        StringAssert.Contains(motivos[5], "no está disponible en el catálogo");
+        StringAssert.StartsWith(motivos[6], "R5|Archivo de ejercicios, línea 6: La columna \"series\" debe contener un número entero");
+        Assert.AreEqual("R6|La rutina no tiene ejercicios en el archivo de ejercicios.", motivos[7]);
+        Assert.AreEqual("R1|El valor de la columna \"clave\" se repite en el archivo: ya aparece en la línea 2.", motivos[8]);
+        Assert.AreEqual("R8|El valor de la columna \"entrenador y nombre\" se repite en el archivo: ya aparece en la línea 2.", motivos[9]);
+        StringAssert.StartsWith(motivos[10], "R9|La columna \"objetivo\" tiene un valor no válido.");
+        StringAssert.StartsWith(motivos[11], "|La columna \"clave\" es obligatoria.");
+        StringAssert.StartsWith(motivos[12], "|La fila tiene 3 valores");
+        Assert.AreEqual(
+            $"9|R99|Archivo de ejercicios, línea 9: {CargaInicialController.MotivoEjercicioSinRutina}\n" +
+            $"10||Archivo de ejercicios, línea 10: {CargaInicialController.MotivoEjercicioSinRutina}\n" +
+            $"11|R11|Archivo de ejercicios, línea 11: {CargaInicialController.MotivoEjercicioSinRutina}",
+            string.Join('\n', resultado.Rechazados.Where(SinRutina).Select(r => $"{r.Linea}|{r.Identificador}|{r.Motivo}")));
+        Assert.AreEqual(14, resultado.TotalProcesados);
+        Assert.HasCount(1, CrearContexto().Rutinas.ObtenerRutinas());
+    }
+
+    [TestMethod]
+    public void ImportarRutinas_RutinaConElMismoNombreDelMismoEntrenador_LaRechazaYConservaLosDatos()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConEntrenadores();
+        contexto.CargaInicial.ImportarRutinas(Administrador, CsvRutinas(FilaRutina("R1", nombre: "Fuerza Básica")), CsvEjercicios(FilaEjercicio("R1")));
+        string antes = Huellas();
+
+        // Act
+        ResultadoImportacion resultado = contexto.CargaInicial.ImportarRutinas(Administrador,
+            CsvRutinas(FilaRutina("A", nombre: " fuerza basica ")), CsvEjercicios(FilaEjercicio("A", "Martes")));
+
+        // Assert
+        Assert.AreEqual("2|A|El entrenador ya tiene una rutina activa con ese nombre.", Rechazos(resultado));
+        Assert.AreEqual(antes, Huellas());
+        Assert.AreEqual("Lunes", string.Join(',', CrearContexto().Rutinas.ObtenerRutinas().Single().DiasEntrenamiento));
+    }
+
+    [TestMethod]
+    public void ImportarRutinas_ErrorDeEstructura_RechazaAmbosArchivosSinGuardarNada()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConEntrenadores();
+        string antes = Huellas();
+
+        // Act
+        ArgumentException malFormada = Assert.ThrowsExactly<ArgumentException>(() => contexto.CargaInicial.ImportarRutinas(
+            Administrador, CsvRutinas(FilaRutina("R1")), CsvEjercicios(FilaEjercicio("R1"), "R1,Lunes,2")));
+        ArgumentException sinColumnas = Assert.ThrowsExactly<ArgumentException>(() => contexto.CargaInicial.ImportarRutinas(
+            Administrador, Encoding.UTF8.GetBytes("clave,nombre\nR1,Rutina"), CsvEjercicios(FilaEjercicio("R1"))));
+        ArgumentException vacio = Assert.ThrowsExactly<ArgumentException>(() => contexto.CargaInicial.ImportarRutinas(
+            Administrador, CsvRutinas(FilaRutina("R1")), []));
+
+        // Assert
+        Assert.AreEqual("Archivo de ejercicios, línea 3: La fila tiene 3 valores y el encabezado define 9 columnas.", malFormada.Message);
+        StringAssert.StartsWith(sinColumnas.Message, "Archivo de rutinas: Faltan columnas obligatorias en el encabezado: entrenador,");
+        Assert.AreEqual($"Archivo de ejercicios: {LectorCsv.MensajeArchivoVacio}", vacio.Message);
+        Assert.ThrowsExactly<ArgumentNullException>(() => contexto.CargaInicial.ImportarRutinas(Administrador, null!, CsvEjercicios(FilaEjercicio("R1"))));
+        Assert.AreEqual(antes, Huellas());
+    }
+
+    [TestMethod]
+    public void ImportarRutinas_RutinasRecuperadasDelRespaldo_NoImportaNada()
+    {
+        // Arrange
+        ContextoBuddy inicial = CrearContextoConEntrenadores();
+        inicial.CargaInicial.ImportarRutinas(Administrador, CsvRutinas(FilaRutina("R1")), CsvEjercicios(FilaEjercicio("R1")));
+        File.Copy(ArchivoRutinas, ArchivoRutinas + ".bak", overwrite: true);
+        File.WriteAllText(ArchivoRutinas, "[ dañado");
+        ContextoBuddy contexto = CrearContexto();
+        string antes = Huellas();
+
+        // Act
+        InvalidOperationException error = Assert.ThrowsExactly<InvalidOperationException>(() =>
+            contexto.CargaInicial.ImportarRutinas(Administrador, CsvRutinas(FilaRutina("R2")), CsvEjercicios(FilaEjercicio("R2"))));
+
+        // Assert
+        Assert.StartsWith("Las rutinas fueron recuperadas desde una copia de respaldo.", error.Message);
+        Assert.AreEqual(antes, Huellas());
+    }
+
+    [TestMethod]
+    public void ImportarRutinas_ErrorDeGuardado_SeDetieneYReportaCadaRutina()
+    {
+        // Arrange
+        ContextoBuddy contexto = CrearContextoConEntrenadores();
+        contexto.CargaInicial.ImportarRutinas(Administrador, CsvRutinas(FilaRutina("R1")), CsvEjercicios(FilaEjercicio("R1")));
+        ImportacionInterrumpidaException? error = null;
+
+        // Act
+        ConArchivoDeSoloLectura(ArchivoRutinas, () =>
+            error = Assert.ThrowsExactly<ImportacionInterrumpidaException>(() => contexto.CargaInicial.ImportarRutinas(
+                Administrador, CsvRutinas(FilaRutina("R2"), FilaRutina("R3")), CsvEjercicios(FilaEjercicio("R2"), FilaEjercicio("R3")))));
+
+        // Assert
+        Assert.IsNotNull(error);
+        Assert.AreEqual($"2|R2|{CargaInicialController.MotivoErrorDeGuardado}\n" +
+            "3|R3|No se procesó porque la importación se detuvo en la línea 2.", Rechazos(error.Resultado));
+        Assert.HasCount(1, contexto.Rutinas.ObtenerRutinas());
+    }
+
+    [TestMethod]
+    public void Importar_CuarentaRutinas_LasRegistraTodas()
+    {
+        // Arrange: 40 rutinas de dos días con tres ejercicios cada una, repartidas entre dos entrenadores personales.
+        ContextoBuddy contexto = CrearContextoConAdministrador();
+        contexto.CargaInicial.ImportarEntrenadores(Administrador, CsvEntrenadores(FilaEntrenador(1), FilaEntrenador(3)), ContrasenaInicial, ContrasenaInicial);
+        string[] rutinas = Filas(40, n => FilaRutina($"R{n}", n % 2 == 0 ? "entrena.01" : "entrena.03"));
+        string[] ejercicios = Enumerable.Range(1, 40).SelectMany(n => new[]
+        {
+            FilaEjercicio($"R{n}", "Lunes", 1, "Sentadillas"),
+            FilaEjercicio($"R{n}", "Lunes", 2, "Flexiones"),
+            FilaEjercicio($"R{n}", "Jueves", 1, "Caminata rápida")
+        }).ToArray();
+
+        // Act
+        ResultadoImportacion resultado = contexto.CargaInicial.ImportarRutinas(Administrador, CsvRutinas(rutinas), CsvEjercicios(ejercicios));
+
+        // Assert
+        Assert.HasCount(40, resultado.Importados);
+        Assert.IsEmpty(resultado.Rechazados);
+        List<Rutina> guardadas = CrearContexto().Rutinas.ObtenerRutinas();
+        Assert.HasCount(40, guardadas);
+        Assert.IsTrue(guardadas.All(r => r.Ejercicios.Count == 3 && r.Estado == EstadoRutina.Activa));
     }
 }

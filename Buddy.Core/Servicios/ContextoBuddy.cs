@@ -129,7 +129,7 @@ namespace Buddy.Servicios
             reportes = new ReporteController(usuarios, cuentas, entrenadores, rutinas, asignaciones, clases, pagos);
             resumenInicio = new ResumenInicioController(
                 cuentas, reportes, rutinas, asignaciones, clases, metas, insignias, pagos);
-            cargaInicial = new CargaInicialController(cuentas, usuarios, entrenadores);
+            cargaInicial = new CargaInicialController(cuentas, usuarios, entrenadores, rutinas, catalogoEjercicios);
 
             notificadorLogros = new NotificadorLogros(metas, insignias, notificaciones);
             notificadorMediciones = new NotificadorMediciones(notificaciones, mediciones);

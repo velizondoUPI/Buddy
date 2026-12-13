@@ -1,0 +1,41 @@
+﻿identificacion,nombre,primer_apellido,segundo_apellido,fecha_nacimiento,correo,nombre_usuario,telefono,tipo,especialidad,certificaciones,anios_experiencia
+1-1000-2000,Carlos,Umaña,Fallas,1970-01-01,carlos.umana@ejemplo.test,carlos.umana,8100-1000,EntrenadorPersonal,EntrenamientoFuerza,"NSCA-CPT, Primeros auxilios",1
+2-1173-2097,Elena,Zúñiga,Sibaja,1975-06-04,elena.zuniga@ejemplo.test,elena.zuniga,9117-1211,EntrenadorPersonal,AcondicionamientoFisico,ACE Personal Trainer,4
+3-1346-2194,Marco,Barquero,Murillo,1980-11-07,marco.barquero@ejemplo.test,marco.barquero,8134-1422,EntrenadorPersonal,Crossfit,CrossFit Level 1,7
+4-1519-2291,Lucía,Fonseca,Porras,1985-04-10,lucia.fonseca@ejemplo.test,lucia.fonseca,9151-1633,InstructorClasesGrupales,Yoga,"ISSA, RCP",10
+5-1692-2388,Adrián,Pacheco,Fonseca,1990-09-13,adrian.pacheco@ejemplo.test,adrian.pacheco,8168-1844,EntrenadorPersonal,AcondicionamientoFisico,,13
+6-1865-2485,Paula,Murillo,,1995-02-16,paula.murillo@ejemplo.test,paula.murillo,9185-2055,EntrenadorPersonal,Crossfit,"NSCA-CPT, Primeros auxilios",16
+7-2038-2582,Sebastián,Segura,Zúñiga,1970-07-19,sebastian.segura@ejemplo.test,sebastian.segura,8202-2266,EntrenadorPersonal,EntrenamientoFuerza,ACE Personal Trainer,1
+1-2211-2679,Mariana,Fallas,Granados,1975-12-22,mariana.fallas@ejemplo.test,mariana.fallas,9219-2477,InstructorClasesGrupales,Zumba,CrossFit Level 1,4
+2-2384-2776,Rodrigo,Montero,Rivera,1980-05-25,rodrigo.montero@ejemplo.test,rodrigo.montero,8236-2688,EntrenadorPersonal,Crossfit,"ISSA, RCP",7
+3-2557-2873,Isabel,Calderón,Montero,1985-10-01,isabel.calderon@ejemplo.test,isabel.calderon,9253-2899,EntrenadorPersonal,EntrenamientoFuerza,,10
+4-2730-2970,Tomás,Granados,Leiva,1990-03-04,tomas.granados@ejemplo.test,tomas.granados,8270-3110,EntrenadorPersonal,AcondicionamientoFisico,"NSCA-CPT, Primeros auxilios",13
+5-2903-3067,Verónica,Trejos,,1995-08-07,veronica.trejos@ejemplo.test,veronica.trejos,9287-3321,InstructorClasesGrupales,Spinning,ACE Personal Trainer,16
+6-3076-3164,Gustavo,Obando,Esquivel,1970-01-10,gustavo.obando@ejemplo.test,gustavo.obando,8304-3532,EntrenadorPersonal,EntrenamientoFuerza,CrossFit Level 1,1
+7-3249-3261,Andrea,Solano,Pacheco,1975-06-13,andrea.solano@ejemplo.test,andrea.solano,9321-3743,EntrenadorPersonal,AcondicionamientoFisico,"ISSA, RCP",4
+1-3422-3358,Hernán,Porras,Solano,1980-11-16,hernan.porras@ejemplo.test,hernan.porras,8338-3954,EntrenadorPersonal,Crossfit,,7
+2-3595-3455,Silvia,Esquivel,Barquero,1985-04-19,silvia.esquivel@ejemplo.test,silvia.esquivel,9355-4165,InstructorClasesGrupales,Yoga,"NSCA-CPT, Primeros auxilios",10
+3-3768-3552,Óscar,Sibaja,Trejos,1990-09-22,oscar.sibaja@ejemplo.test,oscar.sibaja,8372-4376,EntrenadorPersonal,AcondicionamientoFisico,ACE Personal Trainer,13
+4-3941-3649,Patricia,Leiva,,1995-02-25,patricia.leiva@ejemplo.test,patricia.leiva,9389-4587,EntrenadorPersonal,Crossfit,CrossFit Level 1,16
+5-4114-3746,Raúl,Valverde,Calderón,1970-07-01,raul.valverde@ejemplo.test,raul.valverde,8406-4798,EntrenadorPersonal,EntrenamientoFuerza,"ISSA, RCP",1
+6-4287-3843,Carolina,Rivera,Valverde,1975-12-04,carolina.rivera@ejemplo.test,carolina.rivera,9423-5009,InstructorClasesGrupales,Zumba,,4
+7-4460-3940,Carlos,Umaña,Fallas,1980-05-07,carlos.umana.coach@ejemplo.test,carlos.umana.coach,8440-5220,EntrenadorPersonal,Crossfit,"NSCA-CPT, Primeros auxilios",7
+1-4633-4037,Elena,Zúñiga,Sibaja,1985-10-10,elena.zuniga.coach@ejemplo.test,elena.zuniga.coach,9457-5431,EntrenadorPersonal,EntrenamientoFuerza,ACE Personal Trainer,10
+2-4806-4134,Marco,Barquero,Murillo,1990-03-13,marco.barquero.coach@ejemplo.test,marco.barquero.coach,8474-5642,EntrenadorPersonal,AcondicionamientoFisico,CrossFit Level 1,13
+3-4979-4231,Lucía,Fonseca,,1995-08-16,lucia.fonseca.coach@ejemplo.test,lucia.fonseca.coach,9491-5853,InstructorClasesGrupales,Spinning,"ISSA, RCP",16
+4-5152-4328,Adrián,Pacheco,Fonseca,1970-01-19,adrian.pacheco.coach@ejemplo.test,adrian.pacheco.coach,8508-6064,EntrenadorPersonal,EntrenamientoFuerza,,1
+5-5325-4425,Paula,Murillo,Obando,1975-06-22,paula.murillo.coach@ejemplo.test,paula.murillo.coach,9525-6275,EntrenadorPersonal,AcondicionamientoFisico,"NSCA-CPT, Primeros auxilios",4
+6-5498-4522,Sebastián,Segura,Zúñiga,1980-11-25,sebastian.segura.coach@ejemplo.test,sebastian.segura.coach,8542-6486,EntrenadorPersonal,Crossfit,ACE Personal Trainer,7
+7-5671-4619,Mariana,Fallas,Granados,1985-04-01,mariana.fallas.coach@ejemplo.test,mariana.fallas.coach,9559-6697,InstructorClasesGrupales,Yoga,CrossFit Level 1,10
+1-5844-4716,Rodrigo,Montero,Rivera,1990-09-04,rodrigo.montero.coach@ejemplo.test,rodrigo.montero.coach,8576-6908,EntrenadorPersonal,AcondicionamientoFisico,"ISSA, RCP",13
+2-6017-4813,Isabel,Calderón,,1995-02-07,isabel.calderon.coach@ejemplo.test,isabel.calderon.coach,9593-7119,EntrenadorPersonal,Crossfit,,16
+3-6190-4910,Tomás,Granados,Leiva,1970-07-10,tomas.granados.coach@ejemplo.test,tomas.granados.coach,8610-7330,EntrenadorPersonal,EntrenamientoFuerza,"NSCA-CPT, Primeros auxilios",1
+4-6363-5007,Verónica,Trejos,Segura,1975-12-13,veronica.trejos.coach@ejemplo.test,veronica.trejos.coach,9627-7541,InstructorClasesGrupales,Zumba,ACE Personal Trainer,4
+5-6536-5104,Gustavo,Obando,Esquivel,1980-05-16,gustavo.obando.coach@ejemplo.test,gustavo.obando.coach,8644-7752,EntrenadorPersonal,Crossfit,CrossFit Level 1,7
+6-6709-5201,Andrea,Solano,Pacheco,1985-10-19,andrea.solano.coach@ejemplo.test,andrea.solano.coach,9661-7963,EntrenadorPersonal,EntrenamientoFuerza,"ISSA, RCP",10
+7-6882-5298,Hernán,Porras,Solano,1990-03-22,hernan.porras.coach@ejemplo.test,hernan.porras.coach,8678-8174,EntrenadorPersonal,AcondicionamientoFisico,,13
+1-7055-5395,Silvia,Esquivel,,1995-08-25,silvia.esquivel.coach@ejemplo.test,silvia.esquivel.coach,9695-8385,InstructorClasesGrupales,Spinning,"NSCA-CPT, Primeros auxilios",16
+2-7228-5492,Óscar,Sibaja,Trejos,1970-01-01,oscar.sibaja.coach@ejemplo.test,oscar.sibaja.coach,8712-8596,EntrenadorPersonal,EntrenamientoFuerza,ACE Personal Trainer,1
+3-7401-5589,Patricia,Leiva,Umaña,1975-06-04,patricia.leiva.coach@ejemplo.test,patricia.leiva.coach,9729-8807,EntrenadorPersonal,AcondicionamientoFisico,CrossFit Level 1,4
+4-7574-5686,Raúl,Valverde,Calderón,1980-11-07,raul.valverde.coach@ejemplo.test,raul.valverde.coach,8746-9018,EntrenadorPersonal,Crossfit,"ISSA, RCP",7
+5-7747-5783,Carolina,Rivera,Valverde,1985-04-10,carolina.rivera.coach@ejemplo.test,carolina.rivera.coach,9763-9229,InstructorClasesGrupales,Yoga,,10

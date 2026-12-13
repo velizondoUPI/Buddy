@@ -1,0 +1,41 @@
+﻿clave,entrenador,nombre,objetivo,dificultad,descripcion,duracion_minutos
+R01,carlos.umana,Fuerza básica de cuerpo completo,DesarrolloFuerza,Principiante,"Rutina de fuerza básica de cuerpo completo para nivel principiante, 3 días por semana.",40
+R02,elena.zuniga,Hipertrofia en tres días,AumentoMasaMuscular,Intermedio,"Rutina de hipertrofia en tres días para nivel intermedio, 3 días por semana.",50
+R03,marco.barquero,Quema de grasa inicial,PerdidaGrasa,Principiante,"Rutina de quema de grasa inicial para nivel principiante, 3 días por semana.",60
+R04,adrian.pacheco,Resistencia para corredores,MejoraResistencia,Intermedio,"Rutina de resistencia para corredores para nivel intermedio, 2 días por semana.",70
+R05,paula.murillo,Acondicionamiento para principiantes,AcondicionamientoGeneral,Principiante,"Rutina de acondicionamiento para principiantes para nivel principiante, 2 días por semana.",80
+R06,sebastian.segura,Fuerza 5x5,DesarrolloFuerza,Avanzado,"Rutina de fuerza 5x5 para nivel avanzado, 3 días por semana.",90
+R07,rodrigo.montero,Volumen de tren superior,AumentoMasaMuscular,Avanzado,"Rutina de volumen de tren superior para nivel avanzado, 3 días por semana.",40
+R08,isabel.calderon,Circuito metabólico,PerdidaGrasa,Intermedio,"Rutina de circuito metabólico para nivel intermedio, 3 días por semana.",50
+R09,tomas.granados,Resistencia muscular general,MejoraResistencia,Principiante,"Rutina de resistencia muscular general para nivel principiante, 2 días por semana.",60
+R10,gustavo.obando,Mantenimiento semanal,AcondicionamientoGeneral,Intermedio,"Rutina de mantenimiento semanal para nivel intermedio, 2 días por semana.",70
+R11,andrea.solano,Potencia de piernas,DesarrolloFuerza,Intermedio,"Rutina de potencia de piernas para nivel intermedio, 3 días por semana.",80
+R12,hernan.porras,Masa muscular para principiantes,AumentoMasaMuscular,Principiante,"Rutina de masa muscular para principiantes para nivel principiante, 3 días por semana.",90
+R13,oscar.sibaja,Definición de verano,PerdidaGrasa,Avanzado,"Rutina de definición de verano para nivel avanzado, 3 días por semana.",40
+R14,patricia.leiva,Resistencia avanzada,MejoraResistencia,Avanzado,"Rutina de resistencia avanzada para nivel avanzado, 2 días por semana.",50
+R15,raul.valverde,Regreso al entrenamiento,AcondicionamientoGeneral,Principiante,"Rutina de regreso al entrenamiento para nivel principiante, 2 días por semana.",60
+R16,carlos.umana.coach,Fuerza para adultos mayores,DesarrolloFuerza,Principiante,"Rutina de fuerza para adultos mayores para nivel principiante, 3 días por semana.",70
+R17,elena.zuniga.coach,Hipertrofia de piernas,AumentoMasaMuscular,Intermedio,"Rutina de hipertrofia de piernas para nivel intermedio, 3 días por semana.",80
+R18,marco.barquero.coach,Pérdida de peso progresiva,PerdidaGrasa,Principiante,"Rutina de pérdida de peso progresiva para nivel principiante, 3 días por semana.",90
+R19,adrian.pacheco.coach,Cardio y core,MejoraResistencia,Intermedio,"Rutina de cardio y core para nivel intermedio, 2 días por semana.",40
+R20,paula.murillo.coach,Condición física integral,AcondicionamientoGeneral,Avanzado,"Rutina de condición física integral para nivel avanzado, 2 días por semana.",50
+R21,sebastian.segura.coach,Fuerza en press y sentadilla,DesarrolloFuerza,Avanzado,"Rutina de fuerza en press y sentadilla para nivel avanzado, 3 días por semana.",60
+R22,rodrigo.montero.coach,Torso y brazos,AumentoMasaMuscular,Intermedio,"Rutina de torso y brazos para nivel intermedio, 3 días por semana.",70
+R23,isabel.calderon.coach,Quema calórica express,PerdidaGrasa,Intermedio,"Rutina de quema calórica express para nivel intermedio, 3 días por semana.",80
+R24,tomas.granados.coach,Resistencia funcional,MejoraResistencia,Principiante,"Rutina de resistencia funcional para nivel principiante, 2 días por semana.",90
+R25,gustavo.obando.coach,Rutina de oficina activa,AcondicionamientoGeneral,Principiante,"Rutina de rutina de oficina activa para nivel principiante, 2 días por semana.",40
+R26,andrea.solano.coach,Fuerza de espalda,DesarrolloFuerza,Intermedio,"Rutina de fuerza de espalda para nivel intermedio, 3 días por semana.",50
+R27,hernan.porras.coach,Hipertrofia avanzada,AumentoMasaMuscular,Avanzado,"Rutina de hipertrofia avanzada para nivel avanzado, 3 días por semana.",60
+R28,oscar.sibaja.coach,Abdomen y cardio,PerdidaGrasa,Intermedio,"Rutina de abdomen y cardio para nivel intermedio, 3 días por semana.",70
+R29,patricia.leiva.coach,Resistencia de piernas,MejoraResistencia,Intermedio,"Rutina de resistencia de piernas para nivel intermedio, 2 días por semana.",80
+R30,raul.valverde.coach,Movilidad y tono muscular,AcondicionamientoGeneral,Intermedio,"Rutina de movilidad y tono muscular para nivel intermedio, 2 días por semana.",90
+R31,carlos.umana,Fuerza total,DesarrolloFuerza,Intermedio,"Rutina de fuerza total para nivel intermedio, 3 días por semana.",40
+R32,elena.zuniga,Ganancia muscular equilibrada,AumentoMasaMuscular,Principiante,"Rutina de ganancia muscular equilibrada para nivel principiante, 3 días por semana.",50
+R33,marco.barquero,Reducción de grasa avanzada,PerdidaGrasa,Avanzado,"Rutina de reducción de grasa avanzada para nivel avanzado, 3 días por semana.",60
+R34,adrian.pacheco,Resistencia para deportistas,MejoraResistencia,Avanzado,"Rutina de resistencia para deportistas para nivel avanzado, 2 días por semana.",70
+R35,paula.murillo,Acondicionamiento para atletas,AcondicionamientoGeneral,Avanzado,"Rutina de acondicionamiento para atletas para nivel avanzado, 2 días por semana.",80
+R36,sebastian.segura,Fuerza con peso libre,DesarrolloFuerza,Principiante,"Rutina de fuerza con peso libre para nivel principiante, 3 días por semana.",90
+R37,rodrigo.montero,Hipertrofia de tren inferior,AumentoMasaMuscular,Avanzado,"Rutina de hipertrofia de tren inferior para nivel avanzado, 3 días por semana.",40
+R38,isabel.calderon,Activación matutina,PerdidaGrasa,Principiante,"Rutina de activación matutina para nivel principiante, 3 días por semana.",50
+R39,tomas.granados,Resistencia cardiovascular,MejoraResistencia,Principiante,"Rutina de resistencia cardiovascular para nivel principiante, 2 días por semana.",60
+R40,gustavo.obando,Bienestar general,AcondicionamientoGeneral,Principiante,"Rutina de bienestar general para nivel principiante, 2 días por semana.",70

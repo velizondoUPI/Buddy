@@ -68,6 +68,10 @@ public static class CatalogoModulos
         [
             new("Reporte financiero", "Ingresos por período y situación de las mensualidades.", "reportes/financiero", PoliticasAcceso.GestionGimnasio, Disponible: true),
             new("Reporte operativo", "Socios, entrenadores, rutinas y clases según su estado.", "reportes/operativo", PoliticasAcceso.GestionGimnasio, Disponible: true)
+        ]),
+        new("Administración",
+        [
+            new("Carga inicial", "Importación de socios, entrenadores y rutinas desde archivos CSV.", "administracion/carga-inicial", PoliticasAcceso.GestionGimnasio, Disponible: true)
         ])
     ];
 

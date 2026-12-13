@@ -1,0 +1,329 @@
+﻿clave_rutina,dia,orden,ejercicio,series,repeticiones,descanso_segundos,peso_kg,indicaciones
+R01,Lunes,1,Sentadillas,5,5,180,42.5,Calentar 5 minutos antes de empezar
+R01,Lunes,2,Press de banca,5,5,180,32.5,
+R01,Miercoles,1,Peso muerto,5,5,180,47.5,Calentar 5 minutos antes de empezar
+R01,Miercoles,2,Press militar,5,5,150,20.0,
+R01,Miercoles,3,Dominadas,4,6,120,,
+R01,Viernes,1,Remo con barra,5,5,150,30.0,Calentar 5 minutos antes de empezar
+R01,Viernes,2,Sentadillas,4,6,180,40.0,
+R01,Viernes,3,Abdominales,3,15,60,,
+R02,Martes,1,Press de banca,4,10,90,40.0,Calentar 5 minutos antes de empezar
+R02,Martes,2,Press militar,4,10,90,25.0,
+R02,Martes,3,Extensión de tríceps,3,12,60,15.0,
+R02,Jueves,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R02,Jueves,2,Remo con barra,4,10,90,35.0,
+R02,Jueves,3,Curl de bíceps,3,12,60,10.0,
+R02,Sabado,1,Sentadillas,4,10,120,50.0,Calentar 5 minutos antes de empezar
+R02,Sabado,2,Zancadas,3,12,90,12.5,
+R02,Sabado,3,Peso muerto,3,8,120,60.0,
+R03,Lunes,1,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R03,Lunes,2,Sentadillas,3,15,45,,
+R03,Lunes,3,Flexiones,3,12,45,,
+R03,Lunes,4,Abdominales,3,20,30,,
+R03,Miercoles,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R03,Miercoles,2,Remo con barra,3,15,45,12.5,
+R03,Miercoles,3,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R03,Sabado,1,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R03,Sabado,2,Abdominales,4,20,30,,
+R03,Sabado,3,Flexiones,3,10,45,,
+R04,Martes,1,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R04,Martes,2,Flexiones,3,15,30,,
+R04,Martes,3,Abdominales,3,25,30,,
+R04,Jueves,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R04,Jueves,2,Sentadillas,3,20,40,,
+R04,Jueves,3,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R05,Lunes,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R05,Lunes,2,Flexiones,3,10,60,,
+R05,Lunes,3,Remo con barra,3,12,60,12.5,
+R05,Lunes,4,Abdominales,3,15,45,,
+R05,Jueves,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R05,Jueves,2,Press militar,3,12,60,10.0,
+R05,Jueves,3,Curl de bíceps,3,12,60,5.0,
+R05,Jueves,4,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R06,Lunes,1,Sentadillas,5,5,180,90.0,Calentar 5 minutos antes de empezar
+R06,Lunes,2,Press de banca,5,5,180,72.5,
+R06,Miercoles,1,Peso muerto,5,5,180,105.0,Calentar 5 minutos antes de empezar
+R06,Miercoles,2,Press militar,5,5,150,45.0,
+R06,Miercoles,3,Dominadas,4,6,120,,
+R06,Sabado,1,Remo con barra,5,5,150,65.0,Calentar 5 minutos antes de empezar
+R06,Sabado,2,Sentadillas,4,6,180,85.0,
+R06,Sabado,3,Abdominales,3,15,60,,
+R07,Lunes,1,Press de banca,4,10,90,52.5,Calentar 5 minutos antes de empezar
+R07,Lunes,2,Press militar,4,10,90,32.5,
+R07,Lunes,3,Extensión de tríceps,3,12,60,20.0,
+R07,Miercoles,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R07,Miercoles,2,Remo con barra,4,10,90,45.0,
+R07,Miercoles,3,Curl de bíceps,3,12,60,12.5,
+R07,Viernes,1,Sentadillas,4,10,120,65.0,Calentar 5 minutos antes de empezar
+R07,Viernes,2,Zancadas,3,12,90,15.0,
+R07,Viernes,3,Peso muerto,3,8,120,77.5,
+R08,Martes,1,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R08,Martes,2,Sentadillas,3,15,45,,
+R08,Martes,3,Flexiones,3,12,45,,
+R08,Martes,4,Abdominales,3,20,30,,
+R08,Jueves,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R08,Jueves,2,Remo con barra,3,15,45,20.0,
+R08,Jueves,3,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R08,Sabado,1,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R08,Sabado,2,Abdominales,4,20,30,,
+R08,Sabado,3,Flexiones,3,10,45,,
+R09,Miercoles,1,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R09,Miercoles,2,Flexiones,3,15,30,,
+R09,Miercoles,3,Abdominales,3,25,30,,
+R09,Sabado,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R09,Sabado,2,Sentadillas,3,20,40,,
+R09,Sabado,3,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R10,Martes,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R10,Martes,2,Flexiones,3,10,60,,
+R10,Martes,3,Remo con barra,3,12,60,20.0,
+R10,Martes,4,Abdominales,3,15,45,,
+R10,Jueves,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R10,Jueves,2,Press militar,3,12,60,15.0,
+R10,Jueves,3,Curl de bíceps,3,12,60,7.5,
+R10,Jueves,4,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R11,Martes,1,Sentadillas,5,5,180,70.0,Calentar 5 minutos antes de empezar
+R11,Martes,2,Press de banca,5,5,180,55.0,
+R11,Jueves,1,Peso muerto,5,5,180,80.0,Calentar 5 minutos antes de empezar
+R11,Jueves,2,Press militar,5,5,150,35.0,
+R11,Jueves,3,Dominadas,4,6,120,,
+R11,Sabado,1,Remo con barra,5,5,150,50.0,Calentar 5 minutos antes de empezar
+R11,Sabado,2,Sentadillas,4,6,180,65.0,
+R11,Sabado,3,Abdominales,3,15,60,,
+R12,Lunes,1,Press de banca,4,10,90,25.0,Calentar 5 minutos antes de empezar
+R12,Lunes,2,Press militar,4,10,90,15.0,
+R12,Lunes,3,Extensión de tríceps,3,12,60,10.0,
+R12,Miercoles,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R12,Miercoles,2,Remo con barra,4,10,90,20.0,
+R12,Miercoles,3,Curl de bíceps,3,12,60,5.0,
+R12,Sabado,1,Sentadillas,4,10,120,30.0,Calentar 5 minutos antes de empezar
+R12,Sabado,2,Zancadas,3,12,90,7.5,
+R12,Sabado,3,Peso muerto,3,8,120,35.0,
+R13,Lunes,1,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R13,Lunes,2,Sentadillas,3,15,45,,
+R13,Lunes,3,Flexiones,3,12,45,,
+R13,Lunes,4,Abdominales,3,20,30,,
+R13,Miercoles,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R13,Miercoles,2,Remo con barra,3,15,45,25.0,
+R13,Miercoles,3,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R13,Viernes,1,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R13,Viernes,2,Abdominales,4,20,30,,
+R13,Viernes,3,Flexiones,3,10,45,,
+R14,Lunes,1,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R14,Lunes,2,Flexiones,3,15,30,,
+R14,Lunes,3,Abdominales,3,25,30,,
+R14,Jueves,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R14,Jueves,2,Sentadillas,3,20,40,,
+R14,Jueves,3,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R15,Miercoles,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R15,Miercoles,2,Flexiones,3,10,60,,
+R15,Miercoles,3,Remo con barra,3,12,60,12.5,
+R15,Miercoles,4,Abdominales,3,15,45,,
+R15,Sabado,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R15,Sabado,2,Press militar,3,12,60,10.0,
+R15,Sabado,3,Curl de bíceps,3,12,60,5.0,
+R15,Sabado,4,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R16,Lunes,1,Sentadillas,5,5,180,42.5,Calentar 5 minutos antes de empezar
+R16,Lunes,2,Press de banca,5,5,180,32.5,
+R16,Miercoles,1,Peso muerto,5,5,180,47.5,Calentar 5 minutos antes de empezar
+R16,Miercoles,2,Press militar,5,5,150,20.0,
+R16,Miercoles,3,Dominadas,4,6,120,,
+R16,Viernes,1,Remo con barra,5,5,150,30.0,Calentar 5 minutos antes de empezar
+R16,Viernes,2,Sentadillas,4,6,180,40.0,
+R16,Viernes,3,Abdominales,3,15,60,,
+R17,Martes,1,Press de banca,4,10,90,40.0,Calentar 5 minutos antes de empezar
+R17,Martes,2,Press militar,4,10,90,25.0,
+R17,Martes,3,Extensión de tríceps,3,12,60,15.0,
+R17,Jueves,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R17,Jueves,2,Remo con barra,4,10,90,35.0,
+R17,Jueves,3,Curl de bíceps,3,12,60,10.0,
+R17,Sabado,1,Sentadillas,4,10,120,50.0,Calentar 5 minutos antes de empezar
+R17,Sabado,2,Zancadas,3,12,90,12.5,
+R17,Sabado,3,Peso muerto,3,8,120,60.0,
+R18,Lunes,1,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R18,Lunes,2,Sentadillas,3,15,45,,
+R18,Lunes,3,Flexiones,3,12,45,,
+R18,Lunes,4,Abdominales,3,20,30,,
+R18,Miercoles,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R18,Miercoles,2,Remo con barra,3,15,45,12.5,
+R18,Miercoles,3,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R18,Sabado,1,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R18,Sabado,2,Abdominales,4,20,30,,
+R18,Sabado,3,Flexiones,3,10,45,,
+R19,Martes,1,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R19,Martes,2,Flexiones,3,15,30,,
+R19,Martes,3,Abdominales,3,25,30,,
+R19,Jueves,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R19,Jueves,2,Sentadillas,3,20,40,,
+R19,Jueves,3,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R20,Lunes,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R20,Lunes,2,Flexiones,3,10,60,,
+R20,Lunes,3,Remo con barra,3,12,60,25.0,
+R20,Lunes,4,Abdominales,3,15,45,,
+R20,Jueves,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R20,Jueves,2,Press militar,3,12,60,20.0,
+R20,Jueves,3,Curl de bíceps,3,12,60,10.0,
+R20,Jueves,4,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R21,Lunes,1,Sentadillas,5,5,180,90.0,Calentar 5 minutos antes de empezar
+R21,Lunes,2,Press de banca,5,5,180,72.5,
+R21,Miercoles,1,Peso muerto,5,5,180,105.0,Calentar 5 minutos antes de empezar
+R21,Miercoles,2,Press militar,5,5,150,45.0,
+R21,Miercoles,3,Dominadas,4,6,120,,
+R21,Sabado,1,Remo con barra,5,5,150,65.0,Calentar 5 minutos antes de empezar
+R21,Sabado,2,Sentadillas,4,6,180,85.0,
+R21,Sabado,3,Abdominales,3,15,60,,
+R22,Lunes,1,Press de banca,4,10,90,40.0,Calentar 5 minutos antes de empezar
+R22,Lunes,2,Press militar,4,10,90,25.0,
+R22,Lunes,3,Extensión de tríceps,3,12,60,15.0,
+R22,Miercoles,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R22,Miercoles,2,Remo con barra,4,10,90,35.0,
+R22,Miercoles,3,Curl de bíceps,3,12,60,10.0,
+R22,Viernes,1,Sentadillas,4,10,120,50.0,Calentar 5 minutos antes de empezar
+R22,Viernes,2,Zancadas,3,12,90,12.5,
+R22,Viernes,3,Peso muerto,3,8,120,60.0,
+R23,Martes,1,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R23,Martes,2,Sentadillas,3,15,45,,
+R23,Martes,3,Flexiones,3,12,45,,
+R23,Martes,4,Abdominales,3,20,30,,
+R23,Jueves,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R23,Jueves,2,Remo con barra,3,15,45,20.0,
+R23,Jueves,3,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R23,Sabado,1,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R23,Sabado,2,Abdominales,4,20,30,,
+R23,Sabado,3,Flexiones,3,10,45,,
+R24,Miercoles,1,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R24,Miercoles,2,Flexiones,3,15,30,,
+R24,Miercoles,3,Abdominales,3,25,30,,
+R24,Sabado,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R24,Sabado,2,Sentadillas,3,20,40,,
+R24,Sabado,3,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R25,Martes,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R25,Martes,2,Flexiones,3,10,60,,
+R25,Martes,3,Remo con barra,3,12,60,12.5,
+R25,Martes,4,Abdominales,3,15,45,,
+R25,Jueves,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R25,Jueves,2,Press militar,3,12,60,10.0,
+R25,Jueves,3,Curl de bíceps,3,12,60,5.0,
+R25,Jueves,4,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R26,Martes,1,Sentadillas,5,5,180,70.0,Calentar 5 minutos antes de empezar
+R26,Martes,2,Press de banca,5,5,180,55.0,
+R26,Jueves,1,Peso muerto,5,5,180,80.0,Calentar 5 minutos antes de empezar
+R26,Jueves,2,Press militar,5,5,150,35.0,
+R26,Jueves,3,Dominadas,4,6,120,,
+R26,Sabado,1,Remo con barra,5,5,150,50.0,Calentar 5 minutos antes de empezar
+R26,Sabado,2,Sentadillas,4,6,180,65.0,
+R26,Sabado,3,Abdominales,3,15,60,,
+R27,Lunes,1,Press de banca,4,10,90,52.5,Calentar 5 minutos antes de empezar
+R27,Lunes,2,Press militar,4,10,90,32.5,
+R27,Lunes,3,Extensión de tríceps,3,12,60,20.0,
+R27,Miercoles,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R27,Miercoles,2,Remo con barra,4,10,90,45.0,
+R27,Miercoles,3,Curl de bíceps,3,12,60,12.5,
+R27,Sabado,1,Sentadillas,4,10,120,65.0,Calentar 5 minutos antes de empezar
+R27,Sabado,2,Zancadas,3,12,90,15.0,
+R27,Sabado,3,Peso muerto,3,8,120,77.5,
+R28,Lunes,1,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R28,Lunes,2,Sentadillas,3,15,45,,
+R28,Lunes,3,Flexiones,3,12,45,,
+R28,Lunes,4,Abdominales,3,20,30,,
+R28,Miercoles,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R28,Miercoles,2,Remo con barra,3,15,45,20.0,
+R28,Miercoles,3,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R28,Viernes,1,Caminata rápida,1,1,0,,30 minutos a ritmo constante
+R28,Viernes,2,Abdominales,4,20,30,,
+R28,Viernes,3,Flexiones,3,10,45,,
+R29,Lunes,1,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R29,Lunes,2,Flexiones,3,15,30,,
+R29,Lunes,3,Abdominales,3,25,30,,
+R29,Jueves,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R29,Jueves,2,Sentadillas,3,20,40,,
+R29,Jueves,3,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R30,Miercoles,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R30,Miercoles,2,Flexiones,3,10,60,,
+R30,Miercoles,3,Remo con barra,3,12,60,20.0,
+R30,Miercoles,4,Abdominales,3,15,45,,
+R30,Sabado,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R30,Sabado,2,Press militar,3,12,60,15.0,
+R30,Sabado,3,Curl de bíceps,3,12,60,7.5,
+R30,Sabado,4,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R31,Lunes,1,Sentadillas,5,5,180,70.0,Calentar 5 minutos antes de empezar
+R31,Lunes,2,Press de banca,5,5,180,55.0,
+R31,Miercoles,1,Peso muerto,5,5,180,80.0,Calentar 5 minutos antes de empezar
+R31,Miercoles,2,Press militar,5,5,150,35.0,
+R31,Miercoles,3,Dominadas,4,6,120,,
+R31,Viernes,1,Remo con barra,5,5,150,50.0,Calentar 5 minutos antes de empezar
+R31,Viernes,2,Sentadillas,4,6,180,65.0,
+R31,Viernes,3,Abdominales,3,15,60,,
+R32,Martes,1,Press de banca,4,10,90,25.0,Calentar 5 minutos antes de empezar
+R32,Martes,2,Press militar,4,10,90,15.0,
+R32,Martes,3,Extensión de tríceps,3,12,60,10.0,
+R32,Jueves,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R32,Jueves,2,Remo con barra,4,10,90,20.0,
+R32,Jueves,3,Curl de bíceps,3,12,60,5.0,
+R32,Sabado,1,Sentadillas,4,10,120,30.0,Calentar 5 minutos antes de empezar
+R32,Sabado,2,Zancadas,3,12,90,7.5,
+R32,Sabado,3,Peso muerto,3,8,120,35.0,
+R33,Lunes,1,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R33,Lunes,2,Sentadillas,3,15,45,,
+R33,Lunes,3,Flexiones,3,12,45,,
+R33,Lunes,4,Abdominales,3,20,30,,
+R33,Miercoles,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R33,Miercoles,2,Remo con barra,3,15,45,25.0,
+R33,Miercoles,3,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R33,Sabado,1,Caminata rápida,1,1,0,,15 minutos a ritmo constante
+R33,Sabado,2,Abdominales,4,20,30,,
+R33,Sabado,3,Flexiones,3,10,45,,
+R34,Martes,1,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R34,Martes,2,Flexiones,3,15,30,,
+R34,Martes,3,Abdominales,3,25,30,,
+R34,Jueves,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R34,Jueves,2,Sentadillas,3,20,40,,
+R34,Jueves,3,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R35,Lunes,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R35,Lunes,2,Flexiones,3,10,60,,
+R35,Lunes,3,Remo con barra,3,12,60,25.0,
+R35,Lunes,4,Abdominales,3,15,45,,
+R35,Jueves,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R35,Jueves,2,Press militar,3,12,60,20.0,
+R35,Jueves,3,Curl de bíceps,3,12,60,10.0,
+R35,Jueves,4,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R36,Lunes,1,Sentadillas,5,5,180,42.5,Calentar 5 minutos antes de empezar
+R36,Lunes,2,Press de banca,5,5,180,32.5,
+R36,Miercoles,1,Peso muerto,5,5,180,47.5,Calentar 5 minutos antes de empezar
+R36,Miercoles,2,Press militar,5,5,150,20.0,
+R36,Miercoles,3,Dominadas,4,6,120,,
+R36,Sabado,1,Remo con barra,5,5,150,30.0,Calentar 5 minutos antes de empezar
+R36,Sabado,2,Sentadillas,4,6,180,40.0,
+R36,Sabado,3,Abdominales,3,15,60,,
+R37,Lunes,1,Press de banca,4,10,90,52.5,Calentar 5 minutos antes de empezar
+R37,Lunes,2,Press militar,4,10,90,32.5,
+R37,Lunes,3,Extensión de tríceps,3,12,60,20.0,
+R37,Miercoles,1,Dominadas,4,8,90,,Calentar 5 minutos antes de empezar
+R37,Miercoles,2,Remo con barra,4,10,90,45.0,
+R37,Miercoles,3,Curl de bíceps,3,12,60,12.5,
+R37,Viernes,1,Sentadillas,4,10,120,65.0,Calentar 5 minutos antes de empezar
+R37,Viernes,2,Zancadas,3,12,90,15.0,
+R37,Viernes,3,Peso muerto,3,8,120,77.5,
+R38,Martes,1,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R38,Martes,2,Sentadillas,3,15,45,,
+R38,Martes,3,Flexiones,3,12,45,,
+R38,Martes,4,Abdominales,3,20,30,,
+R38,Jueves,1,Zancadas,3,14,45,,Calentar 5 minutos antes de empezar
+R38,Jueves,2,Remo con barra,3,15,45,12.5,
+R38,Jueves,3,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R38,Sabado,1,Caminata rápida,1,1,0,,20 minutos a ritmo constante
+R38,Sabado,2,Abdominales,4,20,30,,
+R38,Sabado,3,Flexiones,3,10,45,,
+R39,Miercoles,1,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R39,Miercoles,2,Flexiones,3,15,30,,
+R39,Miercoles,3,Abdominales,3,25,30,,
+R39,Sabado,1,Zancadas,3,20,40,,Calentar 5 minutos antes de empezar
+R39,Sabado,2,Sentadillas,3,20,40,,
+R39,Sabado,3,Caminata rápida,1,1,0,,25 minutos a ritmo constante
+R40,Martes,1,Sentadillas,3,12,60,,Calentar 5 minutos antes de empezar
+R40,Martes,2,Flexiones,3,10,60,,
+R40,Martes,3,Remo con barra,3,12,60,12.5,
+R40,Martes,4,Abdominales,3,15,45,,
+R40,Jueves,1,Zancadas,3,12,60,,Calentar 5 minutos antes de empezar
+R40,Jueves,2,Press militar,3,12,60,10.0,
+R40,Jueves,3,Curl de bíceps,3,12,60,5.0,
+R40,Jueves,4,Caminata rápida,1,1,0,,30 minutos a ritmo constante

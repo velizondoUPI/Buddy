@@ -1,0 +1,578 @@
+﻿@page "/administracion/carga-inicial"
+@attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
+@inherits PaginaBuddy
+@using Buddy.Importacion
+@inject ILogger<CargaInicial> RegistroCarga
+
+@* Carga inicial de socios, entrenadores y rutinas desde archivos CSV. La página solo lee los archivos y muestra el
+   resultado: Buddy.Core valida la estructura, los datos, los duplicados y los permisos, y registra cada fila. *@
+
+<PageTitle>Carga inicial · Buddy</PageTitle>
+
+<h1 class="h3 mb-2">Carga inicial</h1>
+<p class="text-body-secondary">
+    Importa socios, entrenadores y rutinas desde archivos CSV. Los registros existentes nunca se modifican: las filas
+    con datos incorrectos o repetidos se rechazan con su motivo y las demás se importan. Importe primero los
+    entrenadores y después las rutinas.
+</p>
+
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
+
+@if (advertencia != null)
+{
+    <div class="alert alert-warning" role="status">@advertencia</div>
+}
+
+@if (estadoProceso != null)
+{
+    <div class="alert alert-info d-flex align-items-center gap-2" role="status">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+        <span>@estadoProceso</span>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body small">
+        <h2 class="h6">Formato de los archivos</h2>
+        <ul class="mb-0">
+            <li>CSV con codificación UTF-8 y valores separados por comas. En Excel: <em>Guardar como → CSV UTF-8 (delimitado por comas)</em>.</li>
+            <li>La primera fila contiene los nombres de las columnas, en cualquier orden. No se admiten columnas adicionales.</li>
+            <li>Los valores que contienen comas van entre comillas dobles, por ejemplo <code>"NSCA, Primeros auxilios"</code>.</li>
+            <li>Fechas con formato año-mes-día (<code>1998-04-12</code>) y decimales con punto (<code>61.5</code>).</li>
+            <li>Máximo @(LectorCsv.TamanoMaximoBytes / 1_048_576) MB y @LectorCsv.MaximoRegistros registros por archivo.</li>
+            <li>No se importan identificadores: Buddy los asigna al registrar cada fila.</li>
+        </ul>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Socios</h2>
+
+                @if (respaldo.Usuarios)
+                {
+                    <div class="alert alert-warning" role="status">
+                        Los socios se recuperaron desde una copia de respaldo: no se pueden importar registros hasta restaurar el archivo principal.
+                    </div>
+                }
+
+                <p class="small mb-1">Columnas requeridas:</p>
+                <p class="small"><code>@string.Join(",", CargaInicialController.ColumnasUsuarios)</code></p>
+                <p class="small mb-1">Ejemplo:</p>
+                <p class="small"><code>Ana Ficticia Mora,ana.ficticia,1998-04-12,61.5,1.64,ana.ficticia@ejemplo.test</code></p>
+                <p class="small text-body-secondary">
+                    Todas las columnas son obligatorias. El peso va en kilogramos y la altura en metros.
+                    Los socios importados quedan sin cuenta de acceso; se crea después desde <a href="socios/usuarios">Usuarios</a>.
+                </p>
+
+                <label class="form-label" for="archivoSocios">Archivo de socios</label>
+                <InputFile id="archivoSocios" @key="Version(TipoCarga.Socios)" class="form-control" accept=".csv,text/csv"
+                           disabled="@(Ocupado || respaldo.Usuarios)" OnChange="e => SeleccionarAsync(e, TipoCarga.Socios)" />
+                @DescripcionArchivo(TipoCarga.Socios)
+                @Acciones(TipoCarga.Socios)
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Entrenadores</h2>
+
+                @if (respaldo.Entrenadores)
+                {
+                    <div class="alert alert-warning" role="status">
+                        Los entrenadores se recuperaron desde una copia de respaldo: no se pueden importar registros hasta restaurar el archivo principal.
+                    </div>
+                }
+
+                <p class="small mb-1">Columnas requeridas:</p>
+                <p class="small"><code>@string.Join(",", CargaInicialController.ColumnasEntrenadores)</code></p>
+                <p class="small mb-1">Ejemplo:</p>
+                <p class="small"><code>FIC-0001,Carlos,Ficticio,Solano,1990-02-20,carlos.ficticio@ejemplo.test,carlos.entrena,8800-0001,EntrenadorPersonal,EntrenamientoFuerza,"NSCA, Primeros auxilios",5</code></p>
+                <ul class="small text-body-secondary">
+                    <li><code>segundo_apellido</code> y <code>certificaciones</code> pueden quedar vacíos; las demás columnas son obligatorias.</li>
+                    <li><code>tipo</code>: @string.Join(", ", Enum.GetNames<TipoEntrenador>()).</li>
+                    <li><code>especialidad</code>: @string.Join(", ", Enum.GetNames<EspecialidadEntrenador>()).</li>
+                    <li>El archivo no debe contener contraseñas: todos los entrenadores reciben la contraseña inicial indicada abajo.</li>
+                </ul>
+
+                <label class="form-label" for="archivoEntrenadores">Archivo de entrenadores</label>
+                <InputFile id="archivoEntrenadores" @key="Version(TipoCarga.Entrenadores)" class="form-control" accept=".csv,text/csv"
+                           disabled="@(Ocupado || respaldo.Entrenadores)" OnChange="e => SeleccionarAsync(e, TipoCarga.Entrenadores)" />
+                @DescripcionArchivo(TipoCarga.Entrenadores)
+
+                <div class="row g-3 mt-1">
+                    <div class="col-md-6">
+                        <label class="form-label" for="contrasenaInicial">Contraseña inicial</label>
+                        <input id="contrasenaInicial" type="password" class="form-control" autocomplete="new-password"
+                               disabled="@Ocupado" @bind="contrasenaInicial" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="confirmacionContrasena">Confirmar contraseña</label>
+                        <input id="confirmacionContrasena" type="password" class="form-control" autocomplete="new-password"
+                               disabled="@Ocupado" @bind="confirmacionContrasena" />
+                    </div>
+                </div>
+                <p class="form-text">
+                    Al menos @EntrenadorController.LongitudMinimaContrasena caracteres. Se guarda cifrada para cada entrenador y
+                    no se muestra en el resultado. Comuníquela a los entrenadores por un medio seguro.
+                </p>
+
+                @Acciones(TipoCarga.Entrenadores)
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Rutinas y ejercicios</h2>
+
+                @if (respaldo.Rutinas)
+                {
+                    <div class="alert alert-warning" role="status">
+                        Los entrenadores, las rutinas o el catálogo de ejercicios se recuperaron desde una copia de respaldo:
+                        no se pueden importar rutinas hasta restaurar el archivo principal.
+                    </div>
+                }
+
+                <p class="small">
+                    Se usan dos archivos unidos por la clave de la rutina. Cada rutina se importa completa, con todos sus
+                    ejercicios, o se rechaza completa.
+                </p>
+                <ul class="small text-body-secondary">
+                    <li><code>entrenador</code>: nombre de usuario de un entrenador personal con la cuenta activa.</li>
+                    <li><code>objetivo</code>: @string.Join(", ", Enum.GetNames<ObjetivoRutina>()).</li>
+                    <li><code>dificultad</code>: @string.Join(", ", Enum.GetNames<NivelDificultad>()).</li>
+                    <li><code>dia</code>: @string.Join(", ", Enum.GetNames<DiaSemana>()). Los días de la rutina son los días de sus ejercicios.</li>
+                    <li><code>ejercicio</code>: nombre de un ejercicio activo del <a href="entrenamiento/ejercicios">catálogo</a>; la descripción se toma del catálogo.</li>
+                    <li><code>peso_kg</code> e <code>indicaciones</code> pueden quedar vacíos; las demás columnas son obligatorias.</li>
+                    <li>Un entrenador no puede tener dos rutinas activas con el mismo nombre.</li>
+                </ul>
+
+                <div class="row g-4">
+                    <div class="col-xl-6">
+                        <p class="small mb-1">Columnas del archivo de rutinas:</p>
+                        <p class="small"><code>@string.Join(",", CargaInicialController.ColumnasRutinas)</code></p>
+                        <p class="small mb-1">Ejemplo:</p>
+                        <p class="small"><code>R01,carlos.entrena,Fuerza básica,DesarrolloFuerza,Principiante,Rutina de iniciación a la fuerza,60</code></p>
+
+                        <label class="form-label" for="archivoRutinas">Archivo de rutinas</label>
+                        <InputFile id="archivoRutinas" @key="Version(TipoCarga.Rutinas)" class="form-control" accept=".csv,text/csv"
+                                   disabled="@(Ocupado || respaldo.Rutinas)" OnChange="e => SeleccionarAsync(e, TipoCarga.Rutinas)" />
+                        @DescripcionArchivo(TipoCarga.Rutinas)
+                    </div>
+                    <div class="col-xl-6">
+                        <p class="small mb-1">Columnas del archivo de ejercicios:</p>
+                        <p class="small"><code>@string.Join(",", CargaInicialController.ColumnasEjerciciosRutina)</code></p>
+                        <p class="small mb-1">Ejemplo:</p>
+                        <p class="small"><code>R01,Lunes,1,Sentadillas,3,12,90,20,Mantener la espalda recta</code></p>
+
+                        <label class="form-label" for="archivoEjerciciosRutina">Archivo de ejercicios</label>
+                        <InputFile id="archivoEjerciciosRutina" @key="Version(TipoCarga.Ejercicios)" class="form-control" accept=".csv,text/csv"
+                                   disabled="@(Ocupado || respaldo.Rutinas)" OnChange="e => SeleccionarAsync(e, TipoCarga.Ejercicios)" />
+                        @DescripcionArchivo(TipoCarga.Ejercicios)
+                    </div>
+                </div>
+
+                @Acciones(TipoCarga.Rutinas)
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (resumen != null)
+{
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h2 class="h5 mb-3">Resultado: @TextoTipo(resumen.Tipo) · @resumen.NombreArchivo</h2>
+
+            <div class="row g-3 mb-3">
+                <div class="col-sm-4"><Indicador Titulo="Registros procesados" Valor="@resumen.Resultado.TotalProcesados.ToString()" /></div>
+                <div class="col-sm-4"><Indicador Titulo="Importados" Valor="@resumen.Resultado.Importados.Count.ToString()" /></div>
+                <div class="col-sm-4"><Indicador Titulo="Rechazados" Valor="@resumen.Resultado.Rechazados.Count.ToString()" /></div>
+            </div>
+
+            <div class="form-check mb-2">
+                <input id="soloRechazados" type="checkbox" class="form-check-input" @bind="soloRechazados" />
+                <label class="form-check-label" for="soloRechazados">Mostrar solo los registros rechazados</label>
+            </div>
+
+            @if (resumen.Tipo == TipoCarga.Rutinas)
+            {
+                <p class="small text-body-secondary">
+                    Las líneas corresponden al archivo de rutinas, salvo cuando el motivo indica el archivo de ejercicios.
+                </p>
+            }
+
+            @{ List<FilaResultado> filas = FilasVisibles(); }
+            @if (filas.Count == 0)
+            {
+                <p class="mb-0 text-body-secondary">No hay registros que mostrar.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table id="tablaResultado" class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="text-end">Línea</th>
+                                <th>@(resumen.Tipo == TipoCarga.Rutinas ? "Clave" : "Nombre de usuario")</th>
+                                <th>Estado</th>
+                                <th>Motivo del rechazo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (FilaResultado fila in filas)
+                            {
+                                <tr>
+                                    <td class="text-end">@fila.Linea</td>
+                                    <td>@(fila.Identificador.Length == 0 ? "—" : fila.Identificador)</td>
+                                    <td>
+                                        <span class="badge @(fila.Motivo == null ? "text-bg-success" : "text-bg-danger")">
+                                            @(fila.Motivo == null ? "Importado" : "Rechazado")
+                                        </span>
+                                    </td>
+                                    <td class="small">@fila.Motivo</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    protected override string Politica => PoliticasAcceso.GestionGimnasio;
+
+    // Cada valor corresponde a un archivo. Las rutinas se importan junto con el archivo de sus ejercicios.
+    private enum TipoCarga { Socios, Entrenadores, Rutinas, Ejercicios }
+
+    // Indica qué datos se recuperaron desde una copia de respaldo y, por lo tanto, no se pueden importar.
+    private sealed record EstadoRespaldo(bool Usuarios, bool Entrenadores, bool Rutinas);
+
+    // Archivo leído en memoria, con la cantidad de filas que encontró la revisión previa.
+    private sealed record ArchivoSeleccionado(string Nombre, byte[] Contenido, int Filas, int FilasConError);
+
+    private sealed record ResumenCarga(TipoCarga Tipo, string NombreArchivo, ResultadoImportacion Resultado);
+
+    // Fila de la tabla de resultados: Motivo es null cuando el registro se importó.
+    private sealed record FilaResultado(int Linea, string Identificador, string? Motivo);
+
+    private EstadoRespaldo respaldo = new(false, false, false);
+
+    private readonly Dictionary<TipoCarga, ArchivoSeleccionado> archivos = new();
+
+    // Cambiar la versión vuelve a crear el InputFile, que así olvida el archivo elegido.
+    private readonly Dictionary<TipoCarga, int> versiones = new();
+
+    private string? contrasenaInicial;
+    private string? confirmacionContrasena;
+
+    private TipoCarga? confirmando;
+    private string? estadoProceso;
+    private string? advertencia;
+    private ResumenCarga? resumen;
+    private bool soloRechazados;
+
+    // Mientras se lee un archivo o se importa, todas las acciones quedan desactivadas.
+    private bool Ocupado => estadoProceso != null;
+
+    protected override async Task CargarAsync()
+    {
+        respaldo = await ConsultarAsync(c => new EstadoRespaldo(
+            c.Usuarios.DatosRecuperadosDelRespaldo,
+            c.Entrenadores.DatosRecuperadosDelRespaldo,
+            c.Entrenadores.DatosRecuperadosDelRespaldo || c.Rutinas.DatosRecuperadosDelRespaldo
+                || c.CatalogoEjercicios.DatosRecuperadosDelRespaldo)) ?? respaldo;
+    }
+
+    // ===================== Selección del archivo =====================
+
+    // Lee el archivo fuera de las operaciones de Buddy y revisa su estructura con el mismo lector que usa la
+    // importación, para avisar de inmediato. Al importar, Buddy.Core vuelve a validar el archivo completo.
+    private async Task SeleccionarAsync(InputFileChangeEventArgs e, TipoCarga tipo)
+    {
+        if (Ocupado)
+            return;
+
+        LimpiarAvisos();
+        confirmando = null;
+        Asignar(tipo, null);
+
+        IBrowserFile archivo = e.File;
+        if (!archivo.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            RechazarArchivo(tipo, "Seleccione un archivo con extensión .csv.");
+            return;
+        }
+
+        if (archivo.Size > LectorCsv.TamanoMaximoBytes)
+        {
+            RechazarArchivo(tipo, $"{archivo.Name}: el archivo supera el tamaño máximo permitido de 1 MB.");
+            return;
+        }
+
+        estadoProceso = "Leyendo el archivo…";
+        try
+        {
+            byte[] contenido = await LeerAsync(archivo);
+            ArchivoCsv csv = LectorCsv.Leer(contenido, Columnas(tipo));
+            Asignar(tipo, new ArchivoSeleccionado(archivo.Name, contenido, csv.Filas.Count, csv.FilasRechazadas.Count));
+        }
+        catch (ArgumentException ex)
+        {
+            RechazarArchivo(tipo, $"{archivo.Name}: {ex.Message}");
+        }
+        catch (IOException ex)
+        {
+            RegistroCarga.LogWarning(ex, "No se pudo leer el archivo seleccionado para la carga inicial.");
+            RechazarArchivo(tipo, "No se pudo leer el archivo. Vuelva a seleccionarlo.");
+        }
+        finally
+        {
+            estadoProceso = null;
+        }
+    }
+
+    private static async Task<byte[]> LeerAsync(IBrowserFile archivo)
+    {
+        await using Stream flujo = archivo.OpenReadStream(LectorCsv.TamanoMaximoBytes);
+        using MemoryStream memoria = new();
+        await flujo.CopyToAsync(memoria);
+        return memoria.ToArray();
+    }
+
+    private void RechazarArchivo(TipoCarga tipo, string mensaje)
+    {
+        MensajeError = mensaje;
+        Descartar(tipo);
+    }
+
+    // ===================== Importación =====================
+
+    private void SolicitarConfirmacion(TipoCarga tipo)
+    {
+        if (Ocupado || !ListoParaImportar(tipo))
+            return;
+
+        LimpiarAvisos();
+        confirmando = tipo;
+    }
+
+    private void CancelarConfirmacion() => confirmando = null;
+
+    private async Task ImportarAsync()
+    {
+        if (Ocupado || confirmando is not TipoCarga tipo || !ListoParaImportar(tipo))
+            return;
+
+        byte[] contenido = archivos[tipo].Contenido;
+        byte[] ejercicios = tipo == TipoCarga.Rutinas ? archivos[TipoCarga.Ejercicios].Contenido : [];
+        string nombres = NombreArchivos(tipo);
+
+        confirmando = null;
+        LimpiarAvisos();
+        resumen = null;
+        soloRechazados = false;
+        estadoProceso = $"Importando {TextoTipo(tipo).ToLowerInvariant()} de {nombres}… No cierre ni recargue la página.";
+
+        SesionIniciada sesion = Sesion;
+        string contrasena = contrasenaInicial ?? string.Empty;
+        string confirmacion = confirmacionContrasena ?? string.Empty;
+        ResultadoImportacion? resultado = null;
+        ImportacionInterrumpidaException? interrupcion = null;
+
+        try
+        {
+            // Sin otra operación en curso, AccesoBuddy ejecuta la importación sin ceder el turno: se cede aquí
+            // para que la página muestre el indicador y desactive los botones antes de empezar.
+            await Task.Yield();
+
+            // Una interrupción por un error de guardado deja registros importados: se conserva su resumen.
+            bool completada = await EjecutarAsync(c =>
+            {
+                try
+                {
+                    resultado = tipo switch
+                    {
+                        TipoCarga.Socios => c.CargaInicial.ImportarUsuarios(sesion, contenido),
+                        TipoCarga.Entrenadores => c.CargaInicial.ImportarEntrenadores(sesion, contenido, contrasena, confirmacion),
+                        _ => c.CargaInicial.ImportarRutinas(sesion, contenido, ejercicios)
+                    };
+                }
+                catch (ImportacionInterrumpidaException ex)
+                {
+                    interrupcion = ex;
+                    resultado = ex.Resultado;
+                }
+            });
+
+            if (completada && resultado != null)
+                MostrarResultado(tipo, nombres, resultado, interrupcion);
+        }
+        finally
+        {
+            // La contraseña solo vive mientras dura la importación.
+            if (tipo == TipoCarga.Entrenadores)
+            {
+                contrasenaInicial = null;
+                confirmacionContrasena = null;
+            }
+
+            estadoProceso = null;
+        }
+    }
+
+    private void MostrarResultado(TipoCarga tipo, string nombres, ResultadoImportacion resultado,
+        ImportacionInterrumpidaException? interrupcion)
+    {
+        resumen = new ResumenCarga(tipo, nombres, resultado);
+
+        // Los archivos ya se procesaron: para repetir la importación hay que volver a seleccionarlos.
+        Descartar(tipo);
+        if (tipo == TipoCarga.Rutinas)
+            Descartar(TipoCarga.Ejercicios);
+
+        int importados = resultado.Importados.Count;
+        int rechazados = resultado.Rechazados.Count;
+        string registros = TextoTipo(tipo).ToLowerInvariant();
+
+        if (interrupcion != null)
+        {
+            RegistroCarga.LogError(interrupcion, "La carga inicial se interrumpió por un error al guardar los datos.");
+            MensajeError = interrupcion.Message;
+        }
+        else if (rechazados == 0)
+        {
+            MensajeExito = $"Importación completa: {importados} {registros} de {nombres}.";
+        }
+        else if (importados == 0)
+        {
+            advertencia = $"No se importó ningún registro: las {rechazados} filas de {nombres} fueron rechazadas. Revise los motivos en la tabla.";
+        }
+        else
+        {
+            advertencia = $"Se importaron {importados} {registros} y se rechazaron {rechazados} filas de {nombres}. Revise los motivos en la tabla.";
+        }
+    }
+
+    // ===================== Partes de cada sección =====================
+
+    private RenderFragment<TipoCarga> DescripcionArchivo => tipo =>
+        @<div class="form-text mb-2">
+            @if (ArchivoDe(tipo) is ArchivoSeleccionado archivo)
+            {
+                <span>@archivo.Nombre: @archivo.Filas filas de datos, que se validarán al importar.</span>
+                @if (archivo.FilasConError > 0)
+                {
+                    <span class="text-danger"> Además, @archivo.FilasConError filas no tienen la cantidad de valores del encabezado y se rechazarán.</span>
+                }
+            }
+            else
+            {
+                <span>Ningún archivo seleccionado.</span>
+            }
+        </div>;
+
+    // Primero se pide la confirmación; la importación empieza solo al confirmar.
+    private RenderFragment<TipoCarga> Acciones => tipo =>
+        @<div class="mt-3">
+            @if (confirmando == tipo && ListoParaImportar(tipo))
+            {
+                <div class="alert alert-warning mb-0" role="alert">
+                    <p class="mb-2">
+                        Se procesarán las filas de <strong>@NombreArchivos(tipo)</strong>. Las filas válidas se guardarán de inmediato
+                        y no se pueden deshacer desde la carga inicial. ¿Desea continuar?
+                    </p>
+                    <button type="button" class="btn btn-warning me-2" disabled="@Ocupado" @onclick="ImportarAsync">Confirmar importación</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@Ocupado" @onclick="CancelarConfirmacion">Cancelar</button>
+                </div>
+            }
+            else
+            {
+                <button type="button" class="btn btn-primary" disabled="@(Ocupado || Bloqueado(tipo) || !ListoParaImportar(tipo))"
+                        @onclick="() => SolicitarConfirmacion(tipo)">
+                    Importar @TextoTipo(tipo).ToLowerInvariant()
+                </button>
+            }
+        </div>;
+
+    // ===================== Apoyo =====================
+
+    private bool Bloqueado(TipoCarga tipo) => tipo switch
+    {
+        TipoCarga.Socios => respaldo.Usuarios,
+        TipoCarga.Entrenadores => respaldo.Entrenadores,
+        _ => respaldo.Rutinas
+    };
+
+    // Las rutinas necesitan también el archivo de sus ejercicios.
+    private bool ListoParaImportar(TipoCarga tipo) =>
+        archivos.ContainsKey(tipo) && (tipo != TipoCarga.Rutinas || archivos.ContainsKey(TipoCarga.Ejercicios));
+
+    private string NombreArchivos(TipoCarga tipo) => tipo == TipoCarga.Rutinas
+        ? $"{archivos[TipoCarga.Rutinas].Nombre} y {archivos[TipoCarga.Ejercicios].Nombre}"
+        : archivos[tipo].Nombre;
+
+    private List<FilaResultado> FilasVisibles()
+    {
+        if (resumen == null)
+            return [];
+
+        IEnumerable<FilaResultado> rechazadas = resumen.Resultado.Rechazados.Select(r => new FilaResultado(r.Linea, r.Identificador, r.Motivo));
+        if (soloRechazados)
+            return rechazadas.ToList();
+
+        return resumen.Resultado.Importados.Select(r => new FilaResultado(r.Linea, r.Identificador, null))
+            .Concat(rechazadas)
+            .OrderBy(f => f.Linea)
+            .ToList();
+    }
+
+    private void LimpiarAvisos()
+    {
+        LimpiarMensajes();
+        advertencia = null;
+    }
+
+    private ArchivoSeleccionado? ArchivoDe(TipoCarga tipo) => archivos.GetValueOrDefault(tipo);
+
+    private void Asignar(TipoCarga tipo, ArchivoSeleccionado? archivo)
+    {
+        if (archivo == null)
+            archivos.Remove(tipo);
+        else
+            archivos[tipo] = archivo;
+    }
+
+    private int Version(TipoCarga tipo) => versiones.GetValueOrDefault(tipo);
+
+    // Olvida el archivo y limpia el selector.
+    private void Descartar(TipoCarga tipo)
+    {
+        Asignar(tipo, null);
+        versiones[tipo] = Version(tipo) + 1;
+    }
+
+    private static IReadOnlyList<string> Columnas(TipoCarga tipo) => tipo switch
+    {
+        TipoCarga.Socios => CargaInicialController.ColumnasUsuarios,
+        TipoCarga.Entrenadores => CargaInicialController.ColumnasEntrenadores,
+        TipoCarga.Rutinas => CargaInicialController.ColumnasRutinas,
+        _ => CargaInicialController.ColumnasEjerciciosRutina
+    };
+
+    private static string TextoTipo(TipoCarga tipo) => tipo switch
+    {
+        TipoCarga.Socios => "Socios",
+        TipoCarga.Entrenadores => "Entrenadores",
+        TipoCarga.Rutinas => "Rutinas",
+        _ => "Ejercicios"
+    };
+}
