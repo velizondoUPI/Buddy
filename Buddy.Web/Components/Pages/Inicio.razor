@@ -1,168 +1,97 @@
 ﻿@page "/"
-@inject AccesoBuddy Acceso
-@inject ILogger<Inicio> Logger
+@inherits PaginaBuddy
+
+@* Pantalla de inicio: cuatro indicadores de solo lectura según el rol de la sesión.
+   Buddy.Core los calcula (ResumenInicioController) solo con los datos de la persona que inició sesión;
+   la página no modifica registros, no evalúa insignias ni genera notificaciones. *@
 
 <PageTitle>Inicio · Buddy</PageTitle>
 
 <section class="mb-4">
     <h1 class="h3 mb-1">@titulo</h1>
-    <p class="text-body-secondary mb-0">
-        Buddy centraliza la gestión de socios, entrenadores, clases y entrenamientos del gimnasio.
-    </p>
+    <p class="text-body-secondary mb-0">@descripcion</p>
 </section>
 
+<MensajesOperacion Error="@MensajeError" Exito="@MensajeExito" />
 
-<div class="row g-3 mb-4">
-    <div class="col-12 col-lg-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h2 class="h6 text-body-secondary text-uppercase mb-0">Estado de los datos</h2>
-                    @switch (estado)
-                    {
-                        case EstadoDatos.Verificando:
-                            <span class="spinner-border spinner-border-sm text-secondary" aria-hidden="true"></span>
-                            break;
-                        case EstadoDatos.Disponible:
-                            <span class="badge text-bg-success">Disponible</span>
-                            break;
-                        case EstadoDatos.RecuperadosDelRespaldo:
-                            <span class="badge text-bg-warning">Recuperados del respaldo</span>
-                            break;
-                        default:
-                            <span class="badge text-bg-danger">No disponible</span>
-                            break;
-                    }
-                </div>
-
-                @switch (estado)
-                {
-                    case EstadoDatos.Verificando:
-                        <p class="mb-0" role="status">Comprobando los datos…</p>
-                        break;
-                    case EstadoDatos.Disponible:
-                        <p class="mb-0">Los datos se cargaron correctamente.</p>
-                        break;
-                    case EstadoDatos.RecuperadosDelRespaldo:
-                        <p class="mb-0">
-                            Estos módulos se recuperaron desde una copia de respaldo y no admiten cambios
-                            hasta restaurar sus datos: @string.Join(", ", modulosRecuperados).
-                        </p>
-                        break;
-                    default:
-                        <p class="mb-0">
-                            No se pudieron cargar los datos. El detalle quedó registrado en el servidor.
-                        </p>
-                        break;
-                }
-            </div>
-        </div>
+@if (panel?.DatosDeRespaldo.Count > 0)
+{
+    <div class="alert alert-warning" role="status">
+        Estos datos se recuperaron desde una copia de respaldo y podrían no incluir los últimos cambios:
+        @string.Join(", ", panel.DatosDeRespaldo).
     </div>
+}
 
-    <div class="col-12 col-md-6 col-lg-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body">
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Módulos disponibles</h2>
-                <p class="display-6 fw-semibold mb-1">
-                    @areasVisibles.Sum(a => a.Modulos.Count(m => m.Disponible))
-                </p>
-                <p class="mb-0 text-body-secondary">Módulos que puede usar según su rol.</p>
+@if (panel != null)
+{
+    <div class="row g-3">
+        @foreach (TarjetaInicio tarjeta in panel.Tarjetas)
+        {
+            <div class="col-12 col-sm-6 col-xl-3">
+                <Indicador Titulo="@tarjeta.Titulo" Valor="@tarjeta.Valor" />
             </div>
-        </div>
+        }
     </div>
-
-    <div class="col-12 col-md-6 col-lg-4">
-        <div class="card h-100 shadow-sm">
-            <div class="card-body">
-                <h2 class="h6 text-body-secondary text-uppercase mb-2">Acceso y seguridad</h2>
-                <p class="mb-0">
-                    Cada persona inicia sesión con su propia cuenta y solo ve los módulos de su rol:
-                    administrador, entrenador o socio. Las contraseñas se protegen mediante hashing con sal;
-                    Buddy no almacena la contraseña original. Una cuenta desactivada pierde el acceso de inmediato.
-                </p>
-            </div>
-        </div>
-    </div>
-</div>
-
-<h2 class="h5 mb-3">Módulos del sistema</h2>
-
-<div class="row g-3">
-    @foreach (AreaBuddy area in areasVisibles)
-    {
-        <div class="col-12 col-xl-6">
-            <div class="card h-100 shadow-sm">
-                <div class="card-header bg-white fw-semibold">@area.Titulo</div>
-                <ul class="list-group list-group-flush">
-                    @foreach (ModuloBuddy modulo in area.Modulos)
-                    {
-                        <li class="list-group-item d-flex justify-content-between align-items-start gap-3">
-                            <div>
-                                @if (modulo.Disponible)
-                                {
-                                    <a class="fw-medium" href="@modulo.Ruta">@modulo.Titulo</a>
-                                }
-                                else
-                                {
-                                    <span class="fw-medium">@modulo.Titulo</span>
-                                }
-                                <div class="small text-body-secondary">@modulo.Descripcion</div>
-                            </div>
-                            @if (modulo.Disponible)
-                            {
-                                <span class="badge text-bg-success">Disponible</span>
-                            }
-                            else
-                            {
-                                <span class="badge text-bg-light border text-body-secondary">Próximamente</span>
-                            }
-                        </li>
-                    }
-                </ul>
-            </div>
-        </div>
-    }
-</div>
+}
+else if (cargando)
+{
+    <p class="text-body-secondary" role="status">Cargando el resumen…</p>
+}
 
 @code {
-    private enum EstadoDatos
-    {
-        Verificando,
-        Disponible,
-        RecuperadosDelRespaldo,
-        NoDisponible
-    }
+    protected override string Politica => PoliticasAcceso.Seguimiento;
+
+    private sealed record TarjetaInicio(string Titulo, string Valor);
+
+    private sealed record PanelInicio(IReadOnlyList<TarjetaInicio> Tarjetas, IReadOnlyList<string> DatosDeRespaldo);
 
     private string titulo = "Inicio";
-    private EstadoDatos estado = EstadoDatos.Verificando;
-    private IReadOnlyList<string> modulosRecuperados = [];
-    private IReadOnlyList<AreaBuddy> areasVisibles = [];
+    private string descripcion = string.Empty;
+    private bool cargando = true;
+    private PanelInicio? panel;
 
-    [CascadingParameter]
-    private Task<AuthenticationState> EstadoAutenticacion { get; set; } = default!;
-
-    // Solo consulta el estado general del almacenamiento; no muestra datos de negocio.
-    protected override async Task OnInitializedAsync()
+    // Si la consulta falla, no se muestran tarjetas: el error se distingue de un panel con valores en cero.
+    protected override async Task CargarAsync()
     {
-        SesionIniciada? sesion = SesionClaims.ObtenerSesion((await EstadoAutenticacion).User);
-        areasVisibles = sesion == null ? [] : CatalogoModulos.AreasPara(sesion.Rol);
-        titulo = sesion?.Rol switch
+        SesionIniciada sesion = Sesion;
+        DateTime hoy = DateTime.Today;
+        (titulo, descripcion) = sesion.Rol switch
         {
-            RolAcceso.Administrador => "Panel de administración",
-            RolAcceso.Entrenador => "Panel del entrenador",
-            RolAcceso.Usuario => "Mi panel",
-            _ => "Inicio"
+            RolAcceso.Administrador => ("Panel de administración", "Resumen general del gimnasio."),
+            RolAcceso.Entrenador => ("Panel del entrenador", "Resumen de tus actividades y entrenamientos."),
+            _ => ("Mi panel", "Resumen de tu actividad y progreso personal.")
         };
 
-        try
+        panel = await ConsultarAsync(c => sesion.Rol switch
         {
-            modulosRecuperados = await Acceso.EjecutarAsync(contexto => contexto.ObtenerModulosRecuperados());
-            estado = modulosRecuperados.Count == 0 ? EstadoDatos.Disponible : EstadoDatos.RecuperadosDelRespaldo;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException)
-        {
-            Logger.LogError(ex, "No se pudieron cargar los datos de Buddy.Web.");
-            estado = EstadoDatos.NoDisponible;
-        }
+            RolAcceso.Administrador => PanelAdministrador(c.ResumenInicio.ObtenerResumenAdministrador(sesion, hoy)),
+            RolAcceso.Entrenador => PanelEntrenador(c.ResumenInicio.ObtenerResumenEntrenador(sesion, hoy)),
+            _ => PanelSocio(c.ResumenInicio.ObtenerResumenSocio(sesion, hoy))
+        });
+        cargando = false;
     }
+
+    private static PanelInicio PanelAdministrador(ResumenAdministrador r) => new(
+    [
+        new("Socios activos", r.SociosActivos.ToString()),
+        new("Entrenadores activos", r.EntrenadoresActivos.ToString()),
+        new("Mensualidades pendientes", r.MensualidadesPendientes.ToString()),
+        new("Ingresos del mes", TextosBuddy.Monto(r.IngresosDelMes))
+    ], r.DatosDeRespaldo);
+
+    private static PanelInicio PanelEntrenador(ResumenEntrenador r) => new(
+    [
+        new("Socios asignados", r.SociosAsignados.ToString()),
+        new("Rutinas creadas activas", r.RutinasCreadasActivas.ToString()),
+        new("Asignaciones activas", r.AsignacionesActivas.ToString()),
+        new("Clases programadas", r.ClasesProgramadas.ToString())
+    ], r.DatosDeRespaldo);
+
+    private static PanelInicio PanelSocio(ResumenSocio r) => new(
+    [
+        new("Rutinas activas", r.RutinasActivas.ToString()),
+        new("Metas alcanzadas", r.MetasAlcanzadas.ToString()),
+        new("Insignias obtenidas", r.InsigniasObtenidas.ToString()),
+        new("Estado de mensualidad", TextosBuddy.Texto(r.EstadoMensualidad))
+    ], r.DatosDeRespaldo);
 }
