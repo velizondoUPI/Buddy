@@ -450,9 +450,11 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
     public void Constructor_ArchivoPrincipalDanado_PermiteConsultarPeroNoModificar()
     {
         // Arrange: el respaldo conserva la primera notificación.
+        // Se fechan el día anterior para que la lectura (DateTime.Now) nunca sea anterior a la notificación,
+        // sin importar la hora ni la zona horaria en que se ejecute la prueba.
         var original = CrearControlador();
-        original.Registrar([Datos(1)]);
-        original.Registrar([Datos(2)]);
+        original.Registrar([Datos(1, diasAtras: 1)]);
+        original.Registrar([Datos(2, diasAtras: 1)]);
         File.WriteAllText(ArchivoNotificaciones, "[ dañado");
 
         // Act
