@@ -1,6 +1,6 @@
 # Buddy V2 - Sistema de gestión de gimnasios
 
-Proyecto universitario desarrollado para el curso de Técnicas de Programación.
+Curso de Técnicas de Programación.
 
 ## Descripción
 
