@@ -106,7 +106,6 @@ namespace Buddy.Controllers
             int id = siguienteId;
             foreach (DatosNotificacion d in lote)
             {
-                // Se construye aunque el evento ya exista, para que todos los datos pasen por las validaciones del modelo.
                 Notificacion candidata = new Notificacion(id, d.IdUsuario, d.Tipo, d.IdOrigen, d.Titulo, d.Mensaje, d.Fecha, null);
                 if (!ExisteEvento(d.IdUsuario, d.Tipo, d.IdOrigen))
                 {
@@ -149,7 +148,6 @@ namespace Buddy.Controllers
                 throw new ArgumentException("El tipo seleccionado no es válido.");
             if (desde?.Date > hasta?.Date)
                 throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
-            // Se comparan días completos con Date, sin sumar días, para no desbordar con DateTime.MaxValue.
             return notificaciones
                 .Where(n => EsVisible(n, idUsuario, incluirFinancieras) && (tipo == null || n.Tipo == tipo) && (leida == null || n.Leida == leida) &&
                             (desde == null || n.Fecha.Date >= desde.Value.Date) && (hasta == null || n.Fecha.Date <= hasta.Value.Date))
@@ -283,7 +281,6 @@ namespace Buddy.Controllers
         private static Notificacion ComoLeida(Notificacion n, DateTime fechaLectura) =>
             new Notificacion(n.Id, n.IdUsuario, n.Tipo, n.IdOrigen, n.Titulo, n.Mensaje, n.Fecha, fechaLectura);
 
-        // Guarda primero una copia con los reemplazos; la memoria solo cambia si el guardado tuvo éxito.
         private void ReemplazarYGuardar(List<Notificacion> reemplazos)
         {
             List<Notificacion> copia = notificaciones
@@ -299,7 +296,6 @@ namespace Buddy.Controllers
             ValidarUsuario(idUsuario);
             if (idNotificacion <= 0)
                 throw new ArgumentException("La notificación seleccionada no es válida.");
-            // Una notificación de otro usuario se trata como inexistente, sin revelar a quién pertenece.
             return notificaciones.FirstOrDefault(n => n.Id == idNotificacion && EsVisible(n, idUsuario, incluirFinancieras))
                 ?? throw new ArgumentException("La notificación seleccionada no existe.");
         }

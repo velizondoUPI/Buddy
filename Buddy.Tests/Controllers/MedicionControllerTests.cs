@@ -31,14 +31,11 @@ public sealed class MedicionControllerTests : PruebaConDatosTemporales
         return (new NotificadorMediciones(notificaciones, mediciones), notificaciones, mediciones);
     }
 
-    // Guarda mediciones de los usuarios indicados, tomadas hace los días indicados.
     private void GuardarMediciones(params (int Id, int IdUsuario, int DiasAtras)[] datos) =>
         new MedicionRepository(Carpeta).GuardarMediciones(datos
             .Select(d => new MedicionFisica(d.Id, d.IdUsuario, DateTime.Today.AddDays(-d.DiasAtras).AddHours(8),
                 DateTime.Today.AddDays(-d.DiasAtras).AddHours(9), 70m, 170m, null, null, null, null, null, null))
             .ToList());
-
-    // ===================== Constructor y carga =====================
 
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
@@ -68,8 +65,6 @@ public sealed class MedicionControllerTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(mensaje, error.Message);
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void RegistrarMedicion_DatosValidos_LaGuardaYCalculaElImc()
@@ -242,8 +237,6 @@ public sealed class MedicionControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, controlador.RegistrarMedicion(1, DatosFicticios.Medicion()).Id);
     }
 
-    // ===================== Consultas =====================
-
     [TestMethod]
     [DataRow(null, null, null, "3|2|4|1")]
     [DataRow(1, null, null, "3|2|1")]
@@ -307,8 +300,6 @@ public sealed class MedicionControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(1, controlador.ObtenerMediciones(1).Count);
         Assert.ThrowsExactly<InvalidOperationException>(() => controlador.RegistrarMedicion(1, DatosFicticios.Medicion()));
     }
-
-    // ===================== Notificador de mediciones =====================
 
     [TestMethod]
     public void NotificadorMediciones_DependenciasNulas_LanzaArgumentNullException()

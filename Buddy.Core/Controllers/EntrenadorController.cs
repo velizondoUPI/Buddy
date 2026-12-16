@@ -26,7 +26,6 @@ namespace Buddy.Controllers
         public const int LongitudMinimaContrasena = 8;
         public const int LongitudMaximaIdentificacion = 20;
 
-        // Límite de tiempo de las expresiones regulares, como protección ante entradas anómalas.
         private static readonly TimeSpan tiempoMaximoValidacion = TimeSpan.FromSeconds(1);
 
         private static readonly Regex formatoIdentificacion =
@@ -410,12 +409,6 @@ namespace Buddy.Controllers
         }
 
 
-        /// <summary>
-        /// Asigna una contraseña nueva sin pedir la actual.
-        /// Es interno porque solo <see cref="CuentaController"/> puede usarlo, después de comprobar
-        /// que lo solicita un administrador activo.
-        /// </summary>
-        /// <exception cref="ArgumentException">El entrenador no existe o la contraseña no es válida.</exception>
         internal void RestablecerContrasena(int id, string contrasenaNueva, string confirmacion)
         {
             Entrenador actual = ObtenerEntrenadorPorId(id)
@@ -428,11 +421,6 @@ namespace Buddy.Controllers
         }
 
 
-        /// <summary>
-        /// Activa o desactiva la cuenta de un entrenador sin cambiar sus demás datos.
-        /// Es interno por el mismo motivo que <see cref="RestablecerContrasena"/>.
-        /// </summary>
-        /// <exception cref="ArgumentException">El entrenador no existe.</exception>
         internal void CambiarEstado(int id, EstadoCuenta estado)
         {
             Entrenador actual = ObtenerEntrenadorPorId(id)
@@ -620,7 +608,6 @@ namespace Buddy.Controllers
                 aniosExperiencia);
         }
 
-        // Interno para que la carga inicial valide la contraseña antes de leer el archivo, con la misma regla.
         internal static void ValidarContrasenaNueva(string contrasena, string confirmacion)
         {
             if (string.IsNullOrEmpty(contrasena) ||

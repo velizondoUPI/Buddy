@@ -23,14 +23,11 @@ public sealed class VisitaControllerTests : PruebaConDatosTemporales
     private VisitaController CrearControlador() =>
         new(new VisitaRepository(Carpeta), DatosFicticios.BusquedaDeUsuarios(usuarios));
 
-    // Visita del día indicado (relativo a hoy) que empieza a la hora indicada y dura una hora, o queda abierta.
     private static Visita Visita(int id, int idUsuario, int dia, int hora = 10, bool abierta = false)
     {
         DateTime entrada = DateTime.Today.AddDays(dia).AddHours(hora);
         return new Visita(id, idUsuario, entrada, abierta ? null : entrada.AddHours(1));
     }
-
-    // ===================== Constructor y carga =====================
 
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
@@ -79,8 +76,6 @@ public sealed class VisitaControllerTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(3, controlador.ObtenerVisitas().Count);
     }
-
-    // ===================== Entrada =====================
 
     [TestMethod]
     public void RegistrarEntrada_UsuarioSinVisitaEnCurso_LaRegistraYLaGuarda()
@@ -183,8 +178,6 @@ public sealed class VisitaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, controlador.RegistrarEntrada(1).Id);
     }
 
-    // ===================== Salida =====================
-
     [TestMethod]
     public void RegistrarSalida_HoraIndicada_CierraLaVisitaYCalculaLaDuracion()
     {
@@ -238,8 +231,6 @@ public sealed class VisitaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(mensaje, error.Message);
         Assert.IsNotNull(controlador.ObtenerVisitaEnCurso(1));
     }
-
-    // ===================== Consultas =====================
 
     [TestMethod]
     [DataRow(null, null, null, null, "4|3|2|1")]

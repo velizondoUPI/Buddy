@@ -2,13 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
 @inherits PaginaBuddy
 
-@* Registro y consulta de las mediciones físicas de los socios.
-   - Administrador: registra y consulta las de cualquier socio.
-   - Entrenador: registra y consulta solo las de sus socios (ControlAccesoDatos).
-   - Socio: solo consulta las suyas.
-   Los permisos se comprueban dentro de cada operación. El registro usa NotificadorMediciones,
-   que guarda la medición y genera la notificación del socio. *@
-
 <PageTitle>Mediciones físicas · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Mediciones físicas</h1>
@@ -96,7 +89,6 @@
 
                     <div class="mt-3">
                         <p class="form-text mb-2">* Campos obligatorios. Todos los valores admiten hasta @MedicionFisica.DecimalesMaximos decimales.</p>
-                        @* Se desactiva mientras se guarda para no registrar dos veces la misma medición. *@
                         <button type="submit" class="btn btn-primary" disabled="@registrando">Registrar medición</button>
                     </div>
                 </EditForm>
@@ -195,22 +187,18 @@
         public decimal? MusloCm { get; set; }
         public decimal? PorcentajeGrasa { get; set; }
 
-        // El campo de fecha y hora trabaja con minutos, por lo que se omiten los segundos.
         private static DateTime AhoraSinSegundos()
         {
             DateTime ahora = DateTime.Now;
-            // Sin zona horaria, igual que las fechas que devuelve el campo del formulario.
             return new DateTime(ahora.Year, ahora.Month, ahora.Day, ahora.Hour, ahora.Minute, 0, DateTimeKind.Unspecified);
         }
     }
 
     private int? idSocio;
 
-    // Registro (administrador y entrenador)
     private FormularioMedicion formulario = new();
     private bool registrando;
 
-    // Consulta
     private DateTime? filtroDesde;
     private DateTime? filtroHasta;
     private List<MedicionFisica> mediciones = [];
@@ -219,7 +207,6 @@
 
     protected override Task CargarAsync()
     {
-        // El socio siempre consulta sus propias mediciones.
         if (Sesion.Rol == RolAcceso.Usuario)
             idSocio = Sesion.IdPersona;
 
@@ -232,8 +219,6 @@
         formulario = new FormularioMedicion();
         return BuscarAsync();
     }
-
-    // ===================== Registro =====================
 
     private async Task RegistrarAsync()
     {
@@ -261,8 +246,6 @@
                 formulario = new FormularioMedicion();
             }
 
-            // Se recarga siempre: si falló la notificación, la medición ya quedó guardada y debe verse.
-            // Ante un error se conserva el formulario, incluida la fecha, para corregir y reintentar.
             await BuscarAsync();
         }
         finally
@@ -271,7 +254,6 @@
         }
     }
 
-    // Solo el administrador y el entrenador registran mediciones, y únicamente de los socios a los que tienen acceso.
     private static void VerificarPermisoRegistro(ContextoBuddy contexto, SesionIniciada sesion, int socio)
     {
         if (sesion.Rol is not (RolAcceso.Administrador or RolAcceso.Entrenador))
@@ -279,15 +261,11 @@
         contexto.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
     }
 
-    // Los campos obligatorios vacíos se informan como requeridos, sin convertirlos en cero.
-    // Las medidas opcionales vacías se envían en null, que Buddy.Core interpreta como no registradas.
     private static DatosMedicion CrearDatos(FormularioMedicion f) => new(
         f.Fecha ?? throw new ArgumentException("Debe ingresar la fecha y hora de la medición."),
         f.PesoKg ?? throw new ArgumentException("Debe ingresar el peso."),
         f.EstaturaCm ?? throw new ArgumentException("Debe ingresar la estatura."),
         f.CinturaCm, f.PechoCm, f.CaderaCm, f.BrazoCm, f.MusloCm, f.PorcentajeGrasa);
-
-    // ===================== Consulta =====================
 
     private Task BuscarConFiltrosAsync()
     {
@@ -295,7 +273,6 @@
         return BuscarAsync();
     }
 
-    // No borra los mensajes, para conservar el resultado del registro anterior.
     private async Task BuscarAsync()
     {
         mediciones = [];

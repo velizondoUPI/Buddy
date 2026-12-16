@@ -25,7 +25,6 @@ namespace Buddy.Controllers
     {
         private readonly List<ClaseGimnasio> clases;
         private readonly ClaseRepository repositorio;
-        // Solo se utiliza para consultar entrenadores; nunca los modifica.
         private readonly EntrenadorController entrenadorController;
         private int siguienteId;
 
@@ -126,7 +125,6 @@ namespace Buddy.Controllers
             }
             catch
             {
-                // Si no se pudo guardar, la clase no queda en memoria.
                 clases.Remove(nuevaClase);
                 throw;
             }
@@ -367,7 +365,6 @@ namespace Buddy.Controllers
                 .ToList();
         }
 
-        // Elimina los espacios al inicio, al final y los repetidos entre palabras.
         private static string NormalizarNombre(string nombre) =>
             string.Join(' ', nombre.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
@@ -393,7 +390,6 @@ namespace Buddy.Controllers
             return recortada;
         }
 
-        // Valida cada horario con las reglas de HorarioClase e indica su número en los mensajes.
         private static List<HorarioClase> ValidarHorarios(IReadOnlyList<DatosHorario> horarios)
         {
             if (horarios == null || horarios.Count == 0)
@@ -433,7 +429,6 @@ namespace Buddy.Controllers
                     $"y {ClaseGimnasio.CapacidadMaximaPermitida} personas.");
         }
 
-        // Compara sin distinguir mayúsculas, pero sí tildes, igual que la búsqueda de rutinas.
         private void ValidarNombreDisponible(string nombreNormalizado)
         {
             if (clases.Any(c => string.Equals(
@@ -453,7 +448,6 @@ namespace Buddy.Controllers
                 throw new ArgumentException("La hora inicial de búsqueda debe ser anterior a la hora final.");
         }
 
-        // La sesión debe ser del día indicado y estar contenida en el rango, con los extremos incluidos.
         private static bool CoincideConHorario(HorarioClase horario, DiaSemana? dia, TimeOnly? desde, TimeOnly? hasta) =>
             (dia == null || horario.Dia == dia.Value) &&
             (desde == null || horario.HoraInicio >= desde.Value) &&
@@ -468,7 +462,6 @@ namespace Buddy.Controllers
             return clase;
         }
 
-        // Devuelve null si el entrenador puede impartir clases, o el motivo por el que no puede.
         private static string? ObtenerMotivoNoHabilitado(Entrenador entrenador)
         {
             if (entrenador.Tipo != TipoEntrenador.InstructorClasesGrupales)
@@ -478,7 +471,6 @@ namespace Buddy.Controllers
             return null;
         }
 
-        // Busca otra clase activa del instructor con algún horario superpuesto a los de la clase indicada.
         private ClaseGimnasio? BuscarConflicto(ClaseGimnasio clase, int idInstructor) =>
             clases.FirstOrDefault(c =>
                 c.Id != clase.Id &&
@@ -486,7 +478,6 @@ namespace Buddy.Controllers
                 c.IdInstructor == idInstructor &&
                 c.Horarios.Any(h => clase.Horarios.Any(h.SeSuperponeCon)));
 
-        // Crea una copia de la clase con otro instructor, conservando todos los demás datos.
         private static ClaseGimnasio CopiarConInstructor(ClaseGimnasio clase, int? idInstructor, DateTime? fechaAsignacion) =>
             new ClaseGimnasio(
                 clase.Id,
@@ -499,7 +490,6 @@ namespace Buddy.Controllers
                 idInstructor,
                 fechaAsignacion);
 
-        // Guarda primero una copia de la lista; la memoria solo cambia si el guardado tuvo éxito.
         private void ReemplazarYGuardar(ClaseGimnasio actualizada)
         {
             List<ClaseGimnasio> clasesActualizadas = clases
@@ -510,7 +500,6 @@ namespace Buddy.Controllers
             clases[indice] = actualizada;
         }
 
-        // Agrega el número del horario al final del mensaje: "... (horario 2)."
         private static string ConNumeroHorario(string mensaje, int numero) =>
             $"{mensaje.TrimEnd('.')} (horario {numero}).";
     }

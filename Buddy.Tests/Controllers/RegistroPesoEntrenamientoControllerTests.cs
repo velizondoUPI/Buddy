@@ -20,9 +20,6 @@ public sealed class RegistroPesoEntrenamientoControllerTests : PruebaConDatosTem
 
     private string ArchivoRegistros => Path.Combine(Carpeta, "pesos_entrenamiento.json");
 
-    // Rutina 1 con los ejercicios A (id 1) y B (id 2) y rutina 2 eliminada.
-    // Asignaciones: 1 del usuario 1 y 2 del usuario 2 (rutina 1, del día -30 al +30),
-    // 3 del usuario 1 con la rutina eliminada (días -60 a -40) y 4 del usuario 1 con una rutina inexistente.
     [TestInitialize]
     public void PrepararContexto()
     {
@@ -59,12 +56,9 @@ public sealed class RegistroPesoEntrenamientoControllerTests : PruebaConDatosTem
             new RegistroPesoEntrenamientoRepository(Carpeta), DatosFicticios.BusquedaDeUsuarios(usuarios), rutinas, asignaciones);
     }
 
-    // Entrenamiento de las 18:00 del día indicado (relativo a hoy).
     private static DatosPesoEntrenamiento Datos(
         int idAsignacion = 1, int idEjercicio = 1, int dia = -1, decimal pesoKg = 40m, int series = 3, int repeticiones = 10) =>
         new(idAsignacion, idEjercicio, DateTime.Today.AddDays(dia).AddHours(18), pesoKg, series, repeticiones);
-
-    // ===================== Constructor y carga =====================
 
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
@@ -105,8 +99,6 @@ public sealed class RegistroPesoEntrenamientoControllerTests : PruebaConDatosTem
         // Assert
         Assert.AreEqual("El archivo de cargas de entrenamiento contiene identificadores repetidos.", error.Message);
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void RegistrarPesoEntrenamiento_DatosValidos_CopiaElContextoDeLaRutinaYLoGuarda()
@@ -314,10 +306,6 @@ public sealed class RegistroPesoEntrenamientoControllerTests : PruebaConDatosTem
         Assert.AreEqual(2, controlador.RegistrarPesoEntrenamiento(1, Datos(dia: -2)).Id);
     }
 
-    // ===================== Consultas y evolución =====================
-
-    // Registros: 1 (ejercicio 1, día -10), 2 (ejercicio 1, día -5), 3 (ejercicio 2, día -3),
-    // 4 (ejercicio 1, día -1) del usuario 1 y 5 (día -2) del usuario 2.
     private RegistroPesoEntrenamientoController CrearControladorConRegistros()
     {
         var controlador = CrearControlador();

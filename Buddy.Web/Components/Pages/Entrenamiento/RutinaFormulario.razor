@@ -3,11 +3,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.Entrenamiento)]
 @inherits PaginaBuddy
 
-@* Creación y modificación de rutinas con sus ejercicios.
-   Los ejercicios se eligen del catálogo. Al modificar, cada ejercicio existente conserva su identificador, para no
-   separar su historial de cargas, aunque esté inactivo o sea anterior al catálogo; si se sustituye por otro, Buddy.Core
-   le asigna uno nuevo. La selección se comprueba contra la rutina almacenada dentro de la operación de guardado. *@
-
 <PageTitle>@Titulo · Buddy</PageTitle>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -178,7 +173,6 @@
     [Parameter]
     public int? IdRutina { get; set; }
 
-    /// <summary>Ejercicio tal como se edita en pantalla. Id y Original son null para los ejercicios nuevos.</summary>
     private sealed class FilaEjercicio
     {
         public int? Id { get; set; }
@@ -206,12 +200,10 @@
         public List<FilaEjercicio> Ejercicios { get; set; } = [new FilaEjercicio { Orden = 1 }];
     }
 
-    // Es null mientras se carga, o si la rutina no existe o pertenece a otro entrenador.
     private FormularioRutina? formulario;
     private int? filaConError;
     private List<EjercicioCatalogo> catalogo = [];
 
-    // Aviso de Buddy.Core sobre las asignaciones afectadas y el aviso que la persona ya aceptó.
     private string? advertencia;
     private string? advertenciaAceptada;
 
@@ -240,21 +232,17 @@
             formulario = CrearFormulario(rutina);
     }
 
-    // Solo se ofrecen los ejercicios activos del catálogo.
     private async Task CargarCatalogoAsync() =>
         catalogo = await ConsultarAsync(c => c.CatalogoEjercicios.ObtenerEjercicios(EstadoEjercicio.Activo)) ?? [];
 
-    // El ejercicio que ya tenía la fila se muestra aparte como "(actual)" y no se repite.
     private IEnumerable<EjercicioCatalogo> OpcionesPara(FilaEjercicio fila) =>
         catalogo.Where(e => fila.Original == null || !CatalogoEjerciciosController.SonEquivalentes(e.Nombre, fila.Original.Nombre));
 
-    // Al elegir un ejercicio se sugiere su descripción, que se puede ajustar; al volver al actual se recupera la suya.
     private void SugerirDescripcion(FilaEjercicio fila) =>
         fila.Descripcion = fila.Original != null && fila.Nombre == fila.Original.Nombre
             ? fila.Original.Descripcion
             : catalogo.FirstOrDefault(e => e.Nombre == fila.Nombre)?.Descripcion;
 
-    // Los ejercicios existentes se copian con su identificador para que Buddy.Core los conserve.
     private static FormularioRutina CrearFormulario(Rutina rutina) => new()
     {
         Nombre = rutina.Nombre,
@@ -303,7 +291,6 @@
         return GuardarAsync();
     }
 
-    // Los valores vacíos se envían como valores no válidos para que Buddy.Core muestre sus propios mensajes.
     private static DatosEjercicio Convertir(FilaEjercicio e) => new(
         e.Nombre ?? "", e.Descripcion ?? "", e.Dia, e.Orden ?? 0, e.Series ?? 0, e.Repeticiones ?? 0,
         e.DescansoSegundos ?? 0, e.PesoRecomendadoKg, e.Indicaciones, e.Id);
@@ -323,7 +310,6 @@
         int? indiceConError = null;
         advertencia = null;
 
-        // La comprobación del permiso, el aviso y el guardado ocurren en una sola operación.
         await EjecutarAsync(c =>
         {
             try
@@ -359,7 +345,6 @@
 
         filaConError = indiceConError;
         advertencia = nuevaAdvertencia;
-        // El catálogo pudo cambiar mientras se llenaba el formulario.
         await CargarCatalogoAsync();
 
         if (guardada == null)
@@ -374,7 +359,6 @@
         }
         else
         {
-            // Se recarga desde la rutina guardada para que los ejercicios nuevos tengan ya su identificador.
             MensajeExito = "Rutina modificada correctamente.";
             formulario = CrearFormulario(guardada);
         }

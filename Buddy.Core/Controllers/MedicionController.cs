@@ -58,7 +58,6 @@ namespace Buddy.Controllers
 
         private readonly List<MedicionFisica> mediciones;
         private readonly MedicionRepository repositorio;
-        // Solo se utiliza para consultar usuarios; nunca los modifica.
         private readonly Func<int, Usuario?> buscarUsuario;
         private int siguienteId;
 
@@ -124,7 +123,6 @@ namespace Buddy.Controllers
         /// </exception>
         public MedicionFisica RegistrarMedicion(int? idUsuario, DatosMedicion datos)
         {
-            // Una sola referencia temporal para todas las validaciones y el registro.
             DateTime ahora = DateTime.Now;
             if (idUsuario == null)
                 throw new ArgumentException("Debe seleccionar un usuario.");
@@ -134,10 +132,8 @@ namespace Buddy.Controllers
             ArgumentNullException.ThrowIfNull(datos);
             if (datos.FechaMedicion > ahora)
                 throw new ArgumentException("La fecha de la medición no puede ser futura.");
-            // Detecta la estatura escrita en metros, por ejemplo 1,75 en lugar de 175.
             if (datos.EstaturaCm < EstaturaMinimaCm || datos.EstaturaCm > MedicionFisica.EstaturaMaximaCm)
                 throw new ArgumentException("La estatura debe estar entre 100 y 300 centímetros. Por ejemplo: 175.");
-            // El modelo valida todos los valores y la fecha vacía antes de las reglas que dependen del usuario.
             MedicionFisica nueva = new MedicionFisica(siguienteId, idUsuario.Value, datos.FechaMedicion, ahora,
                 datos.PesoKg, datos.EstaturaCm, datos.CinturaCm, datos.PechoCm, datos.CaderaCm, datos.BrazoCm,
                 datos.MusloCm, datos.PorcentajeGrasa);
@@ -146,7 +142,6 @@ namespace Buddy.Controllers
             if (mediciones.Any(m => m.IdUsuario == nueva.IdUsuario && m.FechaMedicion == nueva.FechaMedicion))
                 throw new ArgumentException(
                     $"Ya existe una medición del usuario registrada el {Formatear(nueva.FechaMedicion)}.");
-            // Se guarda primero una copia; la memoria y el identificador solo cambian si el guardado tuvo éxito.
             repositorio.GuardarMediciones(new List<MedicionFisica>(mediciones) { nueva });
             mediciones.Add(nueva);
             siguienteId++;
@@ -171,7 +166,6 @@ namespace Buddy.Controllers
                 ValidarIdentificador(idUsuario.Value, MensajeUsuarioInvalido);
             if (desde?.Date > hasta?.Date)
                 throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
-            // Se comparan días completos con Date, sin sumar días, para no desbordar con DateTime.MaxValue.
             return mediciones
                 .Where(m => (idUsuario == null || m.IdUsuario == idUsuario) &&
                             (desde == null || m.FechaMedicion.Date >= desde.Value.Date) &&
@@ -234,7 +228,6 @@ namespace Buddy.Controllers
 
         private static string Formatear(DateTime fecha) => fecha.ToString(FormatoFechaHora, CultureInfo.InvariantCulture);
 
-        // Aplica al cargar las mismas reglas de unicidad que el registro.
         private static void ValidarConsistencia(List<MedicionFisica> cargadas)
         {
             if (cargadas.Select(m => m.Id).Distinct().Count() != cargadas.Count)

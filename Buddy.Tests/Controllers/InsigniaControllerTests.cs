@@ -23,7 +23,6 @@ public sealed class InsigniaControllerTests : PruebaConDatosTemporales
     [TestInitialize]
     public void PrepararUsuarios() => usuarios = DatosFicticios.UsuariosRegistrados(Carpeta);
 
-    // Crea los controladores desde los archivos de la carpeta temporal.
     private InsigniaController CrearControlador()
     {
         metas = new MetaController(new MetaRepository(Carpeta), DatosFicticios.BusquedaDeUsuarios(usuarios));
@@ -31,7 +30,6 @@ public sealed class InsigniaControllerTests : PruebaConDatosTemporales
         return new InsigniaController(new InsigniaUsuarioRepository(Carpeta), metas);
     }
 
-    // Recrea todos los controladores y los conecta en un notificador.
     private NotificadorLogros CrearNotificador()
     {
         InsigniaController insignias = CrearControlador();
@@ -41,11 +39,8 @@ public sealed class InsigniaControllerTests : PruebaConDatosTemporales
     private static int[] Ids(IEnumerable<InsigniaObtenida> insignias) =>
         insignias.Select(i => i.Insignia.Id).ToArray();
 
-    // Metas cumplidas del usuario 1, creadas hace 80 días, con plazo hasta hoy y cumplidas en los días indicados.
     private static MetaPersonal[] Cumplidas(params int[] diasCumplimiento) =>
         diasCumplimiento.Select((dia, i) => DatosFicticios.Meta(i + 1, -80, 0, actual: 10m, diaActualizacion: dia)).ToArray();
-
-    // ===================== Constructor y carga =====================
 
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
@@ -82,8 +77,6 @@ public sealed class InsigniaControllerTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(mensaje, error.Message);
     }
-
-    // ===================== Insignias por logro =====================
 
     [TestMethod]
     public void EvaluarInsignias_SinMetasCumplidas_NoOtorgaNiGuarda()
@@ -212,8 +205,6 @@ public sealed class InsigniaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(1, controlador.ObtenerInsigniasUsuario(1).Count);
     }
 
-    // ===================== Insignias por incumplimiento =====================
-
     [TestMethod]
     [DataRow(1, "6")]
     [DataRow(3, "6|7")]
@@ -255,8 +246,6 @@ public sealed class InsigniaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(1, controlador.ObtenerInsigniasUsuario(1, TipoInsignia.Logro).Count);
         Assert.AreEqual(1, controlador.ObtenerInsigniasUsuario(1, TipoInsignia.Incumplimiento).Count);
     }
-
-    // ===================== Errores y consultas =====================
 
     [TestMethod]
     public void EvaluarInsignias_MetasRecuperadasDelRespaldo_NoOtorgaInsignias()
@@ -329,8 +318,6 @@ public sealed class InsigniaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("El usuario seleccionado no es válido.", usuario.Message);
         Assert.AreEqual("El usuario seleccionado no es válido.", evaluar.Message);
     }
-
-    // ===================== Notificador de logros =====================
 
     [TestMethod]
     public void NotificadorLogros_DependenciasNulas_LanzaArgumentNullException()

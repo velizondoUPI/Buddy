@@ -47,7 +47,6 @@
 
     private string? error;
 
-    // Si ya existe un administrador, la página deja de estar disponible.
     protected override async Task OnInitializedAsync()
     {
         Datos ??= new();
@@ -70,7 +69,6 @@
         }
         catch (InvalidOperationException ex)
         {
-            // Ya existe un administrador (por ejemplo, se creó en otra pestaña) o los datos no admiten cambios.
             error = ex.Message;
         }
     }

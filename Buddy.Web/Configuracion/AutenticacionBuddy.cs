@@ -50,9 +50,6 @@ public static class AutenticacionBuddy
         app.MapPost(RutaCerrarSesion, CerrarSesionAsync);
 
 
-    /// <summary>
-    /// Indica si el usuario autenticado sigue teniendo una cuenta activa.
-    /// </summary>
     internal static async Task<bool> SesionSigueActivaAsync(
         AccesoBuddy acceso, ClaimsPrincipal usuario, CancellationToken cancelacion = default)
     {
@@ -86,7 +83,6 @@ public static class AutenticacionBuddy
     }
 
 
-    // En cada solicitud HTTP: si la cuenta se desactivó, la cookie deja de servir.
     private static async Task ValidarSesionAsync(CookieValidatePrincipalContext contexto)
     {
         AccesoBuddy acceso = contexto.HttpContext.RequestServices.GetRequiredService<AccesoBuddy>();

@@ -3,11 +3,6 @@
 @inherits PaginaBuddy
 @using Buddy.Web.Seguimiento
 
-@* Catálogo de insignias de un socio: las ocho del catálogo, diferenciando las obtenidas de las pendientes.
-   - Administrador: cualquier socio. Entrenador: solo sus socios (ControlAccesoDatos). Socio: solo las suyas.
-   Al abrir la página o cambiar de socio se evalúan sus insignias por logros e incumplimiento
-   y se sincronizan sus notificaciones pendientes; Buddy.Core no duplica ninguna. *@
-
 <PageTitle>Insignias · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Insignias</h1>
@@ -109,13 +104,11 @@ else if (filas.Count > 0)
 
     protected override Task CargarAsync()
     {
-        // El socio siempre consulta sus propias insignias.
         if (Sesion.Rol == RolAcceso.Usuario)
             idSocio = Sesion.IdPersona;
         return CargarSocioAsync();
     }
 
-    // Al cambiar de socio se descartan los mensajes y las insignias del socio anterior.
     private async Task CargarSocioAsync()
     {
         LimpiarMensajes();
@@ -124,7 +117,6 @@ else if (filas.Count > 0)
         if (idSocio is not int socio)
             return;
         SesionIniciada sesion = Sesion;
-        // Una falla al sincronizar se muestra, pero no impide consultar las insignias.
         sincronizacionPendiente = await ConsultarAsync(c => SincronizacionSeguimiento.Sincronizar(c, sesion, socio));
         await BuscarAsync();
     }
@@ -135,7 +127,6 @@ else if (filas.Count > 0)
         return BuscarAsync();
     }
 
-    // Combina el catálogo con las insignias obtenidas por el socio y la meta que originó cada una.
     private async Task BuscarAsync()
     {
         filas = [];
@@ -163,7 +154,6 @@ else if (filas.Count > 0)
         totalObtenidas = resultado.TotalObtenidas;
     }
 
-    // Las obtenidas por logro se resaltan; las de incumplimiento usan un tono neutro, porque son informativas.
     private static string ClaseTarjeta(FilaInsignia fila)
     {
         if (fila.Obtenida == null)

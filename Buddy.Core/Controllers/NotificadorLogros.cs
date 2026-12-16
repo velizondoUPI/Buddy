@@ -39,7 +39,6 @@ namespace Buddy.Controllers
 
         private const string TituloMetaCumplida = "¡Meta cumplida!";
         private const string TituloInsignia = "¡Nueva insignia!";
-        // Cultura fija para que los números no dependan de la configuración del equipo.
         private static readonly CultureInfo culturaNumeros = CultureInfo.GetCultureInfo("es");
 
         private readonly MetaController metaController;
@@ -117,7 +116,6 @@ namespace Buddy.Controllers
             return ProcesarLogros(idUsuario);
         }
 
-        // Los bloqueos por respaldo se consultan antes de intentar guardar, en lugar de deducirlos de una excepción.
         private ResultadoLogros ProcesarLogros(int idUsuario)
         {
             List<InsigniaObtenida> otorgadas = new List<InsigniaObtenida>();
@@ -156,7 +154,6 @@ namespace Buddy.Controllers
             return new ResultadoLogros(otorgadas.AsReadOnly(), generadas.AsReadOnly(), insigniasPendientes, notificacionesPendientes);
         }
 
-        // La fecha es la del cumplimiento, para que un reintento genere la misma notificación.
         private static DatosNotificacion CrearDatosMeta(MetaPersonal meta)
         {
             string mensaje =
@@ -166,13 +163,11 @@ namespace Buddy.Controllers
                 meta.IdUsuario, TipoNotificacion.MetaCumplida, meta.Id, TituloMetaCumplida, mensaje, meta.FechaCumplimiento!.Value);
         }
 
-        // Cada insignia se otorga una sola vez por usuario, por lo que su identificador de catálogo identifica el evento.
         private static DatosNotificacion CrearDatosInsignia(InsigniaObtenida insignia) =>
             new DatosNotificacion(
                 insignia.IdUsuario, TipoNotificacion.InsigniaLogro, insignia.Insignia.Id,
                 TituloInsignia, insignia.Mensaje, insignia.FechaObtencion);
 
-        // MetaPersonal admite como máximo dos decimales, por lo que "0.##" muestra el valor exacto, sin redondeo.
         private static string FormatearValor(decimal valor) => valor.ToString("0.##", culturaNumeros);
     }
 }

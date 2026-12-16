@@ -57,7 +57,6 @@ namespace Buddy.Models
         [JsonConstructor]
         public HorarioClase(DiaSemana dia, TimeOnly horaInicio, TimeOnly horaFin)
         {
-            // El mensaje indica qué dato falla, porque una regla puede involucrar varios parámetros.
             string? error = ObtenerErrorValidacion(dia, horaInicio, horaFin);
             if (error != null)
                 throw new ArgumentException(error);

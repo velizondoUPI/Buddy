@@ -110,9 +110,7 @@ namespace Buddy.Controllers
                 throw new ArgumentException("El estado seleccionado no es válido.");
             if (desde?.Date > hasta?.Date)
                 throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
-            // Una sola fecha de referencia para filtrar y proyectar los estados de toda la consulta.
             DateTime hoy = DateTime.Today;
-            // Se comparan días completos con Date, sin sumar días, para no desbordar con DateTime.MaxValue.
             return asignaciones.ObtenerAsignaciones()
                 .Where(a => (idUsuario == null || a.IdUsuario == idUsuario) && (estado == null || a.CalcularEstado(hoy) == estado) &&
                             (desde == null || a.FechaCreacion.Date >= desde.Value.Date) &&
@@ -147,7 +145,6 @@ namespace Buddy.Controllers
         public IReadOnlyList<EjercicioRutina> ObtenerEjercicios(int idUsuario, int idAsignacion)
         {
             AsignacionRutina asignacion = BuscarDelUsuario(idUsuario, idAsignacion);
-            // Una rutina siempre tiene ejercicios, así que una colección vacía solo indica que no está disponible.
             return rutinas.ObtenerRutinaPorId(asignacion.IdRutina)?.Ejercicios ?? Array.Empty<EjercicioRutina>();
         }
 
@@ -171,7 +168,6 @@ namespace Buddy.Controllers
                 throw new ArgumentException(mensaje);
         }
 
-        // Una asignación de otro usuario se trata como inexistente, sin revelar a quién pertenece.
         private AsignacionRutina BuscarDelUsuario(int idUsuario, int idAsignacion)
         {
             ValidarIdentificador(idUsuario, MensajeUsuarioInvalido);
@@ -182,7 +178,6 @@ namespace Buddy.Controllers
             return asignacion;
         }
 
-        // Las referencias inexistentes quedan en null; la asignación nunca se oculta ni se modifica.
         private EntradaHistorialRutina Proyectar(AsignacionRutina asignacion, DateTime hoy)
         {
             Rutina? rutina = rutinas.ObtenerRutinaPorId(asignacion.IdRutina);
@@ -194,7 +189,6 @@ namespace Buddy.Controllers
                 asignacion.IdEntrenador,
                 rutina?.Nombre,
                 rutina?.Estado,
-                // Una fecha de modificación null o no posterior da false; la eliminación no cambia esa fecha.
                 rutina?.FechaModificacion > asignacion.FechaCreacion,
                 asignacion.FechaCreacion,
                 asignacion.FechaInicio,

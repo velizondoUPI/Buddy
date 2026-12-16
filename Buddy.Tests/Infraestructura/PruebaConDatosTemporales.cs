@@ -6,9 +6,6 @@
 /// </summary>
 public abstract class PruebaConDatosTemporales
 {
-    /// <summary>
-    /// Carpeta temporal exclusiva de la prueba en ejecución.
-    /// </summary>
     protected string Carpeta { get; private set; } = string.Empty;
 
     /// <summary>
@@ -27,19 +24,8 @@ public abstract class PruebaConDatosTemporales
             EjecucionDePruebas.EliminarCarpetaPrueba(Carpeta);
     }
 
-    /// <summary>
-    /// Obtiene la ruta de una subcarpeta de la carpeta temporal, para pruebas que necesitan varias.
-    /// </summary>
-    /// <param name="nombre">Nombre de la subcarpeta.</param>
-    /// <returns>Ruta de la subcarpeta; el repositorio que la utilice la creará.</returns>
     protected string Subcarpeta(string nombre) => Path.Combine(Carpeta, nombre);
 
-    /// <summary>
-    /// Ejecuta una acción con un archivo marcado como de solo lectura, para provocar un fallo de guardado.
-    /// El atributo se restablece aunque la acción lance una excepción.
-    /// </summary>
-    /// <param name="ruta">Archivo que se bloqueará.</param>
-    /// <param name="accion">Acción que se ejecutará con el archivo bloqueado.</param>
     protected static void ConArchivoDeSoloLectura(string ruta, Action accion)
     {
         File.SetAttributes(ruta, FileAttributes.ReadOnly);
@@ -53,11 +39,6 @@ public abstract class PruebaConDatosTemporales
         }
     }
 
-    /// <summary>
-    /// Calcula la huella SHA-256 de un archivo, para comprobar que no cambió.
-    /// </summary>
-    /// <param name="ruta">Archivo cuya huella se calculará.</param>
-    /// <returns>Huella en hexadecimal.</returns>
     protected static string Huella(string ruta) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(ruta)));
 }

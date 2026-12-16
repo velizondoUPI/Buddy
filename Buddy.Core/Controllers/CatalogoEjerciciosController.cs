@@ -19,7 +19,6 @@ namespace Buddy.Controllers
     /// </remarks>
     public class CatalogoEjerciciosController
     {
-        // Catálogo de una instalación nueva. Se guarda junto con el primer cambio del administrador.
         private static readonly (string Nombre, string Descripcion)[] ejerciciosIniciales =
         {
             ("Sentadillas", "Pies al ancho de los hombros; baje la cadera con la espalda recta hasta que los muslos queden paralelos al suelo."),
@@ -203,7 +202,6 @@ namespace Buddy.Controllers
         private EjercicioCatalogo Obtener(int id) =>
             ejercicios.FirstOrDefault(e => e.Id == id) ?? throw new ArgumentException("El ejercicio seleccionado no existe.");
 
-        // Los inactivos también cuentan: se reactivan en lugar de registrarse otra vez.
         private void ValidarNombreDisponible(EjercicioCatalogo ejercicio)
         {
             EjercicioCatalogo? repetido = ejercicios.FirstOrDefault(
@@ -217,7 +215,6 @@ namespace Buddy.Controllers
         private void Reemplazar(EjercicioCatalogo actualizado) =>
             Guardar(ejercicios.Select(e => e.Id == actualizado.Id ? actualizado : e).ToList());
 
-        // Guarda primero la copia; la memoria solo cambia si el guardado tuvo éxito.
         private void Guardar(List<EjercicioCatalogo> copia)
         {
             repositorio.GuardarEjercicios(copia);
@@ -225,7 +222,6 @@ namespace Buddy.Controllers
             ejercicios.AddRange(copia);
         }
 
-        // Quien llama comprueba además que la cuenta siga activa, como en los demás módulos.
         private static void VerificarAdministrador(SesionIniciada sesion)
         {
             ArgumentNullException.ThrowIfNull(sesion);
@@ -238,7 +234,6 @@ namespace Buddy.Controllers
                 .Select((e, indice) => new EjercicioCatalogo(indice + 1, e.Nombre, e.Descripcion, EstadoEjercicio.Activo))
                 .ToList();
 
-        // Aplica al cargar las mismas reglas de unicidad que el registro.
         private static void ValidarConsistencia(List<EjercicioCatalogo> cargados)
         {
             if (cargados.Select(e => e.Id).Distinct().Count() != cargados.Count)

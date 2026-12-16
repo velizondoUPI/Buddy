@@ -26,12 +26,8 @@ public static class DatosFicticios
     /// </summary>
     public const string Contrasena = "Ficticia123";
 
-    // El hash usa 600 000 iteraciones: se calcula una sola vez por ejecución
-    // y lo comparten los entrenadores guardados directamente en el repositorio.
     private static readonly Lazy<(string Hash, string Sal)> credenciales =
         new(() => ServicioContrasenas.GenerarHash(Contrasena));
-
-    // ===================== Usuarios =====================
 
     /// <summary>
     /// Registra un usuario ficticio con datos válidos, salvo los que se indiquen.
@@ -60,8 +56,6 @@ public static class DatosFicticios
         decimal pesoKg = 60m,
         decimal alturaMetros = 1.65m) =>
         controlador.ActualizarUsuario(id, nombre, nombreUsuario, Nacimiento, pesoKg, alturaMetros, correo);
-
-    // ===================== Entrenadores =====================
 
     /// <summary>
     /// Registra un entrenador ficticio mediante el controlador, con datos válidos salvo los que se indiquen.
@@ -128,8 +122,6 @@ public static class DatosFicticios
     public static void GuardarEntrenadores(string carpeta, params Entrenador[] entrenadores) =>
         new EntrenadorRepository(carpeta).GuardarEntrenadores(entrenadores.ToList());
 
-    // ===================== Rutinas =====================
-
     /// <summary>
     /// Datos válidos de un ejercicio, salvo los que se indiquen.
     /// </summary>
@@ -187,8 +179,6 @@ public static class DatosFicticios
         int id, int idRutina, DateTime inicio, DateTime fin, int frecuencia = 1, int idUsuario = 1) =>
         new(id, idUsuario, 1, idRutina, inicio, fin, frecuencia, null, Fecha(2025, 1, 1));
 
-    // ===================== Clases =====================
-
     /// <summary>
     /// Horario de clase con horas exactas.
     /// </summary>
@@ -206,8 +196,6 @@ public static class DatosFicticios
         int capacidad = 20,
         string descripcion = "Clase de prueba.") =>
         controlador.RegistrarClase(nombre, descripcion, horarios ?? [Horario(DiaSemana.Lunes, 8, 9)], capacidad);
-
-    // ===================== Búsqueda de usuarios =====================
 
     /// <summary>
     /// Búsqueda de usuarios por identificador, igual a la que usan los controladores
@@ -227,8 +215,6 @@ public static class DatosFicticios
         RegistrarUsuario(usuarios, "ficticio.dos", "dos@ejemplo.com");
         return usuarios;
     }
-
-    // ===================== Metas =====================
 
     /// <summary>
     /// Crea una meta con fechas relativas a hoy, sin pasar por el controlador, para preparar
@@ -261,8 +247,6 @@ public static class DatosFicticios
     public static void GuardarMetas(string carpeta, params MetaPersonal[] metas) =>
         new MetaRepository(carpeta).GuardarMetas(metas.ToList());
 
-    // ===================== Mediciones =====================
-
     /// <summary>
     /// Datos válidos de una medición física tomada hace los días indicados, salvo los que se indiquen.
     /// </summary>
@@ -274,8 +258,6 @@ public static class DatosFicticios
         decimal? porcentajeGrasa = null) =>
         new(DateTime.Today.AddDays(-diasAtras).AddHours(8), pesoKg, estaturaCm, cinturaCm,
             PorcentajeGrasa: porcentajeGrasa);
-
-    // ===================== Mensualidades =====================
 
     /// <summary>
     /// Crea el pago de un mes con vencimiento relativo a hoy, sin pasar por el controlador,
@@ -294,8 +276,6 @@ public static class DatosFicticios
     /// </summary>
     public static void GuardarPagos(string carpeta, params PagoMensualidad[] pagos) =>
         new PagoMensualidadRepository(carpeta).GuardarPagos(pagos.ToList());
-
-    // ===================== Asignaciones y visitas =====================
 
     /// <summary>
     /// Guarda asignaciones ficticias en la carpeta temporal indicada.

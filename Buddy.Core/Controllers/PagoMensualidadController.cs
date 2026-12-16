@@ -36,7 +36,6 @@ namespace Buddy.Controllers
 
         private readonly List<PagoMensualidad> pagos;
         private readonly PagoMensualidadRepository repositorio;
-        // Solo se utiliza para consultar socios; nunca los modifica.
         private readonly Func<int, Usuario?> buscarUsuario;
         private int siguienteId;
 
@@ -87,7 +86,6 @@ namespace Buddy.Controllers
             DateTime inicio = ultimo != null && fechaPago.Date <= ultimo.FechaVencimiento
                 ? ultimo.FechaVencimiento.AddDays(1)
                 : fechaPago.Date;
-            // El vencimiento es inclusivo: un período que inicia el 10 termina el 9 del mes siguiente.
             return new PeriodoMensualidad(inicio, inicio.AddMonths(1).AddDays(-1));
         }
 
@@ -124,7 +122,6 @@ namespace Buddy.Controllers
                     "El período mostrado cambió o ya fue pagado. Revise los pagos del socio antes de registrar otro.");
             PagoMensualidad nuevo = new PagoMensualidad(
                 siguienteId, socio.Id, socio.Nombre, monto, fechaPago, periodo.Inicio, periodo.Vencimiento, DateTime.Now);
-            // Se guarda primero una copia; la memoria y el identificador solo cambian si el guardado tuvo éxito.
             repositorio.GuardarPagos(new List<PagoMensualidad>(pagos) { nuevo });
             pagos.Add(nuevo);
             siguienteId++;
@@ -202,7 +199,6 @@ namespace Buddy.Controllers
                 throw new ArgumentException(MensajeSocioInvalido);
         }
 
-        // Aplica al cargar las mismas reglas de unicidad que el registro.
         private static void ValidarConsistencia(List<PagoMensualidad> cargados)
         {
             if (cargados.Select(p => p.Id).Distinct().Count() != cargados.Count)

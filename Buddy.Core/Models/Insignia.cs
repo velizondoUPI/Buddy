@@ -195,18 +195,14 @@ namespace Buddy.Models
             return evidencia.FechaLimite.Date.AddDays(1);
         }
 
-        // Condiciones que cuentan metas y, por eso, admiten un umbral mayor que 1.
         private static bool EsPorCantidad(CondicionInsignia condicion) =>
             condicion == CondicionInsignia.MetasCumplidas || condicion == CondicionInsignia.MetasVencidas;
 
-        // Estrictamente más allá del objetivo: llegar exactamente no basta.
         private static bool SuperoObjetivo(MetaPersonal meta) =>
             meta.Sentido == SentidoMeta.Ascendente
                 ? meta.ValorActual > meta.ValorObjetivo
                 : meta.ValorActual < meta.ValorObjetivo;
 
-        // Cuenta días completos usando solo las fechas, sin horas. Un plazo de cero días
-        // (posible desde JSON) nunca cuenta: cumplir el día de la fecha límite no es antes de tiempo.
         private static bool SeCumplioAntesDeTiempo(MetaPersonal meta)
         {
             int diasPlazo = (meta.FechaLimite.Date - meta.FechaCreacion.Date).Days;

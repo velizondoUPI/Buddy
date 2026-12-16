@@ -35,10 +35,8 @@ namespace Buddy.Controllers
 
         private int siguienteId;
 
-        // Consulta de asignaciones; se configura después de crear ambos controladores.
         private IAsignacionesRutina? asignaciones;
 
-        // Datos generales de una rutina ya validados y normalizados.
         private sealed record DatosGeneralesRutina(
             string Nombre,
             ObjetivoRutina Objetivo,
@@ -177,7 +175,6 @@ namespace Buddy.Controllers
             ValidarEjercicios(ejercicios, datos.Dias);
             ValidarIdsEjercicios(ejercicios, rutinaActual: null);
 
-            // En una rutina nueva los ejercicios se numeran desde 1.
             List<EjercicioRutina> ejerciciosRutina = ConstruirEjercicios(ejercicios, primerIdNuevo: 1);
 
             Rutina nuevaRutina = new Rutina(
@@ -203,7 +200,6 @@ namespace Buddy.Controllers
             }
             catch
             {
-                // Si no se pudo guardar, la rutina no queda en memoria.
                 rutinas.Remove(nuevaRutina);
                 throw;
             }
@@ -288,7 +284,6 @@ namespace Buddy.Controllers
             ValidarEjercicios(ejercicios, datos.Dias);
             ValidarIdsEjercicios(ejercicios, actual);
 
-            // Los ejercicios nuevos continúan desde el contador guardado en la rutina.
             List<EjercicioRutina> ejerciciosRutina =
                 ConstruirEjercicios(ejercicios, actual.SiguienteIdEjercicio);
             int nuevos = ejercicios.Count(e => e.Id == null);
@@ -611,7 +606,6 @@ namespace Buddy.Controllers
 
             string busqueda = texto?.Trim() ?? string.Empty;
 
-            // Se reutiliza el criterio de disponibilidad ya existente.
             IEnumerable<Rutina> consulta = incluirEliminadas
                 ? rutinas
                 : ObtenerRutinasDisponibles();
@@ -625,7 +619,6 @@ namespace Buddy.Controllers
                 .ToList();
         }
 
-        // Obtiene una rutina que exista y no esté eliminada.
         private Rutina ObtenerRutinaNoEliminada(int idRutina, string mensajeSiEliminada)
         {
             Rutina rutina = ObtenerRutinaPorId(idRutina)
@@ -637,9 +630,6 @@ namespace Buddy.Controllers
             return rutina;
         }
 
-        // Obtiene las asignaciones de la rutina solo si se pueden verificar.
-        // Si la consulta no está configurada o falla, lanza una excepción
-        // para que nunca se interprete como ausencia de asignaciones.
         private List<AsignacionRutina> ObtenerAsignacionesVerificadas(int idRutina)
         {
             if (asignaciones == null)
@@ -661,8 +651,6 @@ namespace Buddy.Controllers
             }
         }
 
-        // Valida que el entrenador exista, sea personal y tenga la cuenta activa.
-        // El rol y la acción completan los mensajes: "creador"/"crear" o "responsable"/"modificar".
         private Entrenador ValidarEntrenador(int? idEntrenador, string rol, string accion)
         {
             if (idEntrenador == null)
@@ -681,7 +669,6 @@ namespace Buddy.Controllers
             return entrenador;
         }
 
-        // Valida los datos generales y devuelve los días ordenados y sin repetir.
         private static DatosGeneralesRutina ValidarDatosGenerales(
             string nombre,
             ObjetivoRutina? objetivo,
@@ -729,8 +716,6 @@ namespace Buddy.Controllers
                 nombre.Trim(), objetivo.Value, dificultad.Value, descripcion.Trim(), duracionMinutos, dias);
         }
 
-        // Valida cada ejercicio, el orden dentro de cada día
-        // y que todos los días seleccionados tengan ejercicios.
         private static void ValidarEjercicios(IReadOnlyList<DatosEjercicio> ejercicios, List<DiaSemana> dias)
         {
             if (ejercicios == null || ejercicios.Count == 0)
@@ -763,10 +748,6 @@ namespace Buddy.Controllers
                     "Agregue al menos un ejercicio o desmárquelo.");
         }
 
-        // Valida los identificadores de los ejercicios. En una rutina nueva
-        // ningún ejercicio puede traer identificador; al modificar, solo se
-        // aceptan identificadores que pertenecen hoy a la rutina y sin repetir.
-        // Así no se puede volver a usar el identificador de un ejercicio eliminado.
         private static void ValidarIdsEjercicios(IReadOnlyList<DatosEjercicio> ejercicios, Rutina? rutinaActual)
         {
             HashSet<int> idsActuales = rutinaActual?.Ejercicios.Select(e => e.Id).ToHashSet() ?? new HashSet<int>();
@@ -795,9 +776,6 @@ namespace Buddy.Controllers
             }
         }
 
-        // Crea los ejercicios ordenados por día y orden. Los existentes conservan
-        // su identificador y los nuevos reciben identificadores consecutivos
-        // a partir de primerIdNuevo.
         private static List<EjercicioRutina> ConstruirEjercicios(
             IReadOnlyList<DatosEjercicio> ejercicios,
             int primerIdNuevo)
@@ -825,8 +803,6 @@ namespace Buddy.Controllers
             return resultado;
         }
 
-        // Guarda primero una copia con la rutina reemplazada y solo después
-        // actualiza la memoria: si el guardado falla, la memoria no cambia.
         private void ReemplazarYGuardar(Rutina actualizada)
         {
             List<Rutina> rutinasActualizadas = rutinas
@@ -839,7 +815,6 @@ namespace Buddy.Controllers
             rutinas[indice] = actualizada;
         }
 
-        // Escribe una cantidad con su texto en singular o plural.
         private static string Cantidad(int cantidad, string singular, string plural) =>
             $"{cantidad} {(cantidad == 1 ? singular : plural)}";
 

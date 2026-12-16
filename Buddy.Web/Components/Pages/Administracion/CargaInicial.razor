@@ -4,9 +4,6 @@
 @using Buddy.Importacion
 @inject ILogger<CargaInicial> RegistroCarga
 
-@* Carga inicial de socios, entrenadores y rutinas desde archivos CSV. La página solo lee los archivos y muestra el
-   resultado: Buddy.Core valida la estructura, los datos, los duplicados y los permisos, y registra cada fila. *@
-
 <PageTitle>Carga inicial · Buddy</PageTitle>
 
 <h1 class="h3 mb-2">Carga inicial</h1>
@@ -250,25 +247,20 @@
 @code {
     protected override string Politica => PoliticasAcceso.GestionGimnasio;
 
-    // Cada valor corresponde a un archivo. Las rutinas se importan junto con el archivo de sus ejercicios.
     private enum TipoCarga { Socios, Entrenadores, Rutinas, Ejercicios }
 
-    // Indica qué datos se recuperaron desde una copia de respaldo y, por lo tanto, no se pueden importar.
     private sealed record EstadoRespaldo(bool Usuarios, bool Entrenadores, bool Rutinas);
 
-    // Archivo leído en memoria, con la cantidad de filas que encontró la revisión previa.
     private sealed record ArchivoSeleccionado(string Nombre, byte[] Contenido, int Filas, int FilasConError);
 
     private sealed record ResumenCarga(TipoCarga Tipo, string NombreArchivo, ResultadoImportacion Resultado);
 
-    // Fila de la tabla de resultados: Motivo es null cuando el registro se importó.
     private sealed record FilaResultado(int Linea, string Identificador, string? Motivo);
 
     private EstadoRespaldo respaldo = new(false, false, false);
 
     private readonly Dictionary<TipoCarga, ArchivoSeleccionado> archivos = new();
 
-    // Cambiar la versión vuelve a crear el InputFile, que así olvida el archivo elegido.
     private readonly Dictionary<TipoCarga, int> versiones = new();
 
     private string? contrasenaInicial;
@@ -280,7 +272,6 @@
     private ResumenCarga? resumen;
     private bool soloRechazados;
 
-    // Mientras se lee un archivo o se importa, todas las acciones quedan desactivadas.
     private bool Ocupado => estadoProceso != null;
 
     protected override async Task CargarAsync()
@@ -292,10 +283,6 @@
                 || c.CatalogoEjercicios.DatosRecuperadosDelRespaldo)) ?? respaldo;
     }
 
-    // ===================== Selección del archivo =====================
-
-    // Lee el archivo fuera de las operaciones de Buddy y revisa su estructura con el mismo lector que usa la
-    // importación, para avisar de inmediato. Al importar, Buddy.Core vuelve a validar el archivo completo.
     private async Task SeleccionarAsync(InputFileChangeEventArgs e, TipoCarga tipo)
     {
         if (Ocupado)
@@ -354,8 +341,6 @@
         Descartar(tipo);
     }
 
-    // ===================== Importación =====================
-
     private void SolicitarConfirmacion(TipoCarga tipo)
     {
         if (Ocupado || !ListoParaImportar(tipo))
@@ -390,11 +375,8 @@
 
         try
         {
-            // Sin otra operación en curso, AccesoBuddy ejecuta la importación sin ceder el turno: se cede aquí
-            // para que la página muestre el indicador y desactive los botones antes de empezar.
             await Task.Yield();
 
-            // Una interrupción por un error de guardado deja registros importados: se conserva su resumen.
             bool completada = await EjecutarAsync(c =>
             {
                 try
@@ -418,7 +400,6 @@
         }
         finally
         {
-            // La contraseña solo vive mientras dura la importación.
             if (tipo == TipoCarga.Entrenadores)
             {
                 contrasenaInicial = null;
@@ -434,7 +415,6 @@
     {
         resumen = new ResumenCarga(tipo, nombres, resultado);
 
-        // Los archivos ya se procesaron: para repetir la importación hay que volver a seleccionarlos.
         Descartar(tipo);
         if (tipo == TipoCarga.Rutinas)
             Descartar(TipoCarga.Ejercicios);
@@ -462,8 +442,6 @@
         }
     }
 
-    // ===================== Partes de cada sección =====================
-
     private RenderFragment<TipoCarga> DescripcionArchivo => tipo =>
         @<div class="form-text mb-2">
             @if (ArchivoDe(tipo) is ArchivoSeleccionado archivo)
@@ -480,7 +458,6 @@
             }
         </div>;
 
-    // Primero se pide la confirmación; la importación empieza solo al confirmar.
     private RenderFragment<TipoCarga> Acciones => tipo =>
         @<div class="mt-3">
             @if (confirmando == tipo && ListoParaImportar(tipo))
@@ -503,8 +480,6 @@
             }
         </div>;
 
-    // ===================== Apoyo =====================
-
     private bool Bloqueado(TipoCarga tipo) => tipo switch
     {
         TipoCarga.Socios => respaldo.Usuarios,
@@ -512,7 +487,6 @@
         _ => respaldo.Rutinas
     };
 
-    // Las rutinas necesitan también el archivo de sus ejercicios.
     private bool ListoParaImportar(TipoCarga tipo) =>
         archivos.ContainsKey(tipo) && (tipo != TipoCarga.Rutinas || archivos.ContainsKey(TipoCarga.Ejercicios));
 
@@ -553,7 +527,6 @@
 
     private int Version(TipoCarga tipo) => versiones.GetValueOrDefault(tipo);
 
-    // Olvida el archivo y limpia el selector.
     private void Descartar(TipoCarga tipo)
     {
         Asignar(tipo, null);

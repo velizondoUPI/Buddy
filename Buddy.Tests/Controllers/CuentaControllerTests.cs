@@ -26,7 +26,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
 
     private string ArchivoCuentas => Path.Combine(Carpeta, "cuentas_acceso.json");
 
-    // Socios 1 ("ficticia.uno") y 2 ("ficticio.dos"); entrenador 1 activo y entrenador 2 inactivo.
     [TestInitialize]
     public void PrepararDatos()
     {
@@ -38,7 +37,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
 
     private ContextoBuddy CrearContexto() => new(Carpeta, () => true);
 
-    // Contexto con el administrador creado y, si se indica, la cuenta del socio 1.
     private ContextoBuddy CrearContextoConCuentas(bool conSocio = true)
     {
         ContextoBuddy contexto = CrearContexto();
@@ -49,8 +47,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
 
         return contexto;
     }
-
-    // ===================== Administrador inicial =====================
 
     [TestMethod]
     public void CrearAdministradorInicial_DatosValidos_GuardaSoloElHashYNoPermiteOtro()
@@ -95,8 +91,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.IsFalse(contexto.Cuentas.HayAdministrador());
         Assert.IsFalse(File.Exists(ArchivoCuentas));
     }
-
-    // ===================== Inicio de sesión =====================
 
     [TestMethod]
     public void IniciarSesion_CadaRol_IdentificaLaSesionPorRolEId()
@@ -148,8 +142,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.IsFalse(File.ReadAllText(ArchivoCuentas).Contains("ficticia.uno"));
     }
 
-    // ===================== Sesiones activas =====================
-
     [TestMethod]
     [DataRow(RolAcceso.Administrador, 1, true)]
     [DataRow(RolAcceso.Administrador, 99, false)]
@@ -166,8 +158,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         // Act y Assert
         Assert.AreEqual(esperado, contexto.Cuentas.EstaActiva(new SesionIniciada(idPersona, rol, "Sesión")));
     }
-
-    // ===================== Cuentas de socios =====================
 
     [TestMethod]
     public void OperacionesDeAdministracion_SinUnAdministradorActivo_LanzanUnauthorizedAccessException()
@@ -261,8 +251,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.IsFalse(contexto.Cuentas.EstaActiva(sesionAbierta));
         Assert.IsTrue(contexto.Cuentas.EstaActiva(contexto.Cuentas.IniciarSesion("ficticia.uno", ClaveSocio)!));
     }
-
-    // ===================== Cuentas de entrenadores =====================
 
     [TestMethod]
     public void RestablecerContrasenaEntrenador_ReemplazaLaAnteriorConUnHashNuevoYPersiste()
@@ -399,8 +387,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("[ dañado", File.ReadAllText(archivo));
     }
 
-    // ===================== Versión de sesión =====================
-
     [TestMethod]
     public void RestablecerContrasenas_InvalidanSoloLasSesionesDeEsaCuenta()
     {
@@ -475,8 +461,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("versionSesion|versionSesion", $"{cuenta.ParamName}|{entrenador.ParamName}");
     }
 
-    // ===================== Protección del administrador y conservación de datos =====================
-
     [TestMethod]
     public void MantenimientoDeCuentas_MismoIdQueElAdministrador_NoAfectaSuCuenta()
     {
@@ -532,8 +516,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         string Huellas() => string.Join('|', datos.Select(a => $"{Path.GetFileName(a)}:{Huella(a)}"));
     }
 
-    // ===================== Nombres de usuario únicos =====================
-
     [TestMethod]
     public void NombreDelAdministrador_NoSePuedeUsarEnRegistrosNiActualizaciones()
     {
@@ -557,8 +539,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
         Assert.HasCount(2, contexto.Usuarios.ObtenerUsuarios());
         Assert.HasCount(2, contexto.Entrenadores.ObtenerEntrenadores());
     }
-
-    // ===================== Persistencia y respaldos =====================
 
     [TestMethod]
     public void Cuentas_SeConservanAlCrearOtroContexto()
@@ -609,8 +589,6 @@ public sealed class CuentaControllerTests : PruebaConDatosTemporales
             () => contexto.Cuentas.CrearCuentaUsuario(SesionAdministrador, 2, ClaveSocio, ClaveSocio));
         CollectionAssert.Contains(contexto.ObtenerModulosRecuperados().ToList(), "Cuentas de acceso");
     }
-
-    // ===================== Modelo =====================
 
     [TestMethod]
     [DataRow(RolAcceso.Administrador, null, null)]

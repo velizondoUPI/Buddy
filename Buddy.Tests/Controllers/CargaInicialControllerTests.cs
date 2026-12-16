@@ -28,7 +28,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
 
     private ContextoBuddy CrearContexto() => new(Carpeta, () => true);
 
-    // Agrega al administrador sobre los datos que ya existan en la carpeta.
     private ContextoBuddy CrearContextoConAdministrador()
     {
         ContextoBuddy contexto = CrearContexto();
@@ -43,11 +42,9 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
 
     private static byte[] CsvEntrenadores(params string[] filas) => Csv(CargaInicialController.ColumnasEntrenadores, filas);
 
-    // Socio ficticio n: socio.NN, socioNN@ejemplo.test, peso y altura dentro de los límites.
     private static string FilaSocio(int n) =>
         $"Socio Ficticio {n},socio.{n:D2},1990-01-{n % 28 + 1:D2},{60 + n}.5,1.{60 + n % 30},socio{n:D2}@ejemplo.test";
 
-    // Entrenador ficticio n: FIC-NNNN, entrena.NN, entrenadorNN@ejemplo.test, teléfono 8800-NNNN.
     private static string FilaEntrenador(int n, string tipo = "EntrenadorPersonal", string especialidad = "EntrenamientoFuerza") =>
         $"FIC-{n:D4},Nombre{n},Ficticio,Solano,1988-03-{n % 28 + 1:D2},entrenador{n:D2}@ejemplo.test," +
         $"entrena.{n:D2},8800-{n:D4},{tipo},{especialidad},\"NSCA, Primeros auxilios\",{n % 15}";
@@ -63,8 +60,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
 
     private string Huellas() =>
         string.Join('|', Directory.GetFiles(Carpeta).Order().Select(a => $"{Path.GetFileName(a)}:{Huella(a)}"));
-
-    // ===================== Construcción =====================
 
     [TestMethod]
     public void Constructor_ControladorNull_LanzaArgumentNullException()
@@ -84,8 +79,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(c, u, e, null!, k));
         Assert.ThrowsExactly<ArgumentNullException>(() => new CargaInicialController(c, u, e, r, null!));
     }
-
-    // ===================== Socios =====================
 
     [TestMethod]
     public void ImportarUsuarios_ArchivoValido_RegistraLosSociosSinCuentaYLosGuarda()
@@ -235,8 +228,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
             $"{u.Id}|{u.Nombre}|{u.NombreUsuario}|{u.CorreoElectronico}|{u.FechaNacimiento:yyyy-MM-dd}|{u.PesoKg}|{u.AlturaMetros}";
     }
 
-    // ===================== Errores de estructura =====================
-
     [TestMethod]
     [DataRow("", LectorCsv.MensajeArchivoVacio, DisplayName = "Vacío")]
     [DataRow("nombre,nombre_usuario,fecha_nacimiento,peso_kg,altura_m,correo\n", LectorCsv.MensajeSinRegistros, DisplayName = "Solo encabezados")]
@@ -270,8 +261,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
 
         Assert.ThrowsExactly<ArgumentNullException>(() => contexto.CargaInicial.ImportarUsuarios(Administrador, null!));
     }
-
-    // ===================== Entrenadores =====================
 
     [TestMethod]
     public void ImportarEntrenadores_ArchivoValido_RegistraEntrenadoresActivosConSusDatos()
@@ -321,7 +310,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.AreNotEqual(guardados[0].ContrasenaSalt, guardados[1].ContrasenaSalt);
         Assert.AreNotEqual(guardados[0].ContrasenaHash, guardados[1].ContrasenaHash);
 
-        // La contraseña no aparece en el archivo guardado ni en el resumen.
         Assert.DoesNotContain(ContrasenaInicial, File.ReadAllText(ArchivoEntrenadores));
         string resumen = Importados(resultado) + Rechazos(resultado);
         Assert.DoesNotContain(ContrasenaInicial, resumen);
@@ -453,8 +441,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(antes, Huellas());
     }
 
-    // ===================== Carga de demostración =====================
-
     [TestMethod]
     public void Importar_CuarentaSociosYCuarentaEntrenadores_LosRegistraTodos()
     {
@@ -481,8 +467,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(40, recargado.Usuarios.ObtenerUsuarios().Select(u => u.NombreUsuario).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         CollectionAssert.AreEqual(Enumerable.Range(1, 40).ToArray(), recargado.Entrenadores.ObtenerEntrenadores().Select(e => e.Id).ToArray());
     }
-
-    // ===================== Permisos =====================
 
     [TestMethod]
     public void Importar_SinUnAdministradorActivo_LanzaUnauthorizedAccessExceptionSinGuardarNada()
@@ -530,8 +514,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.IsFalse(File.Exists(ArchivoEntrenadores));
     }
 
-    // ===================== Respaldos =====================
-
     [TestMethod]
     public void ImportarUsuarios_SociosRecuperadosDelRespaldo_NoImportaNada()
     {
@@ -571,8 +553,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.StartsWith("Los entrenadores fueron recuperados desde una copia de respaldo.", error.Message);
         Assert.AreEqual(antes, Huellas());
     }
-
-    // ===================== Errores de guardado =====================
 
     [TestMethod]
     public void ImportarUsuarios_ErrorDeGuardado_SeDetieneYReportaCadaFila()
@@ -625,8 +605,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
         Assert.HasCount(1, contexto.Entrenadores.ObtenerEntrenadores());
     }
 
-    // ===================== Rutinas =====================
-
     private string ArchivoRutinas => Path.Combine(Carpeta, "rutinas.json");
 
     private static byte[] CsvRutinas(params string[] filas) => Csv(CargaInicialController.ColumnasRutinas, filas);
@@ -639,7 +617,6 @@ public sealed class CargaInicialControllerTests : PruebaConDatosTemporales
     private static string FilaEjercicio(string clave, string dia = "Lunes", int orden = 1, string ejercicio = "Sentadillas") =>
         $"{clave},{dia},{orden},{ejercicio},4,10,90,,";
 
-    // Contexto con administrador, el entrenador personal entrena.01 y el instructor de clases entrena.02.
     private ContextoBuddy CrearContextoConEntrenadores()
     {
         ContextoBuddy contexto = CrearContextoConAdministrador();

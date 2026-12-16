@@ -78,7 +78,6 @@ namespace Buddy.Controllers
         public ResultadoMedicion RegistrarMedicion(int? idUsuario, DatosMedicion datos)
         {
             MedicionFisica medicion = medicionController.RegistrarMedicion(idUsuario, datos);
-            // El bloqueo por respaldo se consulta antes de guardar, en lugar de deducirlo de una excepción.
             if (notificacionController.DatosRecuperadosDelRespaldo)
                 return new ResultadoMedicion(medicion, true);
             try
@@ -128,7 +127,6 @@ namespace Buddy.Controllers
             return notificacionController.Registrar(datos);
         }
 
-        // La fecha de la notificación es la de registro, para que un reintento genere la misma notificación.
         private static DatosNotificacion CrearDatos(MedicionFisica medicion)
         {
             string mensaje =
@@ -139,7 +137,6 @@ namespace Buddy.Controllers
                 TituloMedicionRegistrada, mensaje, medicion.FechaRegistro);
         }
 
-        // Cultura invariante para que el separador sea siempre "/" sin importar la configuración del equipo.
         private static string FormatearFecha(DateTime fecha) => fecha.ToString(FormatoFecha, CultureInfo.InvariantCulture);
     }
 }

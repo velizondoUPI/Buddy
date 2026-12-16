@@ -14,7 +14,6 @@ namespace Buddy.Importacion
     /// </remarks>
     public sealed class ControlDuplicados
     {
-        // Para cada columna, la línea donde apareció por primera vez cada valor.
         private readonly Dictionary<string, Dictionary<string, int>> lineasPorColumna = new(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>

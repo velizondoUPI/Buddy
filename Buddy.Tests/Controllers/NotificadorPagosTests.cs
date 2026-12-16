@@ -51,8 +51,6 @@ public sealed class NotificadorPagosTests : PruebaConDatosTemporales
             () => new NotificadorPagos(notificaciones, null!)).ParamName);
     }
 
-    // ===================== Registro =====================
-
     [TestMethod]
     public void RegistrarPago_GeneraLaNotificacionConLaFacturaYElPeriodo()
     {
@@ -126,8 +124,6 @@ public sealed class NotificadorPagosTests : PruebaConDatosTemporales
         Assert.HasCount(1, pagos.ObtenerPagos(1));
         Assert.AreEqual("[ dañado", File.ReadAllText(ArchivoNotificaciones));
     }
-
-    // ===================== Vencimientos =====================
 
     [TestMethod]
     [DataRow(8, null)]
@@ -241,8 +237,6 @@ public sealed class NotificadorPagosTests : PruebaConDatosTemporales
         StringAssert.Contains(respaldo.Message, "copia de respaldo");
         Assert.IsFalse(notificaciones.TieneNotificaciones(1));
     }
-
-    // ===================== Concurrencia =====================
 
     [TestMethod]
     public async Task Sincronizar_RevisionesSimultaneas_GeneranUnSoloAvisoPorSocio()

@@ -28,7 +28,6 @@ namespace Buddy.Controllers
 
         private readonly List<MetaPersonal> metas;
         private readonly MetaRepository repositorio;
-        // Solo se utiliza para consultar usuarios; nunca los modifica.
         private readonly Func<int, Usuario?> buscarUsuario;
         private int siguienteId;
 
@@ -107,7 +106,6 @@ namespace Buddy.Controllers
             decimal valorObjetivo,
             DateTime fechaLimite)
         {
-            // Una sola referencia temporal evita inconsistencias si la operación cruza la medianoche.
             DateTime ahora = DateTime.Now;
             if (idUsuario == null)
                 throw new ArgumentException("Debe seleccionar un usuario.");
@@ -119,7 +117,6 @@ namespace Buddy.Controllers
             if (fechaLimite.Date > ahora.Date.AddYears(PlazoMaximoAnios))
                 throw new ArgumentException(
                     $"La fecha límite no puede superar {PlazoMaximoAnios} años a partir de hoy.");
-            // El constructor valida la descripción, la unidad y los valores.
             MetaPersonal nuevaMeta = new MetaPersonal(
                 siguienteId,
                 idUsuario.Value,
@@ -140,7 +137,6 @@ namespace Buddy.Controllers
             }
             catch
             {
-                // Si no se pudo guardar, la meta no queda en memoria.
                 metas.Remove(nuevaMeta);
                 throw;
             }
@@ -174,7 +170,6 @@ namespace Buddy.Controllers
             if (estado == EstadoMeta.Vencida)
                 throw new ArgumentException("La fecha límite de la meta ya venció.");
             DateTime? fechaCumplimiento = actual.AlcanzaObjetivo(valorActual) ? ahora : null;
-            // Solo cambian el valor actual y las fechas; el constructor valida el nuevo valor.
             MetaPersonal actualizada = new MetaPersonal(
                 actual.Id,
                 actual.IdUsuario,
@@ -240,7 +235,6 @@ namespace Buddy.Controllers
                 throw new ArgumentException(mensaje);
         }
 
-        // Solo bloquea metas en progreso; una meta cumplida o vencida puede registrarse de nuevo.
         private void ValidarDescripcionDisponible(MetaPersonal nuevaMeta, DateTime ahora)
         {
             if (metas.Any(m => m.IdUsuario == nuevaMeta.IdUsuario &&
@@ -250,7 +244,6 @@ namespace Buddy.Controllers
                     $"El usuario ya tiene una meta en progreso con la descripción \"{nuevaMeta.Descripcion}\".");
         }
 
-        // Guarda primero una copia de la lista; la memoria solo cambia si el guardado tuvo éxito.
         private void ReemplazarYGuardar(MetaPersonal actualizada)
         {
             List<MetaPersonal> metasActualizadas = metas

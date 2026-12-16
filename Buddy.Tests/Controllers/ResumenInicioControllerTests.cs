@@ -47,15 +47,6 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
     private static InsigniaUsuario InsigniaDe(int id, int socio, int insignia, int meta) =>
         new(id, socio, insignia, meta, DateTime.Today.AddDays(-1));
 
-    /// <summary>
-    /// Gimnasio ficticio con datos de dos entrenadores y cuatro socios:
-    /// <list type="bullet">
-    /// <item>Socios: 1 y 2 con cuenta activa, 3 con la cuenta inactiva y 4 sin cuenta.</item>
-    /// <item>Entrenadores: 1 y 2 activos y 3 inactivo.</item>
-    /// <item>Rutinas: 1 "A", 2 "B" y 3 "Eliminada" del entrenador 1; 4 "C" del entrenador 2.</item>
-    /// <item>Mensualidades: socio 1 al día, socio 2 por vencer, socio 3 atrasado y socio 4 sin pagos.</item>
-    /// </list>
-    /// </summary>
     private ContextoBuddy CrearGimnasio()
     {
         var usuarios = DatosFicticios.UsuariosRegistrados(Carpeta);
@@ -65,12 +56,12 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
             DatosFicticios.EntrenadorFicticio(3, estado: EstadoCuenta.Inactivo));
 
         DatosFicticios.GuardarAsignaciones(Carpeta,
-            Asignacion(1, socio: 1, entrenador: 1, rutina: 1, -10, 20),   // Activa
-            Asignacion(2, socio: 1, entrenador: 1, rutina: 2, -10, 20),   // Activa: mismo socio, otra rutina
-            Asignacion(3, socio: 2, entrenador: 1, rutina: 1, -60, -1),   // Finalizada: historial
-            Asignacion(4, socio: 3, entrenador: 1, rutina: 2, 1, 30),     // Programada: aún no comienza
-            Asignacion(5, socio: 2, entrenador: 2, rutina: 4, 0, 30),     // Activa desde hoy
-            Asignacion(6, socio: 1, entrenador: 2, rutina: 1, -3, 0));    // Activa hasta hoy: rutina 1 repetida del socio 1
+            Asignacion(1, socio: 1, entrenador: 1, rutina: 1, -10, 20),
+            Asignacion(2, socio: 1, entrenador: 1, rutina: 2, -10, 20),
+            Asignacion(3, socio: 2, entrenador: 1, rutina: 1, -60, -1),
+            Asignacion(4, socio: 3, entrenador: 1, rutina: 2, 1, 30),
+            Asignacion(5, socio: 2, entrenador: 2, rutina: 4, 0, 30),
+            Asignacion(6, socio: 1, entrenador: 2, rutina: 1, -3, 0));
 
         new ClaseRepository(Carpeta).GuardarClases(
         [
@@ -89,17 +80,17 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
             Pago(5, 3, 25_000m, DatosFicticios.Fecha(2025, 6, 10), DatosFicticios.Fecha(2025, 6, 10), DatosFicticios.Fecha(2025, 7, 9)));
 
         DatosFicticios.GuardarMetas(Carpeta,
-            DatosFicticios.Meta(1, -20, 10, idUsuario: 1, actual: 10m, diaActualizacion: -5),   // Cumplida
-            DatosFicticios.Meta(2, -20, 10, idUsuario: 1, actual: 12m, diaActualizacion: -2),   // Cumplida
-            DatosFicticios.Meta(3, -20, -1, idUsuario: 1),                                      // Vencida
-            DatosFicticios.Meta(4, -5, 10, idUsuario: 1, actual: 4m, diaActualizacion: -1),     // En progreso
-            DatosFicticios.Meta(5, -20, 10, idUsuario: 2, actual: 10m, diaActualizacion: -3));  // Cumplida
+            DatosFicticios.Meta(1, -20, 10, idUsuario: 1, actual: 10m, diaActualizacion: -5),
+            DatosFicticios.Meta(2, -20, 10, idUsuario: 1, actual: 12m, diaActualizacion: -2),
+            DatosFicticios.Meta(3, -20, -1, idUsuario: 1),
+            DatosFicticios.Meta(4, -5, 10, idUsuario: 1, actual: 4m, diaActualizacion: -1),
+            DatosFicticios.Meta(5, -20, 10, idUsuario: 2, actual: 10m, diaActualizacion: -3));
 
         new InsigniaUsuarioRepository(Carpeta).GuardarInsignias(
         [
             InsigniaDe(1, 1, CatalogoInsignias.PrimerLogro, 1),
             InsigniaDe(2, 1, CatalogoInsignias.ObjetivoSuperado, 2),
-            InsigniaDe(3, 1, CatalogoInsignias.ObjetivoPendiente, 3),   // Incumplimiento: no se cuenta
+            InsigniaDe(3, 1, CatalogoInsignias.ObjetivoPendiente, 3),
             InsigniaDe(4, 2, CatalogoInsignias.PrimerLogro, 5)
         ]);
 
@@ -115,8 +106,6 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
         contexto.Rutinas.EliminarRutina(3, 1);
         return contexto;
     }
-
-    // ===================== Administrador =====================
 
     [TestMethod]
     public void Administrador_CalculaLosCuatroIndicadoresDelGimnasio()
@@ -134,11 +123,11 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
     }
 
     [TestMethod]
-    [DataRow("2026-06-15", "35000.75")]   // Pagos 2 y 4: del 1 al 15 de junio
-    [DataRow("2026-06-01", "20000.50")]   // Solo el pago del primer día; el de hoy (15) aún no ocurre
-    [DataRow("2026-05-31", "40000")]      // Pagos 1 y 3 de mayo
-    [DataRow("2025-06-30", "25000")]      // El mismo mes de otro año no se mezcla
-    [DataRow("2026-07-20", "0")]          // Mes sin pagos
+    [DataRow("2026-06-15", "35000.75")]
+    [DataRow("2026-06-01", "20000.50")]
+    [DataRow("2026-05-31", "40000")]
+    [DataRow("2025-06-30", "25000")]
+    [DataRow("2026-07-20", "0")]
     public void Administrador_IngresosDelMes_SumaLosPagosDelPrimerDiaDelMesHastaHoy(string hoy, string ingresos)
     {
         // Arrange
@@ -155,8 +144,6 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
             r.IngresosDelMes);
     }
 
-    // ===================== Entrenador =====================
-
     [TestMethod]
     public void Entrenador_SoloCuentaSusPropiosDatos()
     {
@@ -169,7 +156,6 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
 
         // Assert: entrenador 1 → socio 1, rutinas A y B, asignaciones 1 y 2, clases Yoga y Spinning.
         Assert.AreEqual("1|2|2|2", $"{uno.SociosAsignados}|{uno.RutinasCreadasActivas}|{uno.AsignacionesActivas}|{uno.ClasesProgramadas}");
-        // Entrenador 2 → socios 1 y 2, rutina C, asignaciones 5 y 6, clase Pilates.
         Assert.AreEqual("2|1|2|1", $"{dos.SociosAsignados}|{dos.RutinasCreadasActivas}|{dos.AsignacionesActivas}|{dos.ClasesProgramadas}");
         Assert.IsEmpty(uno.DatosDeRespaldo);
     }
@@ -206,8 +192,6 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("1|1", $"{dos.SociosAsignados}|{dos.AsignacionesActivas}");
     }
 
-    // ===================== Socio =====================
-
     [TestMethod]
     public void Socio_SoloCuentaSusPropiosDatos()
     {
@@ -221,12 +205,9 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
         // Assert: socio 1 → rutinas 1 y 2 (la rutina 1 tiene dos asignaciones activas y se cuenta una vez),
         // metas 1 y 2, insignias de logro 1 y 4 del catálogo (no la de incumplimiento) y mensualidad al día.
         Assert.AreEqual("2|2|2|AlDia", $"{uno.RutinasActivas}|{uno.MetasAlcanzadas}|{uno.InsigniasObtenidas}|{uno.EstadoMensualidad}");
-        // Socio 2 → rutina 4 (la asignación finalizada no cuenta), meta 5, una insignia y mensualidad por vencer.
         Assert.AreEqual("1|1|1|PorVencer", $"{dos.RutinasActivas}|{dos.MetasAlcanzadas}|{dos.InsigniasObtenidas}|{dos.EstadoMensualidad}");
         Assert.IsEmpty(uno.DatosDeRespaldo);
     }
-
-    // ===================== Sin registros =====================
 
     [TestMethod]
     public void SinRegistros_LosTresResumenesDevuelvenCeros()
@@ -262,8 +243,6 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(0m, r.IngresosDelMes);
         Assert.IsEmpty(r.DatosDeRespaldo);
     }
-
-    // ===================== Permisos =====================
 
     [TestMethod]
     public void CadaResumen_SoloLoObtieneUnaSesionActivaDelRolCorrespondiente()
@@ -330,8 +309,6 @@ public sealed class ResumenInicioControllerTests : PruebaConDatosTemporales
         Assert.ThrowsExactly<ArgumentNullException>(() => new ResumenInicioController(
             c.Cuentas, c.Reportes, c.Rutinas, c.Asignaciones, c.Clases, c.Metas, c.Insignias, null!));
     }
-
-    // ===================== Solo lectura y respaldos =====================
 
     [TestMethod]
     public void Resumenes_NoCreanNiModificanArchivosNiOtorganInsignias()

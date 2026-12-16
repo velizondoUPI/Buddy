@@ -194,7 +194,6 @@
     private string busqueda = string.Empty;
     private Entrenador? cuentaSeleccionada;
 
-    // Se calcula una vez por renderizado: aplica la búsqueda sobre la lista cargada.
     private List<Entrenador> ObtenerEntrenadoresVisibles() => entrenadores
         .Where(e => string.IsNullOrWhiteSpace(busqueda) ||
                     e.NombreCompleto.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
@@ -208,7 +207,6 @@
             .ToList()) ?? [];
     }
 
-    // Los valores vacíos se envían tal cual para que Buddy.Core muestre sus propios mensajes.
     private async Task GuardarAsync()
     {
         FormularioEntrenador f = formulario;
@@ -260,8 +258,6 @@
         idEditando = null;
         formulario = new FormularioEntrenador();
     }
-
-    // ===================== Cuenta de acceso del entrenador =====================
 
     private void SeleccionarCuenta(Entrenador entrenador)
     {

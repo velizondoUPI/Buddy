@@ -30,7 +30,6 @@ public sealed class EstadisticasProgresoControllerTests : PruebaConDatosTemporal
         return new MedicionFisica(id, idUsuario, fecha, fecha.AddHours(1), peso, estatura, cintura, null, null, null, null, grasa);
     }
 
-    // Tres mediciones del usuario 1 (la del día -15 sin cintura ni grasa) y una del usuario 2.
     private void GuardarMedicionesDeProgreso() =>
         new MedicionRepository(Carpeta).GuardarMediciones(
         [
@@ -43,8 +42,6 @@ public sealed class EstadisticasProgresoControllerTests : PruebaConDatosTemporal
     private static EstadisticaIndicador Indicador(ResumenProgreso resumen, TipoIndicadorFisico tipo) =>
         resumen.Indicadores.Single(i => i.Tipo == tipo);
 
-    // ===================== Constructor =====================
-
     [TestMethod]
     public void Constructor_MedicionesNulas_LanzaArgumentNullException()
     {
@@ -54,8 +51,6 @@ public sealed class EstadisticasProgresoControllerTests : PruebaConDatosTemporal
         // Assert
         Assert.AreEqual("medicionController", error.ParamName);
     }
-
-    // ===================== Resumen =====================
 
     [TestMethod]
     public void ObtenerEstadisticas_SinMediciones_DevuelveIndicadoresVacios()
@@ -152,8 +147,6 @@ public sealed class EstadisticasProgresoControllerTests : PruebaConDatosTemporal
         Assert.IsNull(cintura.Diferencia);
     }
 
-    // ===================== Evolución =====================
-
     [TestMethod]
     [DataRow(TipoIndicadorFisico.Peso, "80|78.5|75")]
     [DataRow(TipoIndicadorFisico.Cintura, "90|-|85")]
@@ -186,8 +179,6 @@ public sealed class EstadisticasProgresoControllerTests : PruebaConDatosTemporal
         // Assert
         Assert.AreEqual(78.5m, evolucion.Single().Valor);
     }
-
-    // ===================== Validaciones y nombres =====================
 
     [TestMethod]
     public void Consultas_ParametrosInvalidos_LanzanExcepcion()

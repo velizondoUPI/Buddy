@@ -1,9 +1,5 @@
 ﻿@inject AccesoBuddy Acceso
 
-@* Lista para que el administrador elija al entrenador responsable de una rutina o asignación.
-   Solo incluye entrenadores personales con la cuenta activa, los únicos que Buddy.Core acepta.
-   Muestra únicamente el nombre y el usuario de cada entrenador. *@
-
 <label class="form-label" for="@Id">@Etiqueta</label>
 <select id="@Id" class="form-select" value="@(IdEntrenador?.ToString() ?? string.Empty)" @onchange="CambiarAsync">
     <option value="">Seleccione un entrenador</option>

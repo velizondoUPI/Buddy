@@ -4,11 +4,6 @@ using Buddy.Models;
 namespace Buddy.Views
 {
 
-    /// <summary>
-    /// Proporciona métodos auxiliares para convertir y presentar
-    /// información relacionada con las asignaciones de rutinas
-    /// en los formularios del sistema Buddy.
-    /// </summary>
     internal static class TextosAsignacion
     {
 

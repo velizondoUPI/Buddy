@@ -57,7 +57,6 @@ namespace Buddy.Controllers
         /// <exception cref="UnauthorizedAccessException">Quien lo solicita no es un administrador activo.</exception>
         public ResumenAdministrador ObtenerResumenAdministrador(SesionIniciada administrador, DateTime hoy)
         {
-            // Los reportes verifican que la sesión sea de un administrador activo.
             DateTime inicioDelMes = new(hoy.Year, hoy.Month, 1, 0, 0, 0, hoy.Kind);
             ReporteOperativo operativo = reportes.ObtenerReporteOperativo(administrador, hoy);
             ReporteFinanciero financiero = reportes.ObtenerReporteFinanciero(administrador, inicioDelMes, hoy, hoy);

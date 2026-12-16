@@ -2,11 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
 @inherits PaginaBuddy
 
-@* Estadísticas de progreso físico de un socio, calculadas por EstadisticasProgresoController a partir de sus
-   mediciones: resumen del período, los nueve indicadores y el gráfico de evolución de uno de ellos.
-   El socio consulta solo las suyas; el entrenador, las de sus socios; el administrador, las de cualquier socio.
-   El acceso se comprueba en cada consulta con ControlAccesoDatos. Las diferencias se muestran sin interpretarlas. *@
-
 <PageTitle>Estadísticas de progreso · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Estadísticas de progreso</h1>
@@ -217,20 +212,17 @@ else
 
     private string NombreGrafico => EstadisticasProgresoController.NombreIndicador(indicadorGrafico);
 
-    // La unidad del indicador la define Buddy.Core en cada estadística.
     private string UnidadGrafico =>
         resultado?.Resumen.Indicadores.First(i => i.Tipo == indicadorGrafico).Unidad ?? string.Empty;
 
     protected override Task CargarAsync()
     {
-        // El socio siempre consulta sus propias estadísticas.
         if (Sesion.Rol == RolAcceso.Usuario)
             idSocio = Sesion.IdPersona;
 
         return BuscarAsync();
     }
 
-    // Períodos rápidos: los últimos meses hasta hoy, o todas las mediciones (sin límites).
     private Task ElegirPeriodoAsync(int? meses)
     {
         filtroHasta = meses == null ? null : DateTime.Today;
@@ -244,8 +236,6 @@ else
         return BuscarAsync();
     }
 
-    // Una sola operación calcula el resumen, los indicadores y la evolución del indicador elegido,
-    // para que los tres resultados correspondan a los mismos datos.
     private async Task BuscarAsync()
     {
         resultado = null;

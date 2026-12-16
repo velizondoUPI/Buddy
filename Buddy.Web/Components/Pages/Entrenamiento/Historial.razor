@@ -2,9 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
 @inherits PaginaBuddy
 
-@* Historial de rutinas asignadas a un socio. El socio consulta solo el suyo; el entrenador, el de sus socios;
-   el administrador, el de cualquier socio. El acceso se comprueba en cada consulta con ControlAccesoDatos. *@
-
 <PageTitle>Historial de rutinas · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Historial de rutinas</h1>
@@ -137,7 +134,6 @@
 
     protected override Task CargarAsync()
     {
-        // El socio siempre consulta su propio historial.
         if (Sesion.Rol == RolAcceso.Usuario)
             idSocio = Sesion.IdPersona;
 
@@ -195,7 +191,6 @@
         seleccionada = entrada;
     }
 
-    // Avisos de Buddy.Core sobre la versión de la rutina que se muestra.
     private static IEnumerable<string> AvisosDe(EntradaHistorialRutina entrada)
     {
         if (entrada.EstadoRutina == null)

@@ -2,8 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
 @inherits PaginaBuddy
 
-@* Reporte de solo lectura con la situación actual del gimnasio. No tiene filtro por período. *@
-
 <PageTitle>Reporte operativo · Buddy</PageTitle>
 
 <h1 class="h3 mb-1">Reporte operativo</h1>
@@ -71,7 +69,6 @@
 
     private readonly DateTime fechaConsulta = DateTime.Today;
 
-    // Nombre completo: la página se llama igual que el modelo.
     private Buddy.Models.ReporteOperativo? reporte;
 
     protected override async Task CargarAsync() =>

@@ -46,7 +46,6 @@ namespace Buddy.Importacion
 
         private static readonly byte[] marcaUtf8 = { 0xEF, 0xBB, 0xBF };
 
-        // Lanza una excepción ante bytes que no son UTF-8 válido, en lugar de reemplazarlos por "�".
         private static readonly UTF8Encoding utf8Estricto = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
         /// <summary>
@@ -100,7 +99,6 @@ namespace Buddy.Importacion
                 throw new ArgumentException("La definición de columnas no es válida.", nameof(columnas));
         }
 
-        // Comprueba el tamaño, quita el BOM y rechaza los bytes que no son UTF-8.
         private static string Decodificar(byte[] contenido)
         {
             if (contenido.Length == 0)
@@ -119,7 +117,6 @@ namespace Buddy.Importacion
             }
         }
 
-        // Verifica el encabezado y devuelve, para cada posición del archivo, el nombre de la columna tal como se definió.
         private static string[] UbicarColumnas(IReadOnlyList<string> encabezado, IReadOnlyList<string> columnas)
         {
             List<string> nombres = encabezado.Select(n => n.Trim()).ToList();
@@ -147,13 +144,8 @@ namespace Buddy.Importacion
             return nombres.Select(n => columnas.First(c => c.Equals(n, StringComparison.OrdinalIgnoreCase))).ToArray();
         }
 
-        // Registro del archivo: la línea donde comienza y sus valores sin procesar.
         private sealed record RegistroCsv(int Linea, IReadOnlyList<string> Valores);
 
-        /// <summary>
-        /// Separa el texto en registros y valores siguiendo la norma RFC 4180, y lleva la cuenta de las líneas
-        /// para que los mensajes indiquen dónde está cada problema.
-        /// </summary>
         private sealed class AnalizadorCsv
         {
             private const string MensajeComillaInterna =
@@ -216,7 +208,6 @@ namespace Buddy.Importacion
                     return;
                 }
 
-                // Un salto de línea dentro de un valor entre comillas forma parte del valor.
                 if (actual == '\n' || (actual == '\r' && Siguiente() != '\n'))
                     linea++;
                 campo.Append(actual);
@@ -246,7 +237,6 @@ namespace Buddy.Importacion
                 }
             }
 
-            // Una comilla solo puede abrir un valor; se admiten espacios antes de ella.
             private void AbrirComillas()
             {
                 if (comillaCerrada || campoEntreComillas || !string.IsNullOrWhiteSpace(campo.ToString()))
@@ -258,7 +248,6 @@ namespace Buddy.Importacion
                 lineaComilla = linea;
             }
 
-            // Después de cerrar las comillas solo se admiten espacios hasta la coma o el salto de línea.
             private void AgregarCaracter(char actual)
             {
                 if (comillaCerrada)
@@ -286,7 +275,6 @@ namespace Buddy.Importacion
                 lineaRegistro = linea;
             }
 
-            // Una línea en blanco o con solo espacios no forma un registro.
             private void TerminarRegistro()
             {
                 bool lineaEnBlanco = valores.Count == 0 && !campoEntreComillas && string.IsNullOrWhiteSpace(campo.ToString());

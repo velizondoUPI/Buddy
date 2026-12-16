@@ -22,8 +22,6 @@ public sealed class LectorCsvTests
 
     private static string ErrorDeEstructura(string texto) => ErrorDeEstructura(Utf8(texto));
 
-    // --- Lectura correcta ---
-
     [TestMethod]
     public void Leer_ArchivoValido_DevuelveLasFilasConSuLinea()
     {
@@ -111,8 +109,6 @@ public sealed class LectorCsvTests
         Assert.AreEqual("María Núñez Peña", archivo.Filas[0].Valor("nombre"));
     }
 
-    // --- Comillas ---
-
     [TestMethod]
     public void Leer_ValorEntreComillasConComas_LoTomaComoUnSoloValor()
     {
@@ -193,8 +189,6 @@ public sealed class LectorCsvTests
         Assert.AreEqual("Línea 2: después de un valor entre comillas debe seguir una coma o un salto de línea.", mensaje);
     }
 
-    // --- Archivos vacíos, codificación y límites ---
-
     [TestMethod]
     public void Leer_ArchivoSinBytes_RechazaElArchivo()
     {
@@ -220,7 +214,6 @@ public sealed class LectorCsvTests
     [TestMethod]
     public void Leer_Utf8Invalido_RechazaElArchivo()
     {
-        // "María" guardado en Windows-1252 (ANSI): la "í" es el byte 0xED, que no es UTF-8 válido aquí.
         byte[] contenido = [.. Utf8("nombre,correo,edad\nMar"), 0xED, .. Utf8("a,m@ejemplo.test,30")];
 
         Assert.AreEqual(LectorCsv.MensajeCodificacionInvalida, ErrorDeEstructura(contenido));
@@ -269,8 +262,6 @@ public sealed class LectorCsvTests
         return texto.ToString();
     }
 
-    // --- Encabezados ---
-
     [TestMethod]
     public void Leer_SeparadoPorPuntoYComa_RechazaElArchivoConUnaIndicacion()
     {
@@ -305,8 +296,6 @@ public sealed class LectorCsvTests
         Assert.AreEqual("El encabezado contiene columnas no reconocidas: contrasena.", mensaje);
     }
 
-    // --- Filas con cantidad incorrecta de valores ---
-
     [TestMethod]
     public void Leer_FilaConValoresDeMasODeMenos_SoloRechazaEsaFila()
     {
@@ -322,8 +311,6 @@ public sealed class LectorCsvTests
         Assert.AreEqual(new RegistroRechazado(4, "", "La fila tiene 4 valores y el encabezado define 3 columnas."),
             archivo.FilasRechazadas[1]);
     }
-
-    // --- Argumentos ---
 
     [TestMethod]
     public void Leer_ContenidoNull_LanzaArgumentNullException()
@@ -349,8 +336,6 @@ public sealed class LectorCsvTests
 
         Assert.AreEqual("columnas", error.ParamName);
     }
-
-    // --- FilaCsv ---
 
     [TestMethod]
     public void FilaCsv_ColumnaInexistente_LanzaKeyNotFoundException()

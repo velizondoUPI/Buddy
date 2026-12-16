@@ -28,15 +28,12 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
     private EntrenadorController CrearControlador() =>
         new(new EntrenadorRepository(Carpeta), cuentasUsuarios.Object);
 
-    // Guarda dos entrenadores ficticios: entrenador.1 y entrenador.2.
     private EntrenadorController CrearControladorConDosEntrenadores()
     {
         DatosFicticios.GuardarEntrenadores(
             Carpeta, DatosFicticios.EntrenadorFicticio(1), DatosFicticios.EntrenadorFicticio(2));
         return CrearControlador();
     }
-
-    // ===================== Constructor y carga =====================
 
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
@@ -100,8 +97,6 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
         // Act y Assert
         Assert.ThrowsExactly<InvalidOperationException>(() => CrearControlador());
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void RegistrarEntrenador_DatosValidos_NormalizaLosDatosYProtegeLaContrasena()
@@ -329,8 +324,6 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(huellaAntes, Huella(ArchivoEntrenadores));
     }
 
-    // ===================== Cuentas de usuarios (Moq) =====================
-
     [TestMethod]
     public void RegistrarEntrenador_SinCoincidenciasEnUsuarios_ConsultaNombreYCorreoNormalizados()
     {
@@ -416,8 +409,6 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(MensajeCorreoDuplicado, correo.Message);
         Assert.AreEqual(0, usuarios.ObtenerUsuarios().Count);
     }
-
-    // ===================== Consultas =====================
 
     [TestMethod]
     [DataRow("entrenador.1", true)]
@@ -511,8 +502,6 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(esperado, normalizada);
     }
-
-    // ===================== Actualización =====================
 
     [TestMethod]
     public void ActualizarEntrenador_DatosValidos_ConservaIdentificacionCredencialesYEstado()
@@ -646,8 +635,6 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(huellaAntes, Huella(ArchivoEntrenadores));
     }
 
-    // ===================== Cambio de contraseña =====================
-
     [TestMethod]
     [DataRow(99, DatosFicticios.Contrasena, "Nueva12345", "Nueva12345", "El entrenador no existe.")]
     [DataRow(1, "", "Nueva12345", "Nueva12345", "Debe ingresar la contraseña actual.")]
@@ -690,8 +677,6 @@ public sealed class EntrenadorControllerTests : PruebaConDatosTemporales
             DatosFicticios.Contrasena, guardado.ContrasenaHash, guardado.ContrasenaSalt));
         Assert.AreEqual(antes.NombreUsuario, guardado.NombreUsuario);
     }
-
-    // ===================== Copias del modelo =====================
 
     [TestMethod]
     public void ConContrasenaYConEstado_SoloCambianEsosDatosYLaVersionDeSesion()

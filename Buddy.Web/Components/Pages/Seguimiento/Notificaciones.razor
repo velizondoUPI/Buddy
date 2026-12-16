@@ -3,13 +3,6 @@
 @inherits PaginaBuddy
 @using Buddy.Web.Seguimiento
 
-@* Historial de notificaciones de un socio, leídas y no leídas, con filtros y detalle.
-   - Socio: consulta las suyas y las marca como leídas.
-   - Administrador y entrenador: consultan en modo lectura las de los socios a los que tienen acceso.
-   - Las notificaciones de mensualidades no se muestran al entrenador, ni en los filtros ni por identificador.
-   Ver el detalle no marca la notificación como leída. Al abrir la página o cambiar de socio
-   se generan las notificaciones pendientes; Buddy.Core no duplica ningún evento. *@
-
 <PageTitle>Notificaciones · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Notificaciones</h1>
@@ -51,7 +44,6 @@
                 <span id="noLeidas" class="badge rounded-pill text-bg-primary">@noLeidas sin leer</span>
                 @if (EsSocio)
                 {
-                    @* Se desactiva mientras se guarda para no repetir la operación. *@
                     <button id="marcarTodas" type="button" class="btn btn-sm btn-outline-primary ms-auto"
                             disabled="@(procesando || noLeidas == 0)" @onclick="MarcarTodasAsync">Marcar todas como leídas</button>
                 }
@@ -156,7 +148,6 @@
                                 }
                                 else if (EsSocio)
                                 {
-                                    @* Se desactiva mientras se guarda para no repetir la operación. *@
                                     <button id="marcarLeida" type="button" class="btn btn-sm btn-primary" disabled="@procesando"
                                             @onclick="MarcarComoLeidaAsync">Marcar como leída</button>
                                 }
@@ -194,10 +185,8 @@
     private string mensajeSinResultados = string.Empty;
     private bool datosDeRespaldo;
 
-    // Solo el socio marca notificaciones como leídas, y únicamente las suyas.
     private bool EsSocio => Sesion.Rol == RolAcceso.Usuario;
 
-    // El entrenador no consulta información financiera de los socios.
     private bool VeFinancieras => PoliticasAcceso.Permite(PoliticasAcceso.ConsultaPagos, Sesion.Rol);
 
     protected override Task CargarAsync()
@@ -207,7 +196,6 @@
         return CargarSocioAsync();
     }
 
-    // Al cambiar de socio se descartan los mensajes, el detalle y las notificaciones del socio anterior.
     private async Task CargarSocioAsync()
     {
         LimpiarMensajes();
@@ -219,7 +207,6 @@
         if (idSocio is not int socio)
             return;
         SesionIniciada sesion = Sesion;
-        // Una falla al sincronizar se muestra, pero no impide consultar el historial.
         sincronizacionPendiente = await ConsultarAsync(c => SincronizacionSeguimiento.Sincronizar(c, sesion, socio));
         await BuscarAsync();
     }
@@ -230,7 +217,6 @@
         return CargarDetalleAsync(idNotificacion);
     }
 
-    // Consultar el detalle no marca la notificación como leída.
     private async Task CargarDetalleAsync(int idNotificacion)
     {
         if (idSocio is not int socio)
@@ -271,7 +257,6 @@
             MensajeExito = marcadas == 1 ? "Se marcó 1 notificación como leída." : $"Se marcaron {marcadas} notificaciones como leídas.";
     }
 
-    // Ejecuta una escritura con los botones desactivados y después actualiza el historial, el contador y el detalle abierto.
     private async Task<bool> EscribirAsync(Action<ContextoBuddy> operacion)
     {
         procesando = true;
@@ -289,7 +274,6 @@
         }
     }
 
-    // La regla se comprueba dentro de la operación, no solo ocultando los botones al personal.
     private static void VerificarPropietario(ContextoBuddy contexto, SesionIniciada sesion)
     {
         if (sesion.Rol != RolAcceso.Usuario)
@@ -303,7 +287,6 @@
         return BuscarAsync();
     }
 
-    // No borra los mensajes, para conservar el resultado de la operación anterior.
     private async Task BuscarAsync()
     {
         notificaciones = [];

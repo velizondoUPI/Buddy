@@ -36,7 +36,6 @@ namespace Buddy.Controllers
 
         private readonly NotificacionController notificacionController;
         private readonly AsignacionRutinaController asignacionController;
-        // Solo se utiliza para consultar el nombre de la rutina; nunca la modifica.
         private readonly RutinaController rutinaController;
 
         /// <summary>
@@ -93,7 +92,6 @@ namespace Buddy.Controllers
         {
             AsignacionRutina asignacion = asignacionController.AsignarRutina(
                 idUsuario, idEntrenador, idRutina, fechaInicio, fechaFin, frecuenciaSemanal, indicaciones);
-            // El bloqueo por respaldo se consulta antes de guardar, en lugar de deducirlo de una excepción.
             if (notificacionController.DatosRecuperadosDelRespaldo)
                 return new ResultadoAsignacion(asignacion, true);
             try
@@ -135,10 +133,8 @@ namespace Buddy.Controllers
             return notificacionController.Registrar(datos);
         }
 
-        // La fecha de la notificación es la de la asignación, para que un reintento genere la misma notificación.
         private DatosNotificacion CrearDatos(AsignacionRutina asignacion)
         {
-            // Las rutinas eliminadas se conservan y se encuentran; si no existe, no se inventa su nombre.
             Rutina? rutina = rutinaController.ObtenerRutinaPorId(asignacion.IdRutina);
             string textoRutina = rutina == null ? "una rutina" : $"la rutina \"{rutina.Nombre}\"";
             string textoDias = asignacion.FrecuenciaSemanal == 1 ? "1 día" : $"{asignacion.FrecuenciaSemanal} días";
@@ -150,7 +146,6 @@ namespace Buddy.Controllers
                 TituloRutinaAsignada, mensaje, asignacion.FechaCreacion);
         }
 
-        // Cultura invariante para que el separador sea siempre "/" sin importar la configuración del equipo.
         private static string FormatearFecha(DateTime fecha) => fecha.ToString(FormatoFecha, CultureInfo.InvariantCulture);
     }
 }

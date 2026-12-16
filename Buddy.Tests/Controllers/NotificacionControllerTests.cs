@@ -27,7 +27,6 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
         string mensaje = "Mensaje ficticio.") =>
         new(idUsuario, tipo, idOrigen, titulo, mensaje, DateTime.Today.AddDays(-diasAtras).AddHours(9));
 
-    // Notificaciones 1 a 3 del usuario 1 (la 2 leída) y 4 del usuario 2.
     private NotificacionController CrearControladorConNotificaciones()
     {
         var controlador = CrearControlador();
@@ -44,8 +43,6 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
 
     private static string Ids(IEnumerable<Notificacion> notificaciones) =>
         string.Join('|', notificaciones.Select(n => n.Id));
-
-    // ===================== Constructor y carga =====================
 
     [TestMethod]
     public void Constructor_RepositorioNulo_LanzaArgumentNullException()
@@ -75,8 +72,6 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(mensaje, error.Message);
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void Registrar_LoteValido_AsignaIdsConsecutivosYLasGuardaSinLeer()
@@ -210,8 +205,6 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, reintento.Single().Id);
     }
 
-    // ===================== Consultas =====================
-
     [TestMethod]
     [DataRow(null, null, null, null, "3|2|1")]
     [DataRow((int)TipoNotificacion.MetaCumplida, null, null, null, "2")]
@@ -323,8 +316,6 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => NotificacionController.NombreTipo((TipoNotificacion)9));
     }
 
-    // ===================== Notificaciones financieras =====================
-
     [TestMethod]
     [DataRow(TipoNotificacion.RutinaAsignada, false)]
     [DataRow(TipoNotificacion.MetaCumplida, false)]
@@ -378,8 +369,6 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
         // Act y Assert
         Assert.AreEqual("4|2|1", Ids(controlador.ObtenerNotificacionesFinancieras()));
     }
-
-    // ===================== Lectura =====================
 
     [TestMethod]
     public void MarcarComoLeida_GuardaLaFechaDeLecturaYNoReescribeSiYaEstaLeida()
@@ -467,9 +456,6 @@ public sealed class NotificacionControllerTests : PruebaConDatosTemporales
         Assert.IsFalse(recuperado.ObtenerNotificacion(1, 1).Leida);
     }
 
-    // ===================== Notificador de rutinas =====================
-
-    // Prepara un entrenador, dos usuarios y una rutina, y crea el notificador sobre la carpeta temporal.
     private (NotificadorRutinas Notificador, NotificacionController Notificaciones, AsignacionRutinaController Asignaciones)
         CrearNotificadorRutinas()
     {

@@ -9,7 +9,6 @@ namespace Buddy.Web.Configuracion;
 /// </summary>
 public static class ConfiguracionBuddy
 {
-    // Carpeta propia de Buddy.Web y carpeta de los datos de Windows Forms, que nunca se usa.
     private const string CarpetaWeb = "BuddyWeb";
     private const string CarpetaWindowsForms = "Buddy";
     private const string ArchivoSolucion = "Buddy.slnx";
@@ -29,8 +28,6 @@ public static class ConfiguracionBuddy
         string carpetaDatos = ResolverCarpetaDatos(opciones.CarpetaDatos);
         IReadOnlyList<string> carpetasProtegidas = ObtenerCarpetasProtegidas(builder.Environment.ContentRootPath);
 
-        // Singleton: las listas en memoria de los controladores son la fuente de verdad de todas
-        // las sesiones. El contenedor crea la instancia y la libera al detenerse, soltando el bloqueo.
         builder.Services.AddSingleton(_ => new AccesoBuddy(carpetaDatos, carpetasProtegidas));
 
         ConfigurarCultura(builder.Services, opciones.Cultura);
@@ -45,7 +42,6 @@ public static class ConfiguracionBuddy
             : Environment.ExpandEnvironmentVariables(configurada.Trim());
 
 
-    // Los datos de Windows Forms y el código fuente (sincronizado con OneDrive y Git) nunca se usan como datos.
     private static IReadOnlyList<string> ObtenerCarpetasProtegidas(string raizContenido)
     {
         var protegidas = new List<string>

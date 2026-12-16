@@ -31,7 +31,6 @@ $salida = Join-Path $raiz 'TestResults\cobertura'
 $archivoCoverage = Join-Path $salida 'consola.coverage'
 $archivoCobertura = Join-Path $salida 'consola.cobertura.xml'
 
-# Herramienta de cobertura incluida en Visual Studio, localizada con vswhere.
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $instalacion = & $vswhere -latest -products * -property installationPath
 $herramienta = Join-Path $instalacion 'Common7\IDE\Extensions\Microsoft\CodeCoverage.Console\Microsoft.CodeCoverage.Console.exe'
@@ -39,7 +38,6 @@ if (-not (Test-Path $herramienta)) {
     throw "No se encontró Microsoft.CodeCoverage.Console.exe en $instalacion."
 }
 
-# Se eliminan los resultados anteriores para no confundirlos con los de esta ejecución.
 New-Item -ItemType Directory -Force $salida | Out-Null
 Remove-Item $archivoCoverage, $archivoCobertura -ErrorAction SilentlyContinue
 
@@ -60,7 +58,6 @@ Write-Host $resultado
 & $herramienta merge --nologo $archivoCoverage -f cobertura -o $archivoCobertura | Out-Null
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $archivoCobertura)) { throw 'No se pudo generar el archivo Cobertura.' }
 
-# Cada línea del código fuente se cuenta una sola vez, aunque aparezca en varios métodos o clases.
 [xml]$xml = Get-Content $archivoCobertura -Raw -Encoding UTF8
 $lineas = @{}
 foreach ($clase in $xml.SelectNodes('//class')) {
@@ -88,7 +85,6 @@ $prefijoControllers = $carpetaControllers + '\'
 $lineasCore = $detalle | Where-Object { $_.Archivo.StartsWith($prefijoCore, [StringComparison]::OrdinalIgnoreCase) }
 $lineasCarpeta = $lineasCore | Where-Object { $_.Archivo.StartsWith($prefijoControllers, [StringComparison]::OrdinalIgnoreCase) }
 
-# Los controladores se toman del disco, para incluir también los que no tengan líneas cubiertas.
 $controladores = Get-ChildItem $carpetaControllers -Filter '*Controller.cs' | Sort-Object Name
 $tabla = foreach ($controlador in $controladores) {
     $lineasControlador = $lineasCarpeta | Where-Object { $_.Archivo -ieq $controlador.FullName }

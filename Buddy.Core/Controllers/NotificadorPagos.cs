@@ -62,7 +62,6 @@ namespace Buddy.Controllers
         public ResultadoPago RegistrarPago(int? idUsuario, decimal monto, DateTime fechaPago, DateTime inicioEsperado)
         {
             PagoMensualidad pago = pagoController.RegistrarPago(idUsuario, monto, fechaPago, inicioEsperado);
-            // El bloqueo por respaldo se consulta antes de guardar, en lugar de deducirlo de una excepción.
             if (notificacionController.DatosRecuperadosDelRespaldo)
                 return new ResultadoPago(pago, true);
             try
@@ -110,13 +109,11 @@ namespace Buddy.Controllers
             return notificacionController.Registrar(pagosRegistrados.Concat(vencimientos));
         }
 
-        // La fecha de la notificación es la de registro, para que un reintento genere la misma notificación.
         private static DatosNotificacion CrearPagoRegistrado(PagoMensualidad pago) => new(
             pago.IdUsuario, TipoNotificacion.PagoRegistrado, pago.Id, "Pago de mensualidad registrado",
             $"Se registró el pago de la mensualidad con la factura {pago.NumeroFactura}. " +
             $"Cubre del {Formatear(pago.FechaInicio)} al {Formatear(pago.FechaVencimiento)}.", pago.FechaRegistro);
 
-        // Devuelve null cuando la cobertura vigente todavía no requiere ningún aviso.
         private static DatosNotificacion? CrearAvisoVencimiento(SituacionMensualidad situacion, DateTime ahora)
         {
             PagoMensualidad pago = situacion.UltimoPago!;
@@ -133,7 +130,6 @@ namespace Buddy.Controllers
             };
         }
 
-        // Cultura invariante para que el separador sea siempre "/" sin importar la configuración del equipo.
         private static string Formatear(DateTime fecha) => fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
     }
 }

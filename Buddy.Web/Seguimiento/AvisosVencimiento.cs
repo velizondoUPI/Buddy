@@ -2,16 +2,6 @@
 
 namespace Buddy.Web.Seguimiento;
 
-/// <summary>
-/// Genera los avisos de vencimiento de las mensualidades sin que nadie tenga que abrir una página:
-/// revisa a todos los socios al iniciar Buddy.Web y después cada hora.
-/// </summary>
-/// <remarks>
-/// Reutiliza <see cref="SincronizacionSeguimiento.SincronizarPagos"/> dentro de <see cref="AccesoBuddy"/>,
-/// por lo que espera su turno como cualquier página y no repite los avisos ya generados.
-/// Limitación: con el servidor apagado no se generan avisos. Los que falten se crean al volver a iniciarlo
-/// y, si la mensualidad venció mientras tanto, se genera directamente el aviso de mensualidad vencida.
-/// </remarks>
 internal sealed class AvisosVencimiento(AccesoBuddy acceso, ILogger<AvisosVencimiento> registro) : BackgroundService
 {
     private static readonly TimeSpan intervalo = TimeSpan.FromHours(1);
@@ -34,7 +24,6 @@ internal sealed class AvisosVencimiento(AccesoBuddy acceso, ILogger<AvisosVencim
         }
     }
 
-    // Un error se registra y se reintenta en la siguiente revisión; no debe detener el servidor.
     private async Task RevisarAsync(CancellationToken cancelacion)
     {
         try

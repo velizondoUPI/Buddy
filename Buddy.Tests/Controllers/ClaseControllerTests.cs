@@ -14,7 +14,6 @@ namespace Buddy.Tests.Controllers;
 [TestClass]
 public sealed class ClaseControllerTests : PruebaConDatosTemporales
 {
-    // Entrenadores preparados en cada prueba.
     private const int Instructora = 1;
     private const int OtraInstructora = 2;
     private const int Personal = 3;
@@ -44,7 +43,6 @@ public sealed class ClaseControllerTests : PruebaConDatosTemporales
             new EntrenadorController(
                 new EntrenadorRepository(carpetaEntrenadores ?? Carpeta), Mock.Of<ICuentasRegistradas>()));
 
-    // Agrega directamente al archivo una clase inactiva, porque el controlador no las desactiva.
     private void GuardarClaseInactiva(int id, string nombre)
     {
         var repositorio = new ClaseRepository(Carpeta);
@@ -55,8 +53,6 @@ public sealed class ClaseControllerTests : PruebaConDatosTemporales
             10, DatosFicticios.Fecha(2025, 1, 1), EstadoClase.Inactiva));
         repositorio.GuardarClases(clases);
     }
-
-    // ===================== Constructor =====================
 
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
@@ -73,8 +69,6 @@ public sealed class ClaseControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("repositorio", sinRepositorio.ParamName);
         Assert.AreEqual("entrenadorController", sinEntrenadores.ParamName);
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void RegistrarClase_DatosValidos_NormalizaElNombreYLaGuarda()
@@ -251,8 +245,6 @@ public sealed class ClaseControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, DatosFicticios.RegistrarClase(controlador, "Otra").Id);
     }
 
-    // ===================== Búsqueda =====================
-
     [TestMethod]
     [DataRow(null, null, null, null, false, null, "Spinning|Yoga Matutino|Yoga Nocturno")]
     [DataRow("  yoga  ", null, null, null, false, null, "Yoga Matutino|Yoga Nocturno")]
@@ -333,8 +325,6 @@ public sealed class ClaseControllerTests : PruebaConDatosTemporales
         Assert.IsTrue(controlador.HayClasesRegistradas(incluirInactivas: true));
         Assert.AreEqual(0, controlador.ObtenerClasesDisponibles().Count);
     }
-
-    // ===================== Instructores =====================
 
     [TestMethod]
     public void AsignarInstructor_InstructoraHabilitada_LaAsignaYLaGuarda()

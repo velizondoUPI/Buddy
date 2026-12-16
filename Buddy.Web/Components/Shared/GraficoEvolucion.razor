@@ -1,11 +1,5 @@
 ﻿@using System.Globalization
 
-@* Gráfico de línea en SVG con la evolución de un indicador, sin paquetes ni JavaScript.
-   - El eje horizontal es temporal: la distancia entre dos puntos es proporcional al tiempo entre las mediciones.
-   - Una medición sin valor no se dibuja ni se interpola: corta la línea en ese punto.
-   - Con un único valor se dibuja solo el punto; con valores constantes, una línea horizontal.
-   Los colores se toman de las clases de Bootstrap mediante currentColor. *@
-
 @if (valores.Count == 0)
 {
     <p class="mb-0 text-body-secondary">No hay valores de este indicador en el período seleccionado.</p>
@@ -13,13 +7,11 @@
 else
 {
     <svg viewBox="0 0 @Ancho @Alto" class="w-100" style="max-height: 340px" role="img" aria-label="@DescripcionAccesible">
-        @* Líneas guía y valores del eje vertical *@
         <g class="text-body-secondary" font-size="12">
             <text x="@N(MargenIzquierdo - 8)" y="12" text-anchor="end" fill="currentColor">@Unidad</text>
             @foreach (decimal valor in MarcasVerticales())
             {
                 double y = Y(valor);
-                @* Se agrupa en <g> porque Razor reserva <text> al inicio de un bloque de código. *@
                 <g>
                     <line x1="@N(MargenIzquierdo)" y1="@N(y)" x2="@N(Ancho - MargenDerecho)" y2="@N(y)"
                           stroke="currentColor" stroke-opacity="0.25" />
@@ -27,7 +19,6 @@ else
                 </g>
             }
 
-            @* Fechas del eje horizontal *@
             @foreach (DateTime fecha in MarcasHorizontales())
             {
                 <g>
@@ -36,7 +27,6 @@ else
             }
         </g>
 
-        @* Línea de evolución: un tramo por cada grupo de mediciones consecutivas con valor *@
         <g class="text-primary">
             @foreach (List<PuntoEvolucion> tramo in Tramos().Where(t => t.Count > 1))
             {
@@ -65,7 +55,6 @@ else
     [Parameter, EditorRequired]
     public string Unidad { get; set; } = string.Empty;
 
-    // Dimensiones del dibujo (unidades del viewBox; el SVG se adapta al ancho disponible).
     private const double Ancho = 720;
     private const double Alto = 300;
     private const double MargenIzquierdo = 70;
@@ -92,8 +81,6 @@ else
 
         inicio = valores[0].FechaMedicion;
         fin = valores[^1].FechaMedicion;
-        // Si todas las mediciones son de los mismos dos días, las fechas se repetirían: se muestra la hora.
-        // Con un solo instante se muestra la fecha completa.
         if (fin == inicio)
             formatoFecha = "dd/MM/yyyy HH:mm";
         else if ((fin - inicio).TotalDays < 2)
@@ -101,8 +88,6 @@ else
         else
             formatoFecha = "dd/MM/yyyy";
 
-        // La escala vertical deja un margen arriba y abajo. Con valores constantes se crea un rango
-        // alrededor del valor para no dividir entre cero. Las medidas siempre son mayores que cero.
         decimal menor = valores.Min(p => p.Valor!.Value);
         decimal mayor = valores.Max(p => p.Valor!.Value);
         decimal margen = menor == mayor ? Math.Max(1m, menor * 0.1m) : (mayor - menor) * 0.1m;
@@ -110,7 +95,6 @@ else
         maximo = mayor + margen;
     }
 
-    // Posición horizontal proporcional al tiempo transcurrido desde la primera medición con valor.
     private double X(DateTime fecha)
     {
         double ancho = Ancho - MargenIzquierdo - MargenDerecho;
@@ -125,16 +109,13 @@ else
         return MargenSuperior + alto * (double)((maximo - valor) / (maximo - minimo));
     }
 
-    // Cinco valores repartidos en el eje vertical.
     private IEnumerable<decimal> MarcasVerticales() =>
         Enumerable.Range(0, 5).Select(i => minimo + (maximo - minimo) * i / 4);
 
-    // Fechas repartidas en el tiempo; con un solo instante, una sola fecha.
     private IEnumerable<DateTime> MarcasHorizontales() => fin == inicio
         ? [inicio]
         : Enumerable.Range(0, 5).Select(i => inicio + (fin - inicio) * i / 4);
 
-    // Separa los puntos en tramos de mediciones consecutivas con valor: un valor ausente corta la línea.
     private IEnumerable<List<PuntoEvolucion>> Tramos()
     {
         List<PuntoEvolucion> tramo = [];
@@ -156,6 +137,5 @@ else
     private string Coordenadas(List<PuntoEvolucion> tramo) =>
         string.Join(" ", tramo.Select(p => $"{N(X(p.FechaMedicion))},{N(Y(p.Valor!.Value))}"));
 
-    // Los atributos SVG usan siempre punto decimal, sin importar la cultura configurada.
     private static string N(double numero) => numero.ToString("0.##", CultureInfo.InvariantCulture);
 }

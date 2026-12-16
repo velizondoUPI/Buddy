@@ -20,8 +20,6 @@ public sealed class CamposCsvTests
 
     private const string MensajeObligatorio = "La columna \"valor\" es obligatoria.";
 
-    // --- Texto ---
-
     [TestMethod]
     public void Texto_ConEspacios_DevuelveElTextoLimpio()
     {
@@ -54,8 +52,6 @@ public sealed class CamposCsvTests
         Assert.ThrowsExactly<ArgumentNullException>(() => CamposCsv.TextoOpcional(null!, Columna));
     }
 
-    // --- Entero ---
-
     [TestMethod]
     [DataRow("12", 12)]
     [DataRow(" -3 ", -3)]
@@ -81,8 +77,6 @@ public sealed class CamposCsvTests
     {
         Assert.AreEqual(MensajeObligatorio, Error(() => CamposCsv.Entero(Fila(""), Columna)));
     }
-
-    // --- Decimal ---
 
     [TestMethod]
     [DataRow("61.5", "61.5")]
@@ -145,8 +139,6 @@ public sealed class CamposCsvTests
         }
     }
 
-    // --- Fecha ---
-
     [TestMethod]
     public void Fecha_Valida_DevuelveLaFechaSinHora()
     {
@@ -180,8 +172,6 @@ public sealed class CamposCsvTests
     {
         Assert.AreEqual(MensajeObligatorio, Error(() => CamposCsv.Fecha(Fila(""), Columna)));
     }
-
-    // --- Enumerado ---
 
     [TestMethod]
     [DataRow("EntrenadorPersonal", TipoEntrenador.EntrenadorPersonal)]

@@ -16,8 +16,6 @@ public sealed class ControlAccesoDatosTests : PruebaConDatosTemporales
     private const string Clave = "ClaveBuddy1";
     private static readonly SesionIniciada SesionAdministrador = new(1, RolAcceso.Administrador, "admin");
 
-    // Socios 1 y 2, entrenadores 1 y 2 activos, y una rutina asignada por el entrenador 1 al socio 1.
-    // El administrador y el socio 1 tienen cuenta de acceso.
     private ContextoBuddy CrearContexto()
     {
         DatosFicticios.UsuariosRegistrados(Carpeta);

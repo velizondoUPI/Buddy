@@ -125,7 +125,6 @@
 @code {
     protected override string Politica => PoliticasAcceso.GestionGimnasio;
 
-    // Usuario y estado de su cuenta de acceso (null si no tiene).
     private sealed record FilaUsuario(Usuario Usuario, EstadoCuenta? Cuenta);
 
     private sealed class FormularioUsuario
@@ -145,7 +144,6 @@
 
     private FilaUsuario? cuentaSeleccionada;
 
-    // Se calcula una vez por renderizado: aplica la búsqueda sobre la lista cargada.
     private List<FilaUsuario> ObtenerFilasVisibles() => filas
         .Where(f => string.IsNullOrWhiteSpace(busqueda) ||
                     f.Usuario.Nombre.Contains(busqueda.Trim(), StringComparison.OrdinalIgnoreCase) ||
@@ -160,7 +158,6 @@
             .ToList()) ?? [];
     }
 
-    // Los valores vacíos se envían tal cual para que Buddy.Core muestre sus propios mensajes.
     private async Task GuardarAsync()
     {
         FormularioUsuario f = formulario;
@@ -205,8 +202,6 @@
         idEditando = null;
         formulario = new FormularioUsuario();
     }
-
-    // ===================== Cuenta de acceso del socio =====================
 
     private void SeleccionarCuenta(FilaUsuario fila)
     {

@@ -19,7 +19,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
 
     private string ArchivoPagos => Path.Combine(Carpeta, "pagos_mensualidades.json");
 
-    // Los usuarios se guardan en otra carpeta, porque varias pruebas crean más de un controlador.
     private Func<int, Usuario?> buscarUsuario = _ => null;
 
     [TestInitialize]
@@ -28,7 +27,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
 
     private PagoMensualidadController CrearControlador() => new(new PagoMensualidadRepository(Carpeta), buscarUsuario);
 
-    // Registra un pago con el período que corresponde, como lo hace la página después de mostrarlo.
     private static PagoMensualidad Registrar(
         PagoMensualidadController controlador, DateTime? fechaPago = null, int idUsuario = 1, decimal monto = Monto)
     {
@@ -41,8 +39,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
         int pago = 1, int inicio = 1, int vencimiento = 30, int registro = 1) =>
         new(id, idUsuario, nombre, monto, DatosFicticios.Fecha(2026, 6, pago), DatosFicticios.Fecha(2026, 6, inicio),
             DatosFicticios.Fecha(2026, 6, vencimiento), DatosFicticios.Fecha(2026, 6, registro, 9, 0));
-
-    // ===================== Modelo =====================
 
     [TestMethod]
     public void Pago_DatosValidos_ConservaLosDatosYGeneraElNumeroDeFactura()
@@ -94,8 +90,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
         Assert.ThrowsExactly<ArgumentException>(() => new PagoMensualidad(1, 1, "Persona", Monto, default, Hoy, Hoy, Hoy));
     }
 
-    // ===================== Constructor y carga =====================
-
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
     {
@@ -132,8 +126,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
         // Act y Assert
         Assert.HasCount(3, CrearControlador().ObtenerPagos());
     }
-
-    // ===================== Períodos =====================
 
     [TestMethod]
     [DataRow("2026-06-10", "2026-07-09")]
@@ -205,8 +197,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
         StringAssert.Contains(Assert.ThrowsExactly<ArgumentException>(
             () => controlador.CalcularPeriodo(0, Hoy)).Message, "socio seleccionado no es válido");
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void RegistrarPago_GuardaElPagoYLaFacturaConNumeracionConsecutiva()
@@ -296,8 +286,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("Persona Ficticia", CrearControlador().ObtenerPago(1).NombreSocio);
     }
 
-    // ===================== Consultas =====================
-
     [TestMethod]
     public void ObtenerPagos_FiltraPorSocioYOrdenaDelMasReciente()
     {
@@ -368,8 +356,6 @@ public sealed class PagoMensualidadControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(EstadoMensualidad.AlDia, controlador.ObtenerSituacion(1, Hoy).Estado);
         Assert.AreEqual(new SituacionMensualidad(EstadoMensualidad.SinPagos, null, null), controlador.ObtenerSituacion(2, Hoy));
     }
-
-    // ===================== Respaldo =====================
 
     [TestMethod]
     public void DatosRecuperadosDelRespaldo_PermitenConsultarPeroNoRegistrar()

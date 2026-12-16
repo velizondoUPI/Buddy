@@ -18,8 +18,6 @@ public sealed class HistorialRutinasControllerTests : PruebaConDatosTemporales
     private RutinaController rutinas = null!;
     private EntrenadorController entrenadores = null!;
 
-    // Asignaciones del usuario 1: la 1 finalizada (rutina modificada después), la 2 activa (rutina eliminada)
-    // y la 3 programada (rutina y entrenador inexistentes). La 4 es del usuario 2.
     [TestInitialize]
     public void PrepararHistorial()
     {
@@ -60,8 +58,6 @@ public sealed class HistorialRutinasControllerTests : PruebaConDatosTemporales
         new(id, idUsuario, idEntrenador, idRutina, DateTime.Today.AddDays(inicio), DateTime.Today.AddDays(fin), 2,
             null, DateTime.Today.AddDays(creacion).AddHours(9));
 
-    // ===================== Constructor =====================
-
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
     {
@@ -76,8 +72,6 @@ public sealed class HistorialRutinasControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("entrenadores", Assert.ThrowsExactly<ArgumentNullException>(
             () => new HistorialRutinasController(asignaciones, rutinas, null!)).ParamName);
     }
-
-    // ===================== Historial =====================
 
     [TestMethod]
     [DataRow(null, null, null, null, "3|4|2|1")]

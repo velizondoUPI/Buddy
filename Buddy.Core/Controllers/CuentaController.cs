@@ -33,7 +33,6 @@ namespace Buddy.Controllers
         private readonly List<CuentaAcceso> cuentas;
         private readonly CuentaAccesoRepository repositorio;
         private readonly UsuarioController usuarioController;
-        // De los entrenadores solo se cambian la contraseña y el estado de la cuenta.
         private EntrenadorController? entrenadorController;
 
 
@@ -67,8 +66,6 @@ namespace Buddy.Controllers
             entrenadorController = entrenadores ?? throw new ArgumentNullException(nameof(entrenadores));
         }
 
-
-        // ===================== Inicio de sesión =====================
 
         /// <summary>
         /// Comprueba las credenciales. El mensaje de error debe ser el mismo en todos los casos
@@ -110,8 +107,6 @@ namespace Buddy.Controllers
         }
 
 
-        // ===================== Administrador inicial =====================
-
         /// <summary>Indica si ya existe una cuenta de administrador.</summary>
         public bool HayAdministrador() => cuentas.Any(c => c.Rol == RolAcceso.Administrador);
 
@@ -134,8 +129,6 @@ namespace Buddy.Controllers
                 EstadoCuenta.Activo, DateTime.Now));
         }
 
-
-        // ===================== Cuentas de socios (solo administradores) =====================
 
         /// <summary>
         /// Crea la cuenta de acceso de un socio registrado. Inicia sesión con su nombre de usuario.
@@ -198,8 +191,6 @@ namespace Buddy.Controllers
         public EstadoCuenta? ObtenerEstadoCuentaUsuario(int idUsuario) => BuscarCuentaDeUsuario(idUsuario)?.Estado;
 
 
-        // ===================== Cuentas de entrenadores (solo administradores) =====================
-
         /// <summary>
         /// Asigna una contraseña nueva a un entrenador, sin pedir la anterior.
         /// Sus sesiones abiertas dejan de ser válidas.
@@ -228,8 +219,6 @@ namespace Buddy.Controllers
             CambiarEstadoCuentaEntrenador(administrador, idEntrenador, EstadoCuenta.Inactivo);
 
 
-        // ===================== Nombres de usuario de los administradores =====================
-
         /// <summary>
         /// Indica si un administrador usa el nombre de usuario indicado.
         /// Los socios y entrenadores lo consultan al registrarse o actualizarse.
@@ -243,8 +232,6 @@ namespace Buddy.Controllers
         /// </summary>
         public bool ExisteCorreo(string correoElectronico) => false;
 
-
-        // ===================== Métodos privados =====================
 
         private SesionIniciada? IniciarComoAdministrador(string nombre, string contrasena)
         {
@@ -319,7 +306,6 @@ namespace Buddy.Controllers
         }
 
 
-        // Los nombres de usuario no se repiten entre administradores, entrenadores y socios.
         private string ValidarNombreUsuarioDisponible(string nombreUsuario)
         {
             if (string.IsNullOrWhiteSpace(nombreUsuario))
@@ -340,7 +326,6 @@ namespace Buddy.Controllers
         }
 
 
-        // Misma regla que usa EntrenadorController para las contraseñas.
         private static void ValidarContrasenaNueva(string contrasena, string confirmacion)
         {
             if (string.IsNullOrEmpty(contrasena) || contrasena.Length < EntrenadorController.LongitudMinimaContrasena)
@@ -381,7 +366,6 @@ namespace Buddy.Controllers
         private int SiguienteId() => cuentas.Count == 0 ? 1 : cuentas.Max(c => c.Id) + 1;
 
 
-        // Guarda primero una copia; la memoria solo cambia si el guardado tuvo éxito.
         private void Agregar(CuentaAcceso nueva)
         {
             List<CuentaAcceso> actualizadas = new(cuentas) { nueva };

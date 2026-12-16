@@ -64,13 +64,11 @@ public static class EjecucionDePruebas
         if (!Directory.Exists(carpeta))
             return;
 
-        // Algunas pruebas marcan archivos como de solo lectura para provocar fallos de guardado.
         foreach (string archivo in Directory.EnumerateFiles(carpeta, "*", SearchOption.AllDirectories))
             File.SetAttributes(archivo, FileAttributes.Normal);
         Directory.Delete(carpeta, recursive: true);
     }
 
-    // Exige que la ruta sea una subcarpeta del contenedor, nunca el contenedor mismo.
     private static bool EstaDentroDe(string ruta, string contenedor)
     {
         string rutaCompleta = Path.GetFullPath(ruta).TrimEnd(Path.DirectorySeparatorChar);

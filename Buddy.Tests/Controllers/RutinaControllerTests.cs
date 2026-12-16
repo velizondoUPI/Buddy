@@ -14,7 +14,6 @@ namespace Buddy.Tests.Controllers;
 [TestClass]
 public sealed class RutinaControllerTests : PruebaConDatosTemporales
 {
-    // Entrenadores preparados en cada prueba.
     private const int Personal = 1;
     private const int Instructor = 2;
     private const int PersonalInactivo = 3;
@@ -57,8 +56,6 @@ public sealed class RutinaControllerTests : PruebaConDatosTemporales
     private static AsignacionRutina Finalizada(int id) =>
         DatosFicticios.Asignacion(id, 1, DatosFicticios.Fecha(2025, 1, 1), DatosFicticios.Fecha(2025, 1, 31));
 
-    // ===================== Constructor =====================
-
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
     {
@@ -75,8 +72,6 @@ public sealed class RutinaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("repositorio", sinRepositorio.ParamName);
         Assert.AreEqual("entrenadorController", sinEntrenadores.ParamName);
     }
-
-    // ===================== Creación =====================
 
     [TestMethod]
     public void CrearRutina_DatosValidos_OrdenaDiasYEjerciciosYNumeraLosEjercicios()
@@ -295,8 +290,6 @@ public sealed class RutinaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, DatosFicticios.CrearRutina(controlador).Id);
     }
 
-    // ===================== Modificación =====================
-
     [TestMethod]
     public void ModificarRutina_DatosValidos_ConservaCreadorEIdentificadoresDeEjercicios()
     {
@@ -399,8 +392,6 @@ public sealed class RutinaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("Rutina Ficticia", controlador.ObtenerRutinaPorId(1)!.Nombre);
         Assert.AreEqual(huellaAntes, Huella(ArchivoRutinas));
     }
-
-    // ===================== Asignaciones (Moq) y eliminación =====================
 
     [TestMethod]
     public void ConfigurarAsignaciones_Nulo_LanzaArgumentNullException()
@@ -638,8 +629,6 @@ public sealed class RutinaControllerTests : PruebaConDatosTemporales
         Assert.ThrowsExactly<ArgumentException>(() => controlador.ObtenerAdvertenciaModificacion(99));
         asignaciones.VerifyNoOtherCalls();
     }
-
-    // ===================== Búsqueda =====================
 
     [TestMethod]
     [DataRow(null, null, false, "Fuerza Total|fuerza básica|Movilidad")]

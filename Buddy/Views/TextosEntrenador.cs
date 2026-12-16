@@ -6,14 +6,6 @@ using Buddy.Models;
 namespace Buddy.Views
 {
 
-    /// <summary>
-    /// Proporciona métodos auxiliares para presentar y seleccionar
-    /// información relacionada con los entrenadores en los formularios
-    /// del sistema Buddy.
-    /// Permite convertir valores enumerados en textos legibles,
-    /// formatear teléfonos y gestionar opciones de listas desplegables.
-    /// </summary>
-
     internal static class TextosEntrenador
     {
 
@@ -208,13 +200,6 @@ namespace Buddy.Views
 
 
 
-    /// <summary>
-    /// Representa una opción de lista desplegable que asocia
-    /// un valor enumerado con su descripción en texto.
-    /// </summary>
-    /// <typeparam name="T">
-    /// Tipo de enumeración asociado a la opción.
-    /// </typeparam>
     internal sealed class OpcionLista<T> where T : struct, Enum
     {
 

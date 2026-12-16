@@ -118,7 +118,6 @@ namespace Buddy.Models
                 if (AlcanzaObjetivo(ValorActual))
                     return 100m;
                 decimal porcentaje = (ValorActual - ValorInicial) / (ValorObjetivo - ValorInicial) * 100m;
-                // Se trunca para que una meta no cumplida nunca muestre 100 por redondeo.
                 return porcentaje <= 0 ? 0m : Math.Truncate(porcentaje * 10) / 10;
             }
         }

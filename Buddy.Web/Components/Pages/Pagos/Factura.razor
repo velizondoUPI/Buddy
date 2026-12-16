@@ -2,13 +2,8 @@
 @attribute [Authorize(Policy = PoliticasAcceso.ConsultaPagos)]
 @inherits PaginaBuddy
 
-@* Factura interna de un pago, imprimible desde el navegador.
-   - Administrador: cualquier factura. Socio: solo las suyas; la de otro socio se trata como inexistente.
-   Los datos son los que se guardaron al pagar, aunque después cambie el nombre del socio. *@
-
 <PageTitle>@(pago?.NumeroFactura ?? "Factura") · Buddy</PageTitle>
 
-@* Al imprimir se muestra únicamente la factura, sin el menú ni los botones. *@
 <style>
     @@media print {
         .sidebar, main > .top-row, main > .pie, .no-imprimir { display: none !important; }

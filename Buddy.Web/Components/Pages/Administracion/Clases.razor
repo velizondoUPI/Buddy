@@ -218,7 +218,6 @@
 
     protected override Task CargarAsync() => BuscarAsync();
 
-    // Los valores vacíos se envían tal cual para que Buddy.Core muestre sus propios mensajes.
     private async Task RegistrarAsync()
     {
         FormularioClase f = formulario;
@@ -250,8 +249,6 @@
 
     private static string NombreInstructor(ContextoBuddy contexto, int idClase) =>
         contexto.Clases.ObtenerInstructorAsignado(idClase).Instructor?.NombreCompleto ?? "Sin instructor";
-
-    // ===================== Instructor =====================
 
     private async Task SeleccionarClaseAsync(FilaClase fila)
     {

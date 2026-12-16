@@ -23,8 +23,6 @@ public sealed class CatalogoEjerciciosControllerTests : PruebaConDatosTemporales
     private static int IdDe(CatalogoEjerciciosController catalogo, string nombre) =>
         catalogo.ObtenerEjercicios().Single(e => e.Nombre == nombre).Id;
 
-    // ===================== Modelo =====================
-
     [TestMethod]
     public void Ejercicio_DatosValidos_QuitaLosEspaciosSobrantes()
     {
@@ -62,8 +60,6 @@ public sealed class CatalogoEjerciciosControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(RutinaController.LongitudMaximaNombreEjercicio, nombre.Length);
         Assert.AreEqual(RutinaController.LongitudMaximaDescripcionEjercicio, descripcion.Length);
     }
-
-    // ===================== Catálogo inicial y carga =====================
 
     [TestMethod]
     public void Constructor_RepositorioNulo_LanzaArgumentNullException()
@@ -158,8 +154,6 @@ public sealed class CatalogoEjerciciosControllerTests : PruebaConDatosTemporales
         // Act y Assert
         StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(() => CrearControlador()).Message, mensaje);
     }
-
-    // ===================== Administración =====================
 
     [TestMethod]
     [DataRow(RolAcceso.Entrenador)]
@@ -264,9 +258,6 @@ public sealed class CatalogoEjerciciosControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(14, catalogo.Registrar(Administrador, "Dos", "Descripción.").Id);
     }
 
-    // ===================== Selección para las rutinas =====================
-
-    // Rutina almacenada con un ejercicio anterior al catálogo (id 1) y otro del catálogo (id 2).
     private static Rutina RutinaGuardada() => new(
         1, "Rutina", ObjetivoRutina.DesarrolloFuerza, NivelDificultad.Principiante, "Descripción.", 45, [DiaSemana.Lunes],
         [
@@ -370,8 +361,6 @@ public sealed class CatalogoEjerciciosControllerTests : PruebaConDatosTemporales
         StringAssert.Contains(Assert.ThrowsExactly<ValidacionEjercicioException>(
             () => catalogo.PrepararSeleccion(falso, null)).Message, "no pertenece a esta rutina");
     }
-
-    // ===================== Compatibilidad =====================
 
     [TestMethod]
     public async Task RutinaAnteriorAlCatalogo_ConservaAsignacionesYCargasAlModificarseYSustituirEjercicios()

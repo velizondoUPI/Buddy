@@ -2,9 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.GestionGimnasio)]
 @inherits PaginaBuddy
 
-@* Reporte de solo lectura. Los ingresos dependen del período elegido; la situación de los socios
-   siempre es la de hoy. A diferencia de Control de mensualidades, no genera avisos de vencimiento. *@
-
 <PageTitle>Reporte financiero · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Reporte financiero</h1>
@@ -107,18 +104,14 @@
 @code {
     protected override string Politica => PoliticasAcceso.GestionGimnasio;
 
-    // Por defecto, del primer día del mes actual hasta hoy.
-    // Sin zona horaria, igual que las fechas que devuelve el campo del formulario.
     private DateTime? desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
     private DateTime? hasta = DateTime.Today;
     private DateTime fechaConsulta;
 
-    // Nombre completo: la página se llama igual que el modelo.
     private Buddy.Models.ReporteFinanciero? reporte;
 
     protected override Task CargarAsync() => ConsultarReporteAsync();
 
-    // Si el período no es válido, se muestra el mensaje y se retiran los resultados anteriores.
     private async Task ConsultarReporteAsync()
     {
         LimpiarMensajes();

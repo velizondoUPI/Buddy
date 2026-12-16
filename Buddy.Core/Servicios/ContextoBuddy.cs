@@ -81,22 +81,11 @@ namespace Buddy.Servicios
         private readonly NotificadorPagos notificadorPagos;
 
 
-        /// <summary>
-        /// Crea todos los componentes de Buddy sobre la carpeta indicada.
-        /// Los datos se cargan en este momento; si algún archivo es inconsistente,
-        /// la excepción del controlador correspondiente se propaga sin modificar nada.
-        /// </summary>
-        /// <param name="carpetaDatos">Carpeta absoluta donde se guardan los archivos JSON.</param>
-        /// <param name="operacionActiva">
-        /// Indica si quien usa el contexto está dentro de una operación sincronizada.
-        /// </param>
         internal ContextoBuddy(string carpetaDatos, Func<bool> operacionActiva)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(carpetaDatos);
             this.operacionActiva = operacionActiva ?? throw new ArgumentNullException(nameof(operacionActiva));
 
-            // Socios, entrenadores y administradores no pueden repetir nombres de usuario:
-            // cada uno consulta a los otros dos al registrarse o actualizarse.
             usuarios = new UsuarioController(new UsuarioRepository(carpetaDatos));
             cuentas = new CuentaController(new CuentaAccesoRepository(carpetaDatos), usuarios);
             entrenadores = new EntrenadorController(
@@ -104,10 +93,8 @@ namespace Buddy.Servicios
             usuarios.ConfigurarCuentasExternas(new CuentasCombinadas(entrenadores, cuentas));
             cuentas.ConfigurarEntrenadores(entrenadores);
 
-            // Todas las búsquedas de usuarios consultan el mismo controlador en memoria.
             Func<int, Usuario?> buscarUsuario = id => usuarios.ObtenerUsuarios().FirstOrDefault(u => u.Id == id);
 
-            // Las rutinas consultan sus asignaciones antes de modificarse o eliminarse.
             rutinas = new RutinaController(new RutinaRepository(carpetaDatos), entrenadores);
             asignaciones = new AsignacionRutinaController(
                 new AsignacionRutinaRepository(carpetaDatos), buscarUsuario, entrenadores, rutinas);
@@ -241,9 +228,6 @@ namespace Buddy.Servicios
         }
 
 
-        /// <summary>
-        /// Indica si el tipo corresponde a uno de los controladores o notificadores del contexto.
-        /// </summary>
         internal static bool EsComponente(Type tipo) => tiposDeComponentes.Contains(tipo);
 
 

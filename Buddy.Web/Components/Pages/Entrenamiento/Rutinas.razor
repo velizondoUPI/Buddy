@@ -2,9 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.Entrenamiento)]
 @inherits PaginaBuddy
 
-@* Consulta de rutinas, detalle de sus ejercicios y eliminación lógica.
-   La creación y la modificación están en RutinaFormulario. *@
-
 <PageTitle>Rutinas · Buddy</PageTitle>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -176,9 +173,6 @@
         detalle = rutina;
     }
 
-    // ===================== Eliminación =====================
-
-    // Primero se muestra la evaluación de Buddy.Core; la eliminación se confirma aparte.
     private async Task EvaluarEliminacionAsync(Rutina rutina)
     {
         LimpiarMensajes();
@@ -197,7 +191,6 @@
         idResponsableEliminacion = eliminacion?.Rutina.IdEntrenadorCreador;
     }
 
-    // EliminarRutina vuelve a evaluar las asignaciones; el permiso se comprueba en la misma operación.
     private async Task EliminarAsync()
     {
         int idRutina = eliminacion!.Rutina.Id;

@@ -34,7 +34,6 @@ namespace Buddy.Controllers
 
         private readonly List<InsigniaUsuario> insignias;
         private readonly InsigniaUsuarioRepository repositorio;
-        // Solo se utiliza para consultar metas; nunca las modifica.
         private readonly MetaController metaController;
         private int siguienteId;
 
@@ -145,15 +144,10 @@ namespace Buddy.Controllers
             return tipo == null ? CatalogoInsignias.Todas : CatalogoInsignias.ObtenerPorTipo(tipo.Value);
         }
 
-        // Evaluación compartida por ambos tipos: solo considera las insignias del tipo indicado
-        // y usa una única referencia temporal para el estado de las metas y la fecha de obtención.
         private List<InsigniaObtenida> Evaluar(int idUsuario, TipoInsignia tipo)
         {
             DateTime ahora = DateTime.Now;
             ValidarUsuario(idUsuario);
-            // Con metas incompletas no se otorgan insignias permanentes: el respaldo es una versión anterior
-            // en la que una meta cumplida podría aparecer vencida. La evaluación retroactiva las otorgará
-            // cuando se restaure el archivo principal.
             if (metaController.DatosRecuperadosDelRespaldo)
                 throw new InvalidOperationException(
                     "Las metas se recuperaron desde una copia de respaldo; " +
@@ -170,7 +164,6 @@ namespace Buddy.Controllers
             }
             if (nuevas.Count == 0)
                 return new List<InsigniaObtenida>();
-            // Guarda primero una copia; la memoria y el siguiente identificador solo cambian si el guardado tuvo éxito.
             repositorio.GuardarInsignias(insignias.Concat(nuevas).ToList());
             insignias.AddRange(nuevas);
             siguienteId = id;
@@ -199,11 +192,9 @@ namespace Buddy.Controllers
                     "El archivo de insignias contiene una misma insignia repetida para un usuario.");
         }
 
-        // El par usuario e insignia identifica una asignación: otro usuario puede tener la misma insignia.
         private bool TieneInsignia(int idUsuario, int idInsignia) =>
             insignias.Any(i => i.IdUsuario == idUsuario && i.IdInsignia == idInsignia);
 
-        // El modelo garantiza que la insignia existe en el catálogo.
         private static InsigniaObtenida Proyectar(InsigniaUsuario asignacion) =>
             new InsigniaObtenida(
                 CatalogoInsignias.ObtenerPorId(asignacion.IdInsignia)!,

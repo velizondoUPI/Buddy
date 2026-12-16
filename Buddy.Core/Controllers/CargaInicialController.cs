@@ -188,8 +188,6 @@ namespace Buddy.Controllers
             ArchivoCsv archivoRutinas = LeerArchivo(contenidoRutinas, ColumnasRutinas, "rutinas");
             ArchivoCsv archivoEjercicios = LeerArchivo(contenidoEjercicios, ColumnasEjerciciosRutina, "ejercicios");
 
-            // Una fila de ejercicios mal formada no se puede asociar a su rutina: se rechazan ambos archivos
-            // para no importar una rutina incompleta.
             RegistroRechazado? malFormada = archivoEjercicios.FilasRechazadas.FirstOrDefault();
             if (malFormada != null)
                 throw new ArgumentException($"Archivo de ejercicios, línea {malFormada.Linea}: {malFormada.Motivo}");
@@ -208,15 +206,12 @@ namespace Buddy.Controllers
                 fila => LeerRutina(fila, ejerciciosPorClave, duplicados),
                 RegistrarRutina);
 
-            // Sus líneas son del archivo de ejercicios; el motivo lo indica para no confundirlas con las de rutinas.
             foreach (FilaCsv huerfana in archivoEjercicios.Filas.Where(f => !claves.Contains(f.Valor(ColumnaClaveRutina).Trim())))
                 resultado.AgregarRechazado(huerfana.Linea, huerfana.Valor(ColumnaClaveRutina).Trim(),
                     $"Archivo de ejercicios, línea {huerfana.Linea}: {MotivoEjercicioSinRutina}");
 
             return resultado;
         }
-
-        // ===================== Proceso común =====================
 
         private static ArchivoCsv LeerArchivo(byte[] contenido, IReadOnlyList<string> columnas, string nombre)
         {
@@ -236,7 +231,6 @@ namespace Buddy.Controllers
             ResultadoImportacion resultado = new();
             resultado.AgregarRechazados(archivo.FilasRechazadas);
 
-            // Primero se leen todas las filas, sin guardar nada.
             List<(FilaCsv Fila, T Datos)> leidas = new();
             foreach (FilaCsv fila in archivo.Filas)
             {
@@ -250,7 +244,6 @@ namespace Buddy.Controllers
                 }
             }
 
-            // Después se registran en orden; cada registro se guarda por separado.
             for (int i = 0; i < leidas.Count; i++)
             {
                 FilaCsv fila = leidas[i].Fila;
@@ -283,7 +276,6 @@ namespace Buddy.Controllers
         private static string IdentificadorPersona(FilaCsv fila) =>
             CamposCsv.TextoOpcional(fila, ColumnaNombreUsuario) ?? string.Empty;
 
-        // Los modelos indican a veces el parámetro inválido; ese detalle técnico no forma parte del motivo.
         private static string Motivo(ArgumentException ex)
         {
             if (ex.ParamName == null)
@@ -311,8 +303,6 @@ namespace Buddy.Controllers
                     "registros hasta revisar y restaurar el archivo principal.");
         }
 
-        // ===================== Socios =====================
-
         private sealed record DatosUsuario(
             string Nombre, string NombreUsuario, DateTime FechaNacimiento, decimal PesoKg, decimal AlturaMetros, string Correo);
 
@@ -333,8 +323,6 @@ namespace Buddy.Controllers
         private void RegistrarUsuario(DatosUsuario datos) =>
             usuarios.RegistrarUsuario(
                 datos.Nombre, datos.NombreUsuario, datos.FechaNacimiento, datos.PesoKg, datos.AlturaMetros, datos.Correo);
-
-        // ===================== Entrenadores =====================
 
         private sealed record DatosEntrenador(
             string Identificacion,
@@ -380,8 +368,6 @@ namespace Buddy.Controllers
                 datos.Correo, datos.NombreUsuario, datos.Telefono, contrasenaInicial, contrasenaInicial,
                 datos.Tipo, datos.Especialidad, datos.Certificaciones, datos.AniosExperiencia);
 
-        // ===================== Rutinas =====================
-
         private sealed record DatosRutina(
             string Entrenador,
             string Nombre,
@@ -414,7 +400,6 @@ namespace Buddy.Controllers
             return datos;
         }
 
-        // La descripción se toma del catálogo al registrar la rutina.
         private static DatosEjercicio LeerEjercicio(FilaCsv fila)
         {
             try
@@ -436,8 +421,6 @@ namespace Buddy.Controllers
             }
         }
 
-        // Usa las mismas reglas que la pantalla de rutinas: el catálogo comprueba los ejercicios y
-        // RutinaController valida al entrenador, los datos generales, los días y cada ejercicio.
         private void RegistrarRutina(DatosRutina datos)
         {
             Entrenador creador = entrenadores.ObtenerEntrenadores().FirstOrDefault(

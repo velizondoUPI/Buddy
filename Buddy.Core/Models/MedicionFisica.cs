@@ -195,7 +195,6 @@ namespace Buddy.Models
             PorcentajeGrasa = porcentajeGrasa;
         }
 
-        // Un valor null es una medida opcional no registrada y no se valida; cero se rechaza.
         private static void ValidarMedida(decimal? valor, decimal maximo, string dato)
         {
             if (valor <= 0 || valor > maximo)
@@ -203,7 +202,6 @@ namespace Buddy.Models
             ValidarDecimales(valor, dato);
         }
 
-        // Se rechaza en lugar de redondear, para no guardar un valor distinto del ingresado.
         private static void ValidarDecimales(decimal? valor, string dato)
         {
             if (valor != null && decimal.Round(valor.Value, DecimalesMaximos) != valor)

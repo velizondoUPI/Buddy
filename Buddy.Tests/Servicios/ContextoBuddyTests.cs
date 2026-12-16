@@ -21,8 +21,6 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
     private static PropertyInfo[] Componentes() =>
         typeof(ContextoBuddy).GetProperties(BindingFlags.Public | BindingFlags.Instance);
 
-    // ===================== Creación =====================
-
     [TestMethod]
     public void Constructor_ParametrosInvalidos_LanzaExcepcion()
     {
@@ -70,8 +68,6 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         Assert.IsFalse(ContextoBuddy.EsComponente(typeof(Usuario)));
         Assert.IsFalse(ContextoBuddy.EsComponente(typeof(ContextoBuddy)));
     }
-
-    // ===================== Dependencias compartidas =====================
 
     [TestMethod]
     public void UsuariosYEntrenadores_CompartenLaValidacionDeCuentas()
@@ -158,8 +154,6 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
         Assert.AreEqual(TipoNotificacion.PagoRegistrado, otro.Notificaciones.ObtenerNotificacionesUsuario(usuario.Id).Single().Tipo);
     }
 
-    // ===================== Protección =====================
-
     [TestMethod]
     public void Componentes_FueraDeUnaOperacion_LanzanInvalidOperationException()
     {
@@ -177,8 +171,6 @@ public sealed class ContextoBuddyTests : PruebaConDatosTemporales
 
         Assert.ThrowsExactly<InvalidOperationException>(() => contexto.ObtenerModulosRecuperados());
     }
-
-    // ===================== Respaldos =====================
 
     [TestMethod]
     public void ObtenerModulosRecuperados_InformaLosModulosCargadosDesdeElRespaldo()

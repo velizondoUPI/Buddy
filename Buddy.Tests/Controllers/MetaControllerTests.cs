@@ -33,8 +33,6 @@ public sealed class MetaControllerTests : PruebaConDatosTemporales
         string unidad = "kg") =>
         controlador.RegistrarMeta(idUsuario, descripcion, unidad, inicial, objetivo, DateTime.Today.AddDays(diasPlazo));
 
-    // ===================== Constructor =====================
-
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
     {
@@ -48,8 +46,6 @@ public sealed class MetaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("repositorio", sinRepositorio.ParamName);
         Assert.AreEqual("buscarUsuario", sinBusqueda.ParamName);
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void RegistrarMeta_DatosValidos_NormalizaLosTextosYLaDejaEnProgreso()
@@ -247,8 +243,6 @@ public sealed class MetaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, Registrar(controlador, descripcion: "Otra").Id);
     }
 
-    // ===================== Progreso =====================
-
     [TestMethod]
     [DataRow(0, 10, 5, 50, false)]
     [DataRow(0, 3, 1, 33.3, false)]
@@ -353,8 +347,6 @@ public sealed class MetaControllerTests : PruebaConDatosTemporales
         Assert.IsTrue(error is IOException or UnauthorizedAccessException, error?.GetType().Name);
         Assert.AreEqual(EstadoMeta.EnProgreso, controlador.ObtenerMetaPorId(1)!.Estado);
     }
-
-    // ===================== Consultas y respaldo =====================
 
     [TestMethod]
     [DataRow(null, "2|3|1")]

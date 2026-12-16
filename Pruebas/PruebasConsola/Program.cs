@@ -3,8 +3,6 @@ using Buddy.Data;
 using Buddy.Models;
 using PruebasConsola;
 
-// Pruebas del PBI 1.2.1 con datos temporales. No escribe en %LocalAppData%\Buddy.
-
 int aprobadas = 0, fallidas = 0;
 
 void Comprobar(bool condicion, string descripcion)
@@ -27,11 +25,9 @@ void DebeFallar(Action accion, string fragmentoMensaje, string descripcion)
     }
 }
 
-// Fecha y hora sin zona horaria, el mismo tipo de fecha que maneja Buddy.
 static DateTime Fecha(int anio, int mes, int dia, int hora = 0, int minuto = 0) =>
     new(anio, mes, dia, hora, minuto, 0, DateTimeKind.Unspecified);
 
-// Modifica el texto de los JSON de prueba con un límite de tiempo, como protección ante entradas anómalas.
 static string ReemplazarRegex(string texto, string patron, string reemplazo) =>
     System.Text.RegularExpressions.Regex.Replace(texto, patron, reemplazo,
         System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
@@ -201,7 +197,6 @@ if (reales.Count > 0)
         "nombre de usuario", "Un entrenador no puede usar el nombre de un usuario real");
 }
 
-// ===================== PBI 1.2.2 =====================
 string carpeta2 = Path.Combine(carpeta, "pbi-1-2-2");
 var ctrl = new EntrenadorController(new EntrenadorRepository(carpeta2), usuariosFicticios);
 Entrenador a = Registrar(ctrl, identificacion: "1-1111-1111", usuario: "atrainer", correo: "a@buddy.com",
@@ -310,7 +305,6 @@ Entrenador persistido = ctrlTercero.ObtenerEntrenadorPorId(a.Id)!;
 Comprobar(ServicioContrasenas.VerificarContrasena("NuevaClave1", persistido.ContrasenaHash, persistido.ContrasenaSalt),
     "La contraseña nueva se conserva al reiniciar");
 
-// ===================== PBI 1.3.1 =====================
 string carpeta3 = Path.Combine(carpeta, "pbi-1-3-1");
 var repoEntrenadores3 = new EntrenadorRepository(carpeta3);
 static Entrenador NuevoEntrenador(int id, string usuario, TipoEntrenador tipo, EstadoCuenta estado) =>
@@ -495,7 +489,6 @@ catch (InvalidOperationException)
     Comprobar(rutinasRespaldo.ObtenerRutinas().Count == 3, "Con datos del respaldo se bloquea el guardado");
 }
 
-// ===================== PBI 1.2.3 =====================
 string carpeta5 = Path.Combine(carpeta, "pbi-1-2-3");
 new EntrenadorRepository(carpeta5).GuardarEntrenadores(new List<Entrenador>
 {
@@ -664,7 +657,6 @@ catch (InvalidOperationException)
     Comprobar(asigRespaldo.ObtenerAsignaciones().Count == antesFallo, "Con datos del respaldo se bloquea el guardado");
 }
 
-// ===================== PBI 1.3.2 =====================
 string carpeta6 = Path.Combine(carpeta, "pbi-1-3-2");
 static Rutina RutinaConsulta(int id, string nombre, ObjetivoRutina objetivo, EstadoRutina estado = EstadoRutina.Activa) =>
     new(id, nombre, objetivo, NivelDificultad.Principiante, $"Descripción de {nombre}", 45,
@@ -762,7 +754,6 @@ var consultaReiniciada = new RutinaController(new RutinaRepository(carpetaConsul
 Comprobar(Ids(consultaReiniciada.BuscarRutinas("fuerza")).SequenceEqual(new[] { 6, 1 }),
     "Mismos resultados después de reiniciar");
 
-// ===================== PBI 1.3.3 =====================
 string carpeta7 = Path.Combine(carpeta, "pbi-1-3-3");
 string rutaRutinas7 = Path.Combine(carpeta7, "rutinas.json");
 var asignacionesPrueba = new AsignacionesFicticias();
@@ -929,7 +920,6 @@ catch (InvalidOperationException)
     Comprobar(rutinasRespaldo7.ObtenerRutinaPorId(m1.Id) == enRespaldo,
         "Con datos del respaldo la modificación se bloquea: no se puede reutilizar el ID 6 ya usado");
 }
-// Se restaura el archivo principal con la versión más reciente para continuar.
 new RutinaRepository(Path.Combine(carpeta7, "restaurar")).GuardarRutinas(rutinas7Reiniciada.ObtenerRutinas());
 File.Copy(Path.Combine(carpeta7, "restaurar", "rutinas.json"), rutaRutinas7, overwrite: true);
 
@@ -1041,7 +1031,6 @@ Comprobar(reintento.Nombre == "Guardada al reintentar" &&
           new RutinaController(new RutinaRepository(carpeta7), entrenadores5).ObtenerRutinaPorId(base7.Id)!.Nombre == "Guardada al reintentar",
     "Después del error se puede reintentar y el cambio persiste");
 
-// ===================== PBI 1.3.4 =====================
 string carpeta8 = Path.Combine(carpeta, "pbi-1-3-4");
 string rutaRutinas8 = Path.Combine(carpeta8, "rutinas.json");
 string rutaAsignaciones8 = Path.Combine(carpeta8, "asignaciones_rutinas.json");
@@ -1265,7 +1254,6 @@ catch (InvalidOperationException)
         "Con datos del respaldo la eliminación se bloquea y la rutina no cambia");
 }
 
-// ===================== PBI 1.4.1 =====================
 string carpeta9 = Path.Combine(carpeta, "pbi-1-4-1");
 string rutaClases9 = Path.Combine(carpeta9, "clases_gimnasio.json");
 string rutaClasesReal = Path.Combine(rutaReal, "clases_gimnasio.json");
@@ -1275,7 +1263,6 @@ static TimeOnly Hora(int hora, int minuto = 0) => new TimeOnly(hora, minuto);
 static DatosHorario Horario(DiaSemana? dia, TimeOnly? inicio, TimeOnly? fin) => new DatosHorario(dia, inicio, fin);
 static List<DatosHorario> UnHorario(TimeOnly? inicio = null, TimeOnly? fin = null) =>
     new() { Horario(DiaSemana.Lunes, inicio ?? Hora(18), fin ?? Hora(19)) };
-// Desde el PBI 1.4.3 ClaseController requiere EntrenadorController; las pruebas anteriores no usan instructores.
 var entrenadoresClases = new EntrenadorController(
     new EntrenadorRepository(Path.Combine(carpeta, "entrenadores-clases")), usuariosFicticios);
 ClaseController NuevoClaseController(ClaseRepository repositorio) => new ClaseController(repositorio, entrenadoresClases);
@@ -1539,12 +1526,10 @@ foreach ((string original, string invalido, string caso) in new[] {
 Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
     "Las pruebas no crean ni modifican clases_gimnasio.json en la carpeta real");
 
-// ===================== PBI 1.4.2 =====================
 string carpeta10 = Path.Combine(carpeta, "pbi-1-4-2");
 string rutaClases10 = Path.Combine(carpeta10, "clases_gimnasio.json");
 static List<HorarioClase> Sesiones(params (DiaSemana Dia, int Inicio, int Fin)[] sesiones) =>
     sesiones.Select(s => new HorarioClase(s.Dia, Hora(s.Inicio), Hora(s.Fin))).ToList();
-// El ID 7 se guarda antes que el 6 para comprobar el orden secundario por ID.
 var clasesFicticias10 = new List<ClaseGimnasio> {
     ClaseModelo(1, "Yoga básico", horarios: Sesiones((DiaSemana.Lunes, 7, 8), (DiaSemana.Miercoles, 7, 8))),
     ClaseModelo(2, "Spinning", horarios: Sesiones((DiaSemana.Lunes, 18, 19), (DiaSemana.Lunes, 19, 20))),
@@ -1706,12 +1691,10 @@ Comprobar(File.ReadAllText(rutaRespaldo10) == "[ dañado" && Huella(rutaRespaldo
 Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
     "Las consultas no crean ni modifican clases_gimnasio.json en la carpeta real");
 
-// ===================== PBI 1.4.3 =====================
 string carpeta11 = Path.Combine(carpeta, "pbi-1-4-3");
 string rutaClases11 = Path.Combine(carpeta11, "clases_gimnasio.json");
 DateTime fechaAsignacionModelo = fechaModelo.AddDays(1);
 static List<HorarioClase> HorariosModelo() => Sesiones((DiaSemana.Lunes, 7, 8));
-// Entrenadores ficticios construidos directamente: el hash y la sal son textos de prueba.
 Entrenador EntrenadorFicticio(int id, string nombre, TipoEntrenador tipo = TipoEntrenador.InstructorClasesGrupales,
     EstadoCuenta estado = EstadoCuenta.Activo) =>
     new Entrenador(id, $"ID-{id}", nombre, "Prueba", null, Fecha(1990, 1, 1), $"instructor{id}@buddy.com",
@@ -1721,7 +1704,6 @@ ClaseGimnasio ClaseConInstructor(int id, string nombre, List<HorarioClase> horar
     EstadoClase estado = EstadoClase.Activa) =>
     new ClaseGimnasio(id, nombre, "Descripción", horarios, 10, fechaModelo, estado,
         idInstructor, idInstructor == null ? null : fechaAsignacionModelo);
-// Bruno se guarda antes que Ana para comprobar el orden por nombre.
 new EntrenadorRepository(carpeta11).GuardarEntrenadores(new List<Entrenador> {
     EntrenadorFicticio(2, "Bruno"), EntrenadorFicticio(1, "Ana"), EntrenadorFicticio(3, "Carla"),
     EntrenadorFicticio(4, "Diego", TipoEntrenador.EntrenadorPersonal), EntrenadorFicticio(5, "Elena", estado: EstadoCuenta.Inactivo),
@@ -1976,13 +1958,11 @@ foreach ((Action operacion, string caso) in new (Action, string)[] {
 Comprobar((File.Exists(rutaClasesReal) ? Huella(rutaClasesReal) : null) == huellaClasesReal,
     "La asignación de instructores no crea ni modifica clases_gimnasio.json en la carpeta real");
 
-// Pruebas del PBI 1.5.1 con usuarios ficticios (usuariosPrueba) y una carpeta temporal propia.
 string carpeta12 = Path.Combine(carpeta, "pbi-1-5-1");
 string rutaMetas12 = Path.Combine(carpeta12, "metas_personales.json");
 string rutaMetasReal = Path.Combine(rutaReal, "metas_personales.json");
 DateTime creacionMeta12 = hoy.AddDays(-30).AddHours(9);
 DateTime actualizacionMeta12 = creacionMeta12.AddDays(1);
-// Metas construidas directamente para probar el modelo y sembrar el JSON con fechas pasadas.
 MetaPersonal MetaModelo(decimal inicial = 2m, decimal objetivo = 10m, decimal? actual = null, DateTime? limite = null,
     DateTime? actualizacion = null, DateTime? cumplimiento = null, int id = 1, int usuario = 1, string descripcion = "Correr",
     string unidad = "km", DateTime? creacion = null) =>
@@ -2339,7 +2319,6 @@ foreach ((Action operacion, string caso) in new (Action, string)[] {
 }
 Comprobar(!File.Exists(rutaMetasReal), "Las metas no crean metas_personales.json en la carpeta real");
 
-// Pruebas del PBI 1.5.2: insignias por logros, con metas ficticias en una carpeta temporal propia.
 string carpeta13 = Path.Combine(carpeta, "pbi-1-5-2");
 DateTime logro13 = hoy.AddDays(-3).AddHours(10);
 void DebeFallarOperacion(Action accion, string fragmentoMensaje, string descripcion)
@@ -2358,13 +2337,10 @@ static Insignia NuevaInsignia(int id = 9, string nombre = "Prueba", string descr
     TipoInsignia tipo = TipoInsignia.Logro, CondicionInsignia condicion = CondicionInsignia.MetasCumplidas, int umbral = 1) =>
     new Insignia(id, nombre, descripcion, mensaje, tipo, condicion, umbral);
 static Insignia Catalogo13(int id) => CatalogoInsignias.ObtenerPorId(id)!;
-// Meta cumplida construida directamente: la fecha de cumplimiento coincide con la última actualización.
 static MetaPersonal MetaCumplida13(int id, DateTime creacion, DateTime cumplimiento, DateTime limite, decimal inicial = 0m,
     decimal objetivo = 10m, decimal? actual = null, int usuario = 1) =>
     new MetaPersonal(id, usuario, $"Meta {id}", "km", inicial, objetivo, actual ?? objetivo, limite, creacion,
         cumplimiento, cumplimiento);
-// Diez metas cumplidas en el pasado: la 3 superó su objetivo y la 6 se cumplió en la primera mitad de su plazo.
-// La 4 y la 6 se cumplieron en el mismo momento, así que el orden entre ellas lo decide el ID.
 DateTime base13 = hoy.AddDays(-100).AddHours(9);
 MetaPersonal Retro13(int id)
 {
@@ -2498,7 +2474,6 @@ Comprobar(Catalogo13(4).BuscarEvidencia(new[] {
               MetaCumplida13(8, base13, base13.AddDays(4), limite13, actual: 11m),
               MetaCumplida13(2, base13, base13.AddDays(6), limite13) })?.Id == 8,
     "Objetivo superado toma la primera meta que lo cumple según el orden");
-// Antes de tiempo: los días se cuentan solo con las fechas, sin horas.
 DateTime noche13 = base13.Date.AddHours(23);
 static bool AntesDeTiempo13(DateTime creacion, int diaCumplimiento, int diasPlazo, int hora = 12) =>
     Catalogo13(5).BuscarEvidencia(new[] { MetaCumplida13(1, creacion,
@@ -2679,13 +2654,10 @@ Comprobar(metasRespaldo85.DatosRecuperadosDelRespaldo && metasRespaldo85.Obtener
 Comprobar(!File.Exists(Path.Combine(rutaReal, "insignias_usuarios.json")),
     "Las insignias no crean insignias_usuarios.json en la carpeta real");
 
-// Pruebas del PBI 1.5.3: insignias por incumplimiento, con metas ficticias en una carpeta temporal propia.
 string carpeta14 = Path.Combine(carpeta, "pbi-1-5-3");
 Insignia pendiente14 = Catalogo13(6), mejora14 = Catalogo13(7), retomar14 = Catalogo13(8);
-// Meta sin cumplir creada en base13; está vencida si su fecha límite ya pasó.
 MetaPersonal MetaSinCumplir14(int id, DateTime limite, int usuario = 1) =>
     new MetaPersonal(id, usuario, $"Sin cumplir {id}", "km", 0m, 10m, 4m, limite, base13, base13.AddHours(1), null);
-// Metas vencidas con fechas límite crecientes según su ID.
 List<MetaPersonal> Vencidas14(int cantidad, int primerId = 1, int usuario = 1) => Enumerable.Range(primerId, cantidad)
     .Select(i => MetaSinCumplir14(i, base13.Date.AddDays(10 + i), usuario)).ToList();
 
@@ -2851,7 +2823,6 @@ Console.WriteLine("91. Compatibilidad con JSON anteriores");
 string carpeta91 = Path.Combine(carpeta14, "json-anterior");
 string rutaInsignias91 = Path.Combine(carpeta91, "insignias_usuarios.json");
 new MetaRepository(carpeta91).GuardarMetas(new List<MetaPersonal> { Retro13(1), MetaSinCumplir14(2, base13.Date.AddDays(50)) });
-// Formato escrito por el PBI 1.5.2, antes de existir las insignias por incumplimiento.
 File.WriteAllText(rutaInsignias91, "[\n  {\n    \"Id\": 1,\n    \"IdUsuario\": 1,\n    \"IdInsignia\": 1,\n    \"IdMetaOrigen\": 1,\n" +
     $"    \"FechaObtencion\": \"{Retro13(1).FechaCumplimiento:s}\"\n  }}\n]");
 var repo91 = new InsigniaUsuarioRepository(carpeta91);
@@ -2932,7 +2903,6 @@ catch (InvalidOperationException)
     Comprobar(insigniasRespaldo93.ObtenerInsigniasUsuario(1).Count == 0 && File.ReadAllText(rutaInsignias93) == "[ dañado",
         "Con insignias del respaldo se bloquea otorgar incumplimientos sin cambiar la memoria ni el archivo");
 }
-// El respaldo es una versión anterior: la meta estaba sin cumplir en el .bak y se cumplió en el archivo principal.
 string carpetaRiesgo93 = Path.Combine(carpeta93, "metas-respaldo");
 string carpetaInsigniasRiesgo93 = Path.Combine(carpetaRiesgo93, "insignias");
 DateTime ayer93 = hoy.AddDays(-1);
@@ -2955,7 +2925,6 @@ Comprobar(insigniasRiesgo93.ObtenerInsigniasUsuario(1).Count == 0 &&
 Comprobar(!File.Exists(Path.Combine(rutaReal, "insignias_usuarios.json")) && !File.Exists(Path.Combine(rutaReal, "metas_personales.json")),
     "Las pruebas no crean insignias_usuarios.json ni metas_personales.json en la carpeta real");
 
-// ===================== PBI 1.6.1 =====================
 string carpeta15 = Path.Combine(carpeta, "pbi-1-6-1");
 DateTime evento15 = hoy.AddDays(-2).AddHours(9);
 Notificacion NotificacionModelo(int id = 1, int usuario = 1, TipoNotificacion tipo = TipoNotificacion.RutinaAsignada,
@@ -2969,7 +2938,6 @@ static string Marca(string ruta) => Huella(ruta) + File.GetLastWriteTimeUtc(ruta
 static string Fecha15(DateTime fecha) => fecha.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 static AsignacionRutina AsignacionModelo(int id, int usuario, int rutina, DateTime inicio, DateTime fin, int frecuencia = 2) =>
     new(id, usuario, 1, rutina, inicio, fin, frecuencia, null, inicio.AddDays(-1).AddHours(8));
-// Rutinas 1 y 2 activas, y 3 eliminada lógicamente; los entrenadores son los de la sección 22.
 (NotificadorRutinas Notificador, NotificacionController Notificaciones, AsignacionRutinaController Asignaciones, RutinaController Rutinas)
     Entorno15(string ruta)
 {
@@ -3216,7 +3184,6 @@ finally
 {
     File.SetAttributes(rutaFallo98, FileAttributes.Normal);
 }
-// Una notificación con fecha futura produce una fecha de lectura anterior a la notificación.
 string carpetaFutura98 = Path.Combine(carpeta98, "fecha-futura");
 string rutaFutura98 = Path.Combine(carpetaFutura98, "notificaciones.json");
 new NotificacionRepository(carpetaFutura98).GuardarNotificaciones(new List<Notificacion> {
@@ -3363,7 +3330,6 @@ Comprobar(historial101[1].Mensaje == $"Se te asignó una rutina del {Fecha15(hoy
     "Si la rutina no existe, la notificación se genera sin inventar su nombre");
 Comprobar(entornoHistorial101.Notificaciones.ObtenerNotificacionesUsuario(2).Count == 0,
     "La sincronización solo genera las notificaciones del usuario indicado");
-// Un identificador máximo agota la numeración y provoca un error que no es de almacenamiento.
 string carpetaInesperado101 = Path.Combine(carpeta101, "error-inesperado");
 string rutaInesperado101 = Path.Combine(carpetaInesperado101, "notificaciones.json");
 new NotificacionRepository(carpetaInesperado101).GuardarNotificaciones(new List<Notificacion> {
@@ -3386,7 +3352,6 @@ catch (InvalidOperationException ex)
 Comprobar(!File.Exists(Path.Combine(rutaReal, "notificaciones.json")),
     "Las pruebas no crean notificaciones.json en la carpeta real");
 
-// ===================== PBI 1.6.2 =====================
 string carpeta16 = Path.Combine(carpeta, "pbi-1-6-2");
 DateTime limite16 = hoy.AddDays(30);
 (NotificadorLogros Notificador, MetaController Metas, InsigniaController Insignias, NotificacionController Notificaciones)
@@ -3399,7 +3364,6 @@ DateTime limite16 = hoy.AddDays(30);
 }
 static string MensajeMeta16(string descripcion, string actual, string objetivo, string unidad) =>
     $"¡Felicidades! Cumpliste tu meta \"{descripcion}\": registraste {actual} {unidad} y tu objetivo era {objetivo} {unidad}. ¡Sigue así!";
-// Proyección completa para comparar notificaciones antes y después de una operación.
 static List<(int, int, TipoNotificacion, int, string, string, DateTime, DateTime?)> Instantanea16(NotificacionController c, int usuario) =>
     c.ObtenerNotificacionesUsuario(usuario).Select(n => (n.Id, n.IdUsuario, n.Tipo, n.IdOrigen, n.Titulo, n.Mensaje, n.Fecha, n.FechaLectura)).ToList();
 static void ConArchivoBloqueado16(string ruta, Action accion)
@@ -3668,7 +3632,6 @@ Comprobar(insigniasRecuperadas108.InsigniasOtorgadas.Count == 2 &&
           insigniasRecuperadas108.NotificacionesGeneradas.All(n => n.Tipo == TipoNotificacion.InsigniaLogro) &&
           insigniasRecuperadas108.NotificacionesGeneradas.Count == 2,
     "La sincronización evalúa y notifica después las insignias pendientes");
-// Un identificador máximo agota la numeración y provoca un error que no es de almacenamiento.
 string carpetaInesperado108 = Path.Combine(carpeta108, "error-inesperado");
 string rutaInesperado108 = Path.Combine(carpetaInesperado108, "notificaciones.json");
 new NotificacionRepository(carpetaInesperado108).GuardarNotificaciones(new List<Notificacion> { NotificacionModelo(int.MaxValue, 2, origen: 50) });
@@ -3745,11 +3708,8 @@ Comprobar(notificacionesRespaldo109.NotificacionesPendientes && notificacionesRe
 Comprobar(new[] { "metas_personales.json", "insignias_usuarios.json", "notificaciones.json" }.All(a => !File.Exists(Path.Combine(rutaReal, a))),
     "Las pruebas no crean metas_personales.json, insignias_usuarios.json ni notificaciones.json en la carpeta real");
 
-// ===================== PBI 1.6.3 =====================
 string carpeta17 = Path.Combine(carpeta, "pbi-1-6-3");
 DateTime dia17 = hoy.AddDays(-10);
-// Usuario 1: la 1 es del día anterior y se leyó el día consultado; la 3 y la 7 empatan en fecha;
-// la 4 está en el último instante del día y la 5 en el primero del siguiente. La 8 es del usuario 2.
 List<Notificacion> Historial17() => new()
 {
     NotificacionModelo(1, 1, TipoNotificacion.RutinaAsignada, 1, "Rutina anterior", "Mensaje 1", dia17.AddMinutes(-1), dia17.AddHours(7)),
@@ -3761,7 +3721,6 @@ List<Notificacion> Historial17() => new()
     NotificacionModelo(7, 1, TipoNotificacion.RutinaAsignada, 7, "Rutina al mediodía", "Mensaje 7", dia17.AddHours(12)),
     NotificacionModelo(8, 2, TipoNotificacion.MetaCumplida, 8, "Meta de otro usuario", "Mensaje 8", dia17.AddHours(10))
 };
-// Se guarda dos veces para que también exista un respaldo que las consultas no deben modificar.
 NotificacionController SembrarHistorial17(string ruta)
 {
     new NotificacionRepository(ruta).GuardarNotificaciones(Historial17());
@@ -3921,14 +3880,10 @@ Comprobar(EstadoArchivos17(carpeta110) == estadoInicial17 && historial17.ContarN
 Comprobar(Archivos17(carpeta110) == "notificaciones.json|notificaciones.json.bak",
     "Las consultas no generan notificaciones, no evalúan insignias ni crean archivos temporales");
 
-// ===================== PBI 1.7.1 =====================
-// Las visitas pasadas, abiertas o futuras se siembran, porque la entrada siempre usa la hora actual.
-// Ninguna prueba depende de que transcurra un tiempo mínimo entre dos llamadas a DateTime.Now.
 string carpeta18 = Path.Combine(carpeta, "pbi-1-7-1");
 DateTime dia18 = hoy.AddDays(-10);
 VisitaController NuevoVisitaController(string ruta, Func<int, Usuario?>? buscar = null) =>
     new(new VisitaRepository(ruta), buscar ?? (id => usuariosPrueba.GetValueOrDefault(id)));
-// Se guarda dos veces para que también exista un respaldo.
 VisitaController SembrarVisitas18(string ruta, params Visita[] lista)
 {
     new VisitaRepository(ruta).GuardarVisitas(lista.ToList());
@@ -3951,9 +3906,6 @@ static bool FallaAlmacenamiento18(Action accion)
     try { accion(); return false; }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
 }
-// Historial: la 2 y la 3 son consecutivas con límites iguales; la 2 y la 4 empatan en la entrada (usuarios distintos);
-// la 5 entra en el último instante del día y sale al día siguiente; la 7 sigue en curso;
-// la 8 es de un usuario no registrado y entra el día anterior, aunque sale durante el día consultado.
 Visita[] Historial18() => new[]
 {
     new Visita(1, 1, dia18, dia18.AddHours(1)),
@@ -4248,22 +4200,18 @@ Comprobar(EstadoVisitas18(carpeta120) == estado120 && Archivos17(carpeta120) == 
 Comprobar(!File.Exists(Path.Combine(rutaReal, "visitas.json")),
     "Las pruebas no crean visitas.json en la carpeta real");
 
-// ===================== PBI 1.7.2 =====================
-// Las asignaciones se siembran con fechas de asignación controladas, porque AsignarRutina no acepta fechas pasadas.
 string carpeta19 = Path.Combine(carpeta, "pbi-1-7-2");
 DateTime dia19 = hoy.AddDays(-20);
 DateTime creacionRutinas19 = dia19.AddDays(-30);
 static Entrenador Entrenador19(int id, string nombre, string apellido, TipoEntrenador tipo, EstadoCuenta estado) =>
     new(id, $"ID-{id}", nombre, apellido, null, Fecha(1990, 1, 1), $"entrenador{id}@buddy.com", $"entrenador{id}",
         "88881234", "hash", "sal", tipo, EspecialidadEntrenador.EntrenamientoFuerza, null, 2, Entrenador.RolEntrenador, estado, DateTime.Now);
-// Se entregan desordenados para comprobar que la rutina los ordena por día y orden.
 static List<EjercicioRutina> Ejercicios19() => new()
 {
     new(3, "Peso muerto", "Descripción", DiaSemana.Jueves, 1, 3, 8, 120, null, null),
     new(2, "Press de banca", "Descripción", DiaSemana.Lunes, 2, 3, 12, 60, null, null),
     new(1, "Sentadilla", "Descripción", DiaSemana.Lunes, 1, 4, 10, 90, 40m, "Espalda recta")
 };
-// Todas las rutinas las creó el entrenador 2, que no es quien realiza las asignaciones del usuario 1.
 Rutina Rutina19(int id, string nombre, DateTime? modificacion = null, EstadoRutina estado = EstadoRutina.Activa,
     DateTime? eliminacion = null) =>
     new(id, nombre, ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 45,
@@ -4274,8 +4222,6 @@ static List<Entrenador> Entrenadores19() => new()
     Entrenador19(2, "Mario", "Vega", TipoEntrenador.EntrenadorPersonal, EstadoCuenta.Inactivo),
     Entrenador19(3, "Sofía", "Mora", TipoEntrenador.InstructorClasesGrupales, EstadoCuenta.Activo)
 };
-// La 1 nunca se modificó, la 2 se modificó antes de asignarse, la 3 después, la 4 está eliminada
-// y la 5 se modificó exactamente en el instante de su asignación. La rutina 9 y el entrenador 4 no existen.
 List<Rutina> Rutinas19(DateTime? modificacionMovilidad = null) => new()
 {
     Rutina19(1, "Fuerza"),
@@ -4284,7 +4230,6 @@ List<Rutina> Rutinas19(DateTime? modificacionMovilidad = null) => new()
     Rutina19(4, "Retirada", null, EstadoRutina.Eliminada, dia19.AddDays(4)),
     Rutina19(5, "Igual", dia19.AddDays(1))
 };
-// La 2 y la 3 se asignaron en la misma fecha y hora; la 4 en el último instante del día y la 6 en el primero del siguiente.
 List<AsignacionRutina> Asignaciones19() => new()
 {
     new(1, 1, 1, 1, dia19.AddDays(1), dia19.AddDays(10), 2, "Calentar antes", dia19.AddHours(8)),
@@ -4296,7 +4241,6 @@ List<AsignacionRutina> Asignaciones19() => new()
     new(7, 2, 1, 1, hoy, hoy.AddDays(7), 2, null, dia19.AddHours(12)),
     new(8, 3, 1, 1, dia19.AddDays(-9), dia19.AddDays(-8), 2, null, dia19.AddDays(-10).AddHours(9))
 };
-// Cada archivo se guarda dos veces para que también exista su respaldo.
 void Sembrar19(string ruta, List<Rutina>? rutinasRespaldo = null)
 {
     for (int i = 0; i < 2; i++)
@@ -4502,9 +4446,6 @@ Comprobar(Archivos17(carpeta125) == "asignaciones_rutinas.json|asignaciones_ruti
 Comprobar(entorno125.Asignaciones.AsignarRutina(1, 1, 1, hoy.AddDays(30), hoy.AddDays(40), 2, null).Id == 9,
     "Las consultas no alteran el contador de identificadores de las asignaciones");
 
-// ===================== PBI 1.7.3 =====================
-// Las mediciones con fechas de registro controladas se siembran, porque el registro siempre usa la hora actual.
-// Ninguna prueba depende de que transcurra un tiempo mínimo entre dos llamadas a DateTime.Now.
 string carpeta20 = Path.Combine(carpeta, "pbi-1-7-3");
 DateTime dia20 = hoy.AddDays(-15);
 MedicionController NuevoMedicionController(string ruta) =>
@@ -4515,7 +4456,6 @@ MedicionFisica Modelo20(decimal peso = 70m, decimal estatura = 175m, decimal? ci
     new(id, usuario, medicion ?? dia20.AddHours(7), registro ?? dia20.AddHours(7), peso, estatura, cintura, pecho, cadera, brazo, muslo, grasa);
 static MedicionFisica Medicion20(int id, int usuario, DateTime medicion, DateTime? registro = null, decimal peso = 70.5m) =>
     new(id, usuario, medicion, registro ?? medicion.AddMinutes(5), peso, 170m, 80m, null, null, null, null, 20.5m);
-// Se guarda dos veces para que también exista un respaldo.
 MedicionController SembrarMediciones20(string ruta, params MedicionFisica[] lista)
 {
     new MedicionRepository(ruta).GuardarMediciones(lista.ToList());
@@ -4534,8 +4474,6 @@ static string EstadoMediciones20(string ruta) => Archivos17(ruta) +
     var notificaciones = NuevoNotificacionController(ruta);
     return (new NotificadorMediciones(notificaciones, mediciones), mediciones, notificaciones);
 }
-// Historial: la 3 se midió al inicio del día, pero se registró después que todas; la 2 y la 4 comparten fecha y hora
-// (usuarios distintos); la 5 es del último instante del día y la 6 del primero del siguiente; la 7 es de un usuario no registrado.
 MedicionFisica[] Historial20() => new[]
 {
     Medicion20(1, 1, dia20.AddHours(8)),
@@ -4982,13 +4920,9 @@ Comprobar(entorno141.Notificaciones.ObtenerNotificacionesUsuario(1, TipoNotifica
 Comprobar(!File.Exists(Path.Combine(rutaReal, "mediciones_fisicas.json")),
     "Las pruebas no crean mediciones_fisicas.json en la carpeta real");
 
-// ===================== PBI 1.7.4 =====================
-// Las asignaciones se siembran con fechas pasadas, porque AsignarRutina no las acepta, y los registros con fechas de
-// registro controladas también se siembran, porque el registro siempre usa la hora actual.
 string carpeta21 = Path.Combine(carpeta, "pbi-1-7-4");
 DateTime dia21 = hoy.AddDays(-30);
 DateTime creacion21 = dia21.AddDays(-90);
-// El usuario 3 nació durante su asignación; el usuario 4 no está registrado.
 Usuario reciente21 = new(3, "Bebé Prueba", "bebep", dia21.AddDays(5), 4m, 0.55m, "bebe@correo.com");
 Usuario? Usuario21(int id) => id == 3 ? reciente21 : usuariosPrueba.GetValueOrDefault(id);
 static EjercicioRutina Ejercicio21(int id, string nombre, DiaSemana dia, int orden, int series = 3, int repeticiones = 10, decimal? peso = null) =>
@@ -4997,7 +4931,6 @@ Rutina Rutina21(int id, string nombre, EstadoRutina estado, params EjercicioRuti
     new(id, nombre, ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 60,
         ejercicios.Select(e => e.Dia).Distinct().ToList(), ejercicios, 1, creacion21, estado, null, 0,
         estado == EstadoRutina.Eliminada ? (DateTime?)dia21.AddDays(-25) : null);
-// Las rutinas 1 y 2 repiten identificadores locales y el nombre "Press de banca"; la 3 está eliminada.
 List<Rutina> Rutinas21() => new()
 {
     Rutina21(1, "Fuerza A", EstadoRutina.Activa, Ejercicio21(1, "Sentadilla", DiaSemana.Lunes, 1, 4, 10, 40m),
@@ -5006,8 +4939,6 @@ List<Rutina> Rutinas21() => new()
         Ejercicio21(2, "Remo", DiaSemana.Martes, 2)),
     Rutina21(3, "Retirada", EstadoRutina.Eliminada, Ejercicio21(1, "Plancha", DiaSemana.Viernes, 1))
 };
-// 1: activa; 2: finalizada; 3: de otro usuario; 4: programada; 5: de la rutina eliminada; 6: de una rutina inexistente;
-// 7: del usuario 3, iniciada antes de su nacimiento.
 List<AsignacionRutina> Asignaciones21() => new()
 {
     new(1, 1, 1, 1, dia21, hoy.AddDays(2), 2, null, dia21.AddDays(-1)),
@@ -5018,7 +4949,6 @@ List<AsignacionRutina> Asignaciones21() => new()
     new(6, 1, 1, 9, dia21, hoy, 1, null, dia21.AddDays(-1)),
     new(7, 3, 1, 1, dia21, hoy, 2, null, dia21.AddDays(-1))
 };
-// Cada archivo se guarda dos veces para que también exista su respaldo.
 void Sembrar21(string ruta)
 {
     for (int i = 0; i < 2; i++)
@@ -5256,7 +5186,6 @@ RegistroPesoEntrenamiento pressOtraRutina146 = pesos146.RegistrarPesoEntrenamien
 Comprobar(press146.NombreEjercicio == pressOtraRutina146.NombreEjercicio && SonRegistros(pesos146.ObtenerEvolucion(1, 1, 2), press146.Id) &&
           SonRegistros(pesos146.ObtenerEvolucion(1, 2, 1), pressOtraRutina146.Id),
     "Dos ejercicios con el mismo nombre en rutinas distintas mantienen historiales separados");
-// Se renombra el ejercicio 1, se elimina el 2 y se vuelve a crear "Press de banca" como ejercicio nuevo.
 entorno146.Rutinas.ModificarRutina(1, 1, "Fuerza A", ObjetivoRutina.AcondicionamientoGeneral, NivelDificultad.Principiante, "Descripción", 60,
     new[] { DiaSemana.Lunes, DiaSemana.Jueves }, new List<DatosEjercicio> {
         new("Sentadilla profunda", "Descripción", DiaSemana.Lunes, 1, 4, 10, 60, 40m, null, 1),
@@ -5296,9 +5225,6 @@ Console.WriteLine("147. Historial de pesos y filtros");
 string carpeta147 = Path.Combine(carpeta21, "consultas");
 Sembrar21(carpeta147);
 DateTime dia147 = dia21.AddDays(2);
-// La 3 se entrenó al inicio del día, pero se registró después que todas; la 2, la 4, la 8 y la 10 comparten fecha y hora
-// (la 4 es de otro usuario, la 8 de otro ejercicio y la 10 es idéntica a la 2); la 5 es del último instante del día y
-// la 6 del primero del siguiente; la 7 usa el mismo ID local en la rutina 2; la 9 es de un usuario no registrado.
 SembrarRegistros21(carpeta147,
     Registro21(1, 1, 1, 1, dia147.AddHours(8)),
     Registro21(2, 1, 1, 1, dia147.AddHours(18), peso: 45m),
@@ -5524,8 +5450,6 @@ Comprobar(Archivos17(carpeta143) == "asignaciones_rutinas.json|asignaciones_ruti
 Comprobar(!File.Exists(Path.Combine(rutaReal, "pesos_entrenamiento.json")),
     "Las pruebas no crean pesos_entrenamiento.json en la carpeta real");
 
-// ===================== PBI 1.8.1 =====================
-// Las mediciones se siembran con fechas controladas y con IDs que no siguen el orden cronológico.
 string carpeta22 = Path.Combine(carpeta, "pbi-1-8-1");
 DateTime dia22 = hoy.AddDays(-40);
 DateTime primera22 = dia22.AddHours(8), segunda22 = dia22.AddDays(3).AddHours(8);
@@ -5534,9 +5458,6 @@ static MedicionFisica Medicion22(int id, int usuario, DateTime fecha, decimal pe
     decimal? pecho = null, decimal? cadera = null, decimal? brazo = null, decimal? muslo = null, decimal? grasa = null,
     DateTime? registro = null) =>
     new(id, usuario, fecha, registro ?? fecha.AddMinutes(10), peso, estatura, cintura, pecho, cadera, brazo, muslo, grasa);
-// Usuario 1: el ejemplo aprobado (85/null, 83/92, 82/90, 81/null) en el orden cronológico 4, 2, 1, 3; la 1 y la 3 son del
-// mismo día y la 3 se registró mucho después. El brazo nunca se midió, la cadera una sola vez y el pecho no varía.
-// Usuario 2: dos mediciones con el mismo peso. Usuario 7: no está registrado y tiene una sola medición.
 MedicionFisica[] Progreso22() => new[]
 {
     Medicion22(1, 1, tercera22, 82m, 170.5m, cintura: 90m, muslo: 57.5m, grasa: 23.5m),
@@ -5796,8 +5717,6 @@ Comprobar(mediciones152.RegistrarMedicion(1, new DatosMedicion(dia22.AddDays(8).
 Comprobar(!File.Exists(Path.Combine(rutaReal, "estadisticas_progreso.json")) && !File.Exists(Path.Combine(rutaReal, "mediciones_fisicas.json")),
     "Las pruebas no crean estadisticas_progreso.json ni mediciones en la carpeta real");
 
-// ===================== Etapa 2: UsuarioController con carpeta independiente =====================
-// Datos ficticios en una carpeta única de %TEMP%. Los datos reales solo se leen para comparar sus huellas.
 string carpeta23 = Path.Combine(Path.GetTempPath(), "BuddyPruebas-" + Guid.NewGuid().ToString("N"));
 string carpetaReal23 = Path.GetFullPath(rutaReal) + Path.DirectorySeparatorChar;
 DateTime nacimiento23 = Fecha(1995, 1, 1);
@@ -5805,7 +5724,6 @@ string EstadoReal23() => string.Join("|", Directory.GetFiles(rutaReal).Order(Str
     .Select(ruta => Path.GetFileName(ruta) + ":" + Huella(ruta)));
 UsuarioRepository NuevoUsuarioRepository23(string ruta)
 {
-    // Barreras de seguridad: si algo falla, la ejecución se detiene antes de escribir.
     if ((Path.GetFullPath(ruta) + Path.DirectorySeparatorChar).StartsWith(carpetaReal23, StringComparison.OrdinalIgnoreCase))
         throw new InvalidOperationException("Las pruebas de usuarios no pueden utilizar la carpeta real.");
     var repositorio = new UsuarioRepository(ruta);
@@ -5985,7 +5903,6 @@ Console.WriteLine();
 Console.WriteLine($"Resultado: {aprobadas} aprobadas, {fallidas} fallidas.");
 return fallidas == 0 ? 0 : 1;
 
-// Implementaciones ficticias que usan las comprobaciones anteriores.
 namespace PruebasConsola
 {
     sealed class AsignacionesFicticias : IAsignacionesRutina

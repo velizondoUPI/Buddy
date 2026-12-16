@@ -52,7 +52,6 @@ namespace Buddy.Controllers
 
         private readonly List<Visita> visitas;
         private readonly VisitaRepository repositorio;
-        // Solo se utiliza para consultar usuarios; nunca los modifica.
         private readonly Func<int, Usuario?> buscarUsuario;
         private int siguienteId;
 
@@ -115,7 +114,6 @@ namespace Buddy.Controllers
         /// </exception>
         public Visita RegistrarEntrada(int? idUsuario)
         {
-            // Una sola referencia temporal para todas las validaciones y el registro.
             DateTime ahora = DateTime.Now;
             if (idUsuario == null)
                 throw new ArgumentException("Debe seleccionar un usuario.");
@@ -126,15 +124,12 @@ namespace Buddy.Controllers
             if (abierta != null)
                 throw new ArgumentException(
                     $"El usuario ya tiene una visita en curso desde el {Formatear(abierta.FechaHoraEntrada)}.");
-            // DateTime.Now no basta: el reloj puede retroceder o pueden existir visitas cargadas con fechas futuras.
-            // Una visita que termina exactamente a esta hora no se superpone.
             Visita? superpuesta = visitas.FirstOrDefault(v => v.IdUsuario == idUsuario && v.FechaHoraSalida > ahora);
             if (superpuesta != null)
                 throw new ArgumentException(
                     $"La entrada se superpone con una visita registrada del usuario que termina el " +
                     $"{Formatear(superpuesta.FechaHoraSalida!.Value)}. Verifique la fecha y hora del equipo.");
             Visita nueva = new Visita(siguienteId, idUsuario.Value, ahora, fechaHoraSalida: null);
-            // Se guarda primero una copia; la memoria y el identificador solo cambian si el guardado tuvo éxito.
             repositorio.GuardarVisitas(new List<Visita>(visitas) { nueva });
             visitas.Add(nueva);
             siguienteId++;
@@ -169,8 +164,6 @@ namespace Buddy.Controllers
             DateTime salida = fechaHoraSalida ?? ahora;
             if (salida > ahora)
                 throw new ArgumentException("La hora de salida no puede ser posterior a la hora actual.");
-            // La visita estaba en curso, así que no hay visitas posteriores del usuario con las que superponerse.
-            // El constructor exige que la salida sea posterior a la entrada.
             Visita finalizada = new Visita(actual.Id, actual.IdUsuario, actual.FechaHoraEntrada, salida);
             ReemplazarYGuardar(finalizada);
             return finalizada;
@@ -196,7 +189,6 @@ namespace Buddy.Controllers
                 ValidarIdentificador(idUsuario.Value, "El usuario seleccionado no es válido.");
             if (desde?.Date > hasta?.Date)
                 throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
-            // Se comparan días completos con Date, sin sumar días, para no desbordar con DateTime.MaxValue.
             return visitas
                 .Where(v => (idUsuario == null || v.IdUsuario == idUsuario) && (enCurso == null || v.EnCurso == enCurso) &&
                             (desde == null || v.Fecha >= desde.Value.Date) && (hasta == null || v.Fecha <= hasta.Value.Date))
@@ -255,7 +247,6 @@ namespace Buddy.Controllers
 
         private static string Formatear(DateTime fecha) => fecha.ToString(FormatoFechaHora, CultureInfo.InvariantCulture);
 
-        // Guarda primero una copia con el reemplazo; la memoria solo cambia si el guardado tuvo éxito.
         private void ReemplazarYGuardar(Visita reemplazo)
         {
             List<Visita> copia = visitas.Select(v => v.Id == reemplazo.Id ? reemplazo : v).ToList();
@@ -263,8 +254,6 @@ namespace Buddy.Controllers
             visitas[visitas.FindIndex(v => v.Id == reemplazo.Id)] = reemplazo;
         }
 
-        // Una visita en curso es un intervalo sin fin. Ordenadas por entrada, cada visita debe terminar
-        // a más tardar cuando empieza la siguiente del mismo usuario; si se cumple entre vecinas, se cumple para todas.
         private static void ValidarConsistencia(List<Visita> cargadas)
         {
             if (cargadas.Select(v => v.Id).Distinct().Count() != cargadas.Count)

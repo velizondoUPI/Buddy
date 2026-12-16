@@ -151,7 +151,6 @@
     }
 
     .nav-scrollable {
-        /* En pantallas anchas el menú siempre está visible y se desplaza si es largo. */
         display: block;
         height: calc(100vh - 3.5rem);
         overflow-y: auto;

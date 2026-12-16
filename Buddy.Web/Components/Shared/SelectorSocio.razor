@@ -1,11 +1,5 @@
 ﻿@inject AccesoBuddy Acceso
 
-@* Lista para elegir un socio, filtrada según el rol de la sesión:
-   - Administrador: todos los socios.
-   - Entrenador: solo los socios con rutinas asignadas por él. Con ParaAsignar, todos los socios,
-     pero solo con su nombre, para poder asignarles la primera rutina.
-   - Socio: no se muestra la lista; se usa siempre su propio ID. *@
-
 @if (sesion != null && sesion.Rol != RolAcceso.Usuario)
 {
     <label class="form-label" for="@Id">@Etiqueta</label>

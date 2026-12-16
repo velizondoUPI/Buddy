@@ -123,8 +123,6 @@ namespace Buddy.Controllers
                 .Select(m => new PuntoEvolucion(m.Id, m.FechaMedicion, ObtenerValor(m, tipo))).ToList();
         }
 
-        // Reutiliza las validaciones, los filtros y el orden del historial, y lo invierte para obtener el orden
-        // ascendente por fecha e identificador. La lista es nueva, por lo que invertirla no afecta al historial.
         private List<MedicionFisica> ObtenerMedicionesAscendentes(int? idUsuario, DateTime? desde, DateTime? hasta)
         {
             if (idUsuario == null)
@@ -145,12 +143,10 @@ namespace Buddy.Controllers
                 return new EstadisticaIndicador(tipo, unidad, unidadDiferencia, 0, null, null, null, null, null);
             var inicial = valores[0];
             var final = valores[^1];
-            // Con un solo valor no hay diferencia: la falta de datos no se presenta como ausencia de cambios.
             return new EstadisticaIndicador(tipo, unidad, unidadDiferencia, valores.Count, inicial.Valor, inicial.FechaMedicion,
                 final.Valor, final.FechaMedicion, valores.Count >= 2 ? final.Valor - inicial.Valor : null);
         }
 
-        // El IMC se toma de la medición, que ya lo calcula y redondea; no se repite su fórmula.
         private static decimal? ObtenerValor(MedicionFisica medicion, TipoIndicadorFisico tipo) => tipo switch
         {
             TipoIndicadorFisico.Peso => medicion.PesoKg,
@@ -165,7 +161,6 @@ namespace Buddy.Controllers
             _ => throw new ArgumentException(MensajeIndicadorInvalido)
         };
 
-        // Único lugar donde se definen el nombre y la unidad de cada indicador.
         private static (string Nombre, string Unidad) Describir(TipoIndicadorFisico tipo) => tipo switch
         {
             TipoIndicadorFisico.Peso => ("Peso", "kg"),

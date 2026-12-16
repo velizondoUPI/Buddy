@@ -2,10 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.Seguimiento)]
 @inherits PaginaBuddy
 
-@* Registro y consulta de las cargas (peso, series y repeticiones) de los ejercicios de las rutinas asignadas.
-   Solo el socio registra sus propias cargas; el administrador y el entrenador consultan las de los socios
-   a los que tienen acceso. Los permisos se comprueban dentro de cada operación. *@
-
 <PageTitle>Cargas de entrenamiento · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Cargas de entrenamiento</h1>
@@ -87,7 +83,6 @@ else
                         </div>
                     </div>
                     <div class="mt-3">
-                        @* Se desactiva mientras se guarda para no registrar dos veces la misma carga. *@
                         <button type="submit" class="btn btn-primary" disabled="@registrando">Registrar carga</button>
                     </div>
                 </EditForm>
@@ -201,13 +196,11 @@ else
 
     private int? idSocio;
 
-    // Registro (solo el socio)
     private FormularioCarga formulario = new();
     private List<EntradaHistorialRutina> asignaciones = [];
     private List<EjercicioRutina> ejerciciosAsignacion = [];
     private bool registrando;
 
-    // Consulta
     private List<OpcionRutina> rutinasSocio = [];
     private int? filtroRutina;
     private int? filtroEjercicio;
@@ -225,14 +218,12 @@ else
 
     protected override Task CargarAsync()
     {
-        // El socio siempre trabaja con sus propias cargas.
         if (Sesion.Rol == RolAcceso.Usuario)
             idSocio = Sesion.IdPersona;
 
         return CargarSocioAsync();
     }
 
-    // Carga las rutinas asignadas del socio (para el registro y los filtros) y sus cargas.
     private async Task CargarSocioAsync()
     {
         LimpiarMensajes();
@@ -266,15 +257,12 @@ else
             return;
 
         rutinasSocio = datos.Rutinas;
-        // Buddy.Core solo admite cargas dentro del período de la asignación y de rutinas no eliminadas.
         asignaciones = datos.Historial
             .Where(h => h.EstadoRutina == EstadoRutina.Activa && h.Estado != EstadoAsignacion.Programada)
             .ToList();
 
         await BuscarAsync();
     }
-
-    // ===================== Registro =====================
 
     private async Task CargarEjerciciosAsignacionAsync()
     {
@@ -289,8 +277,6 @@ else
             c.HistorialRutinas.ObtenerEjercicios(sesion.IdPersona, idAsignacion).ToList()) ?? [];
     }
 
-    // Los valores vacíos se envían como valores no válidos para que Buddy.Core muestre sus propios mensajes.
-    // El peso vacío se envía como -1, porque 0 es un valor válido (sin carga externa).
     private async Task RegistrarAsync()
     {
         FormularioCarga f = formulario;
@@ -301,7 +287,6 @@ else
         registrando = true;
         try
         {
-            // El socio se toma de la sesión, nunca del formulario.
             bool registrada = await EjecutarAsync(c =>
             {
                 if (sesion.Rol != RolAcceso.Usuario)
@@ -311,7 +296,6 @@ else
 
             if (registrada)
             {
-                // Se conservan la rutina, el ejercicio y la fecha para registrar el siguiente grupo de series.
                 f.PesoKg = null;
                 f.Series = null;
                 f.Repeticiones = null;
@@ -323,8 +307,6 @@ else
             registrando = false;
         }
     }
-
-    // ===================== Consulta =====================
 
     private async Task CargarEjerciciosFiltroAsync()
     {
@@ -344,7 +326,6 @@ else
         return BuscarAsync();
     }
 
-    // No borra los mensajes, para conservar el resultado del registro anterior.
     private async Task BuscarAsync()
     {
         registros = [];

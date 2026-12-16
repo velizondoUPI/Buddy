@@ -5,13 +5,6 @@ using Buddy.Models;
 namespace Buddy.Views
 {
 
-    /// <summary>
-    /// Proporciona métodos auxiliares para presentar información
-    /// relacionada con las rutinas de entrenamiento en Buddy.
-    /// Permite convertir objetivos, niveles de dificultad y días
-    /// de entrenamiento en textos legibles, llenar controles
-    /// de selección y formatear pesos recomendados.
-    /// </summary>
     internal static class TextosRutina
     {
 

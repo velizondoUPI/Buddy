@@ -50,7 +50,6 @@ namespace Buddy.Servicios
             bool rolValido = Enum.TryParse(usuario.FindFirst(ClaimTypes.Role)?.Value, out RolAcceso rol) &&
                 Enum.IsDefined(rol);
 
-            // Las cookies creadas antes de existir la versión no la incluyen y equivalen a la versión 0.
             bool versionValida = int.TryParse(usuario.FindFirst(ClaimVersion)?.Value ?? "0",
                 NumberStyles.None, CultureInfo.InvariantCulture, out int version);
 

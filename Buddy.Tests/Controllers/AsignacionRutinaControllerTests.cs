@@ -14,7 +14,6 @@ namespace Buddy.Tests.Controllers;
 [TestClass]
 public sealed class AsignacionRutinaControllerTests : PruebaConDatosTemporales
 {
-    // Entrenadores, usuarios y rutinas preparados en cada prueba.
     private const int Personal = 1;
     private const int Instructor = 2;
     private const int PersonalInactivo = 3;
@@ -47,8 +46,6 @@ public sealed class AsignacionRutinaControllerTests : PruebaConDatosTemporales
         rutinas.EliminarRutina(RutinaEliminada, Personal);
     }
 
-    // Crea todos los controladores desde los archivos de la carpeta temporal,
-    // conectados igual que en la aplicación.
     private AsignacionRutinaController CrearControlador()
     {
         var entrenadores = new EntrenadorController(new EntrenadorRepository(Carpeta), Mock.Of<ICuentasRegistradas>());
@@ -62,7 +59,6 @@ public sealed class AsignacionRutinaControllerTests : PruebaConDatosTemporales
 
     private Usuario? BuscarUsuario(int id) => usuarios.ObtenerUsuarios().FirstOrDefault(u => u.Id == id);
 
-    // Asigna con datos válidos; las fechas se indican en días desde hoy.
     private static AsignacionRutina Asignar(
         AsignacionRutinaController controlador,
         int? idUsuario = UsuarioUno,
@@ -75,8 +71,6 @@ public sealed class AsignacionRutinaControllerTests : PruebaConDatosTemporales
         controlador.AsignarRutina(
             idUsuario, idEntrenador, idRutina,
             DateTime.Today.AddDays(diaInicio), DateTime.Today.AddDays(diaFin), frecuencia, indicaciones);
-
-    // ===================== Constructor y carga =====================
 
     [TestMethod]
     public void Constructor_DependenciasNulas_LanzaArgumentNullException()
@@ -121,8 +115,6 @@ public sealed class AsignacionRutinaControllerTests : PruebaConDatosTemporales
         Assert.ThrowsExactly<InvalidOperationException>(() => Asignar(recuperado, UsuarioDos));
         Assert.AreEqual(1, recuperado.ObtenerAsignaciones().Count);
     }
-
-    // ===================== Asignación =====================
 
     [TestMethod]
     public void AsignarRutina_DatosValidos_CreaLaAsignacionYLaGuarda()
@@ -290,8 +282,6 @@ public sealed class AsignacionRutinaControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, Asignar(controlador, UsuarioDos).Id);
     }
 
-    // ===================== Consultas =====================
-
     [TestMethod]
     public void ObtenerAsignacionesPor_FiltranYOrdenanDeLaMasRecienteALaMasAntigua()
     {
@@ -350,8 +340,6 @@ public sealed class AsignacionRutinaControllerTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(esperado, advertencia);
     }
-
-    // ===================== Integración con RutinaController =====================
 
     [TestMethod]
     [DataRow(0)]

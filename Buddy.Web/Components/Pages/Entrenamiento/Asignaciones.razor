@@ -2,9 +2,6 @@
 @attribute [Authorize(Policy = PoliticasAcceso.Entrenamiento)]
 @inherits PaginaBuddy
 
-@* Asignación de rutinas a socios y consulta de las asignaciones.
-   Se asigna con NotificadorRutinas, que también genera la notificación del socio. *@
-
 <PageTitle>Asignación de rutinas · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Asignación de rutinas</h1>
@@ -77,7 +74,6 @@
 
         <div class="row g-3 align-items-end mb-3">
             <div class="col-md-5">
-                @* La clave cambia después de cada asignación para que el filtro incluya a los socios nuevos. *@
                 <SelectorSocio @key="versionFiltro" Id="socioFiltro" TextoTodos="Todos los socios" @bind-IdUsuario="filtroSocio" />
             </div>
             <div class="col-md-3">
@@ -154,7 +150,6 @@
     private FormularioAsignacion formulario = new();
     private List<Rutina> rutinasDisponibles = [];
 
-    // Aviso de frecuencia de Buddy.Core y el aviso que la persona ya aceptó.
     private string? advertencia;
     private string? advertenciaAceptada;
 
@@ -179,7 +174,6 @@
         return AsignarAsync();
     }
 
-    // Los valores vacíos se envían como valores no válidos para que Buddy.Core muestre sus propios mensajes.
     private async Task AsignarAsync()
     {
         FormularioAsignacion f = formulario;
@@ -191,7 +185,6 @@
         string? nuevaAdvertencia = null;
         advertencia = null;
 
-        // El aviso de frecuencia y la asignación ocurren en una sola operación.
         await EjecutarAsync(c =>
         {
             string? aviso = f.IdRutina == null ? null : c.Asignaciones.ObtenerAdvertenciaFrecuencia(f.IdRutina.Value, frecuencia);
@@ -209,8 +202,6 @@
 
         if (resultado == null)
         {
-            // NotificadorRutinas puede fallar al notificar después de guardar la asignación;
-            // la tabla se actualiza para mostrar lo que realmente quedó guardado.
             await BuscarAsync();
             return;
         }

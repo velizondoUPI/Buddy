@@ -27,7 +27,6 @@
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
-    // Las páginas de cuenta se procesan en el servidor (sin interactividad) porque escriben la cookie de sesión.
     private IComponentRenderMode? PaginaInteractiva =>
         HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
 }

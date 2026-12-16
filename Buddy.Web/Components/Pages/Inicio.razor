@@ -1,10 +1,6 @@
 ﻿@page "/"
 @inherits PaginaBuddy
 
-@* Pantalla de inicio: cuatro indicadores de solo lectura según el rol de la sesión.
-   Buddy.Core los calcula (ResumenInicioController) solo con los datos de la persona que inició sesión;
-   la página no modifica registros, no evalúa insignias ni genera notificaciones. *@
-
 <PageTitle>Inicio · Buddy</PageTitle>
 
 <section class="mb-4">
@@ -50,7 +46,6 @@ else if (cargando)
     private bool cargando = true;
     private PanelInicio? panel;
 
-    // Si la consulta falla, no se muestran tarjetas: el error se distingue de un panel con valores en cero.
     protected override async Task CargarAsync()
     {
         SesionIniciada sesion = Sesion;

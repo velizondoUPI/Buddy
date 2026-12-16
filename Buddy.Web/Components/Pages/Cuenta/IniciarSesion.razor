@@ -49,7 +49,6 @@
 
     private string? error;
 
-    // Mientras no exista un administrador, se envía a la configuración inicial.
     protected override async Task OnInitializedAsync()
     {
         Datos ??= new();
@@ -75,7 +74,6 @@
         Navegacion.NavigateTo(DestinoSeguro(), forceLoad: true);
     }
 
-    // Solo se vuelve a rutas de Buddy, nunca a otro sitio (por ejemplo "//sitio" o "https://sitio").
     private string DestinoSeguro() =>
         !string.IsNullOrEmpty(ReturnUrl) && ReturnUrl.StartsWith('/') &&
         !ReturnUrl.StartsWith("//") && !ReturnUrl.StartsWith("/\\")

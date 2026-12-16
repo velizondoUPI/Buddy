@@ -14,7 +14,6 @@ namespace Buddy.Tests.Servicios;
 [TestClass]
 public sealed class AccesoBuddyTests : PruebaConDatosTemporales
 {
-    // Límite para que una prueba de concurrencia falle en lugar de quedarse esperando.
     private static readonly TimeSpan limite = TimeSpan.FromSeconds(20);
 
     private string ArchivoBloqueo => Path.Combine(Carpeta, AccesoBuddy.NombreArchivoBloqueo);
@@ -29,8 +28,6 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
         Assert.AreSame(tarea, terminada, "La operación no terminó dentro del tiempo límite.");
         return await tarea;
     }
-
-    // ===================== Carpeta de datos =====================
 
     [TestMethod]
     [DataRow("", "Debe indicar la carpeta de datos.")]
@@ -109,8 +106,6 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
         StringAssert.Contains(error.Message, "no existe una copia de respaldo");
     }
 
-    // ===================== Bloqueo de instancias =====================
-
     [TestMethod]
     public void SegundaInstancia_MismaCarpeta_SeRechaza()
     {
@@ -152,8 +147,6 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
         // Assert
         Assert.AreNotEqual(primera.CarpetaDatos, segunda.CarpetaDatos);
     }
-
-    // ===================== Operaciones =====================
 
     [TestMethod]
     public async Task EjecutarAsync_DevuelveElResultadoYGuardaEnLaCarpeta()
@@ -245,8 +238,6 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(1, await acceso.EjecutarAsync(c => c.Usuarios.ObtenerUsuarios().Count));
     }
-
-    // ===================== Concurrencia =====================
 
     [TestMethod]
     public async Task RegistrosSimultaneos_GeneranIdentificadoresUnicosYUnArchivoCoherente()
@@ -340,8 +331,6 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
         Assert.AreEqual(1, await ConLimite(ocupada));
         Assert.AreEqual(0, await ConLimite(acceso.EjecutarAsync(c => c.Usuarios.ObtenerUsuarios().Count)));
     }
-
-    // ===================== Referencias que no deben salir =====================
 
     [TestMethod]
     public async Task ContextoGuardadoFueraDeLaOperacion_NoSePuedeUsar()
@@ -447,8 +436,6 @@ public sealed class AccesoBuddyTests : PruebaConDatosTemporales
         Assert.AreEqual(AccesoBuddy.MensajeOperacionAnidada, anidada?.Message);
         Assert.AreEqual(0, await ConLimite(acceso.EjecutarAsync(c => c.Usuarios.ObtenerUsuarios().Count)));
     }
-
-    // ===================== Liberación =====================
 
     [TestMethod]
     public async Task Liberar_EsperaLaOperacionEnCursoYRechazaLasSiguientes()

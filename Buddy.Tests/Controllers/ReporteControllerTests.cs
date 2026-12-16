@@ -24,7 +24,6 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
 
     private ContextoBuddy CrearContexto() => new(Carpeta, () => true);
 
-    // Agrega al administrador sobre los datos que ya existan en la carpeta.
     private ContextoBuddy CrearContextoConAdministrador()
     {
         ContextoBuddy contexto = CrearContexto();
@@ -35,7 +34,6 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
     private static PagoMensualidad Pago(int id, int idUsuario, decimal monto, DateTime fecha, DateTime vencimiento) =>
         new(id, idUsuario, $"Socio {idUsuario}", monto, fecha, fecha, vencimiento, fecha);
 
-    // Cinco socios: 1 al día, 2 por vencer (vence hoy), 3 atrasado (venció ayer), 4 y 5 sin pagos.
     private ContextoBuddy CrearContextoConPagos()
     {
         var usuarios = DatosFicticios.UsuariosRegistrados(Carpeta);
@@ -52,7 +50,6 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
         return CrearContextoConAdministrador();
     }
 
-    // Datos en todos los estados: 4 socios, 3 entrenadores, 2 rutinas, 4 asignaciones y 3 clases.
     private ContextoBuddy CrearContextoOperativo()
     {
         var usuarios = DatosFicticios.UsuariosRegistrados(Carpeta);
@@ -84,8 +81,6 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
         contexto.Rutinas.EliminarRutina(3, 1);
         return contexto;
     }
-
-    // ===================== Reporte financiero =====================
 
     [TestMethod]
     [DataRow("2026-05-01", "2026-05-31", "4,3,2", "90000.95")]
@@ -147,8 +142,6 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(mensaje, error.Message);
     }
 
-    // ===================== Reporte operativo =====================
-
     [TestMethod]
     public void ReporteOperativo_CuentaCadaEstadoYLasSumasCoincidenConLosTotales()
     {
@@ -168,8 +161,6 @@ public sealed class ReporteControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(r.TotalClases, r.ClasesActivas + r.ClasesInactivas);
         Assert.IsEmpty(r.DatosDeRespaldo);
     }
-
-    // ===================== Aspectos comunes =====================
 
     [TestMethod]
     public void Reportes_SinDatos_DevuelvenCeros()

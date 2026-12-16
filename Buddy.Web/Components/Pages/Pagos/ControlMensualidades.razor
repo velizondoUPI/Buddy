@@ -3,11 +3,6 @@
 @inherits PaginaBuddy
 @using Buddy.Web.Seguimiento
 
-@* Control de mensualidades del administrador: registro de pagos, situación de todos los socios
-   (sin pagos, al día, por vencer y atrasados) y avisos financieros.
-   Los avisos de vencimiento se generan automáticamente (AvisosVencimiento) y también al abrir
-   esta página; Buddy.Core no duplica ninguno. *@
-
 <PageTitle>Control de mensualidades · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Control de mensualidades</h1>
@@ -58,7 +53,6 @@
                 </div>
             </div>
             <div class="col-md-2">
-                @* Se desactiva mientras se guarda para no repetir la operación. *@
                 <button id="registrarPago" type="button" class="btn btn-primary w-100"
                         style="--bs-btn-disabled-bg: var(--buddy-primario); --bs-btn-disabled-border-color: var(--buddy-primario)"
                         disabled="@(procesando || pagosDeRespaldo || periodo == null)" @onclick="RegistrarAsync">Registrar pago</button>
@@ -203,7 +197,6 @@
 
     protected override async Task CargarAsync()
     {
-        // Una falla al sincronizar se muestra, pero no impide consultar la situación de los socios.
         notificacionesPendientes = await ConsultarAsync(c => SincronizacionSeguimiento.SincronizarPagos(c, null));
         await ActualizarTablasAsync();
     }
@@ -231,7 +224,6 @@
         return new ResultadoControl(socios, avisos, contexto.Pagos.DatosRecuperadosDelRespaldo);
     }
 
-    // Muestra el período antes de confirmar; es el mismo que se envía al registrar el pago.
     private async Task CalcularPeriodoAsync()
     {
         LimpiarMensajes();
@@ -256,7 +248,6 @@
         ultimoPago = null;
         try
         {
-            // El período esperado se valida dentro de la operación sincronizada: un segundo clic se rechaza.
             if (await EjecutarAsync(c => resultado = c.NotificadorPagos.RegistrarPago(socio, montoPagado, fecha, inicioEsperado)))
             {
                 ultimoPago = resultado!.Pago;
@@ -267,7 +258,6 @@
                 fechaPago = DateTime.Today;
                 monto = PagoMensualidadController.MontoSugerido;
             }
-            // El registro ya generó los avisos del socio; si quedaron pendientes, se recuperan en otra consulta.
             await ActualizarTablasAsync();
         }
         finally

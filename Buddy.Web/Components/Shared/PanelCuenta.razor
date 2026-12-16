@@ -1,8 +1,4 @@
-﻿@* Panel del administrador para la cuenta de acceso de un socio o de un entrenador: crearla, restablecer
-   la contraseña, desactivarla (con confirmación) y activarla.
-   Solo recoge los datos: cada página ejecuta la operación y Buddy.Core valida y comprueba los permisos. *@
-
-<div id="panelCuenta" class="card shadow-sm mb-4">
+﻿<div id="panelCuenta" class="card shadow-sm mb-4">
     <div class="card-body">
         <h2 class="h5 mb-1">Cuenta de acceso de @Nombre</h2>
         <p class="text-body-secondary mb-3">
@@ -96,7 +92,6 @@
     private bool confirmandoDesactivacion;
     private bool procesando;
 
-    // Las contraseñas se borran del formulario después de cada intento, aunque no sean válidas.
     private Task EnviarContrasenaAsync(EventCallback<(string Nueva, string Confirmacion)> operacion) =>
         ProcesarAsync(async () =>
         {
@@ -108,7 +103,6 @@
 
     private Task CambiarEstadoAsync(EstadoCuenta estado) => ProcesarAsync(() => OnCambiarEstado.InvokeAsync(estado));
 
-    // Ignora los clics repetidos mientras una operación está en curso.
     private async Task ProcesarAsync(Func<Task> operacion)
     {
         if (procesando)

@@ -4,12 +4,6 @@
 @using System.Globalization
 @using Buddy.Web.Seguimiento
 
-@* Registro y seguimiento de las metas personales de los socios.
-   - Administrador: cualquier socio. Entrenador: solo sus socios (ControlAccesoDatos). Socio: solo las suyas.
-   Los permisos se comprueban dentro de cada operación. El progreso se actualiza con NotificadorLogros,
-   que evalúa las insignias por logros y notifica al socio cuando la meta se cumple.
-   Al abrir la página o cambiar de socio se sincronizan sus notificaciones e insignias pendientes. *@
-
 <PageTitle>Metas personales · Buddy</PageTitle>
 
 <h1 class="h3 mb-3">Metas personales</h1>
@@ -77,7 +71,6 @@
                         * Campos obligatorios. Los valores van de @MetaPersonal.ValorMinimo a @MetaPersonal.ValorMaximo.ToString("N0"),
                         con hasta @MetaPersonal.DecimalesMaximos decimales. Si el objetivo es menor que el valor inicial, la meta es reducir.
                     </p>
-                    @* Se desactiva mientras se guarda para no registrar dos veces la misma meta. *@
                     <button type="submit" class="btn btn-primary" disabled="@guardando">Registrar meta</button>
                 </div>
             </EditForm>
@@ -155,7 +148,6 @@
                                             <div class="input-group input-group-sm" style="min-width: 12rem">
                                                 <input id="valor-@meta.Id" type="number" step="0.01" class="form-control"
                                                        aria-label="Nuevo valor actual" @bind="nuevosValores[meta.Id]" />
-                                                @* Se desactiva mientras se guarda para no actualizar dos veces. *@
                                                 <button type="button" class="btn btn-outline-primary" disabled="@guardando"
                                                         @onclick="() => ActualizarAsync(meta.Id)">Actualizar</button>
                                             </div>
@@ -199,20 +191,17 @@
     private FormularioMeta formulario = new();
     private EstadoMeta? filtroEstado;
     private List<MetaPersonal> metas = [];
-    // Valor escrito en la fila de cada meta en progreso, por identificador de meta.
     private Dictionary<int, decimal?> nuevosValores = [];
     private string mensajeSinResultados = string.Empty;
     private bool datosDeRespaldo;
 
     protected override Task CargarAsync()
     {
-        // El socio siempre trabaja con sus propias metas.
         if (Sesion.Rol == RolAcceso.Usuario)
             idSocio = Sesion.IdPersona;
         return CargarSocioAsync();
     }
 
-    // Al cambiar de socio se descartan los mensajes, el formulario y los valores escritos del socio anterior.
     private async Task CargarSocioAsync()
     {
         LimpiarMensajes();
@@ -224,7 +213,6 @@
         if (idSocio is not int socio)
             return;
         SesionIniciada sesion = Sesion;
-        // Una falla al sincronizar se muestra, pero no impide consultar las metas.
         sincronizacionPendiente = await ConsultarAsync(c => SincronizacionSeguimiento.Sincronizar(c, sesion, socio));
         await BuscarAsync();
     }
@@ -238,7 +226,6 @@
         guardando = true;
         try
         {
-            // Los valores obligatorios vacíos se informan como requeridos, sin convertirlos en cero.
             bool registrada = await EjecutarAsync(c =>
             {
                 c.ControlAcceso.VerificarAccesoAUsuario(sesion, socio);
@@ -276,8 +263,6 @@
                 MensajeExito = MensajeProgreso(resultado);
                 nuevosValores.Remove(idMeta);
             }
-            // Se recarga siempre: si el error ocurrió después de guardar el progreso, la tabla muestra lo que quedó
-            // guardado y una meta cumplida deja de ofrecer la actualización, por lo que no se repite.
             await BuscarAsync();
         }
         finally
@@ -286,7 +271,6 @@
         }
     }
 
-    // La meta se vuelve a buscar dentro de la operación para comprobar el acceso al socio al que pertenece.
     private static void VerificarAccesoAMeta(ContextoBuddy contexto, SesionIniciada sesion, int idMeta)
     {
         MetaPersonal meta = contexto.Metas.ObtenerMetaPorId(idMeta)
@@ -313,7 +297,6 @@
         return BuscarAsync();
     }
 
-    // No borra los mensajes, para conservar el resultado de la operación anterior.
     private async Task BuscarAsync()
     {
         metas = [];
@@ -335,12 +318,10 @@
         metas = resultado.Metas;
         datosDeRespaldo = resultado.DatosDeRespaldo;
         mensajeSinResultados = resultado.HayMetas ? MensajeSinCoincidencias : MensajeSinMetas;
-        // Se conservan los valores escritos en las metas que siguen en progreso.
         nuevosValores = metas.Where(m => m.Estado == EstadoMeta.EnProgreso)
             .ToDictionary(m => m.Id, m => nuevosValores.GetValueOrDefault(m.Id));
     }
 
-    // El ancho de la barra usa punto decimal, sin depender de la cultura de la página.
     private static string Porcentaje(MetaPersonal meta) =>
         meta.PorcentajeCumplimiento.ToString(CultureInfo.InvariantCulture);
 

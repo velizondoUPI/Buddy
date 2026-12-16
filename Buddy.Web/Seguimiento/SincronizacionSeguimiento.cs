@@ -46,10 +46,8 @@ public static class SincronizacionSeguimiento
             if (!medicionesBloqueadas)
                 contexto.NotificadorMediciones.SincronizarNotificaciones(idSocio);
         }
-        // NotificadorLogros consulta por sí mismo los respaldos de metas, insignias y notificaciones.
         ResultadoLogros logros = contexto.NotificadorLogros.SincronizarNotificaciones(idSocio);
         bool pagosPendientes = SincronizarPagos(contexto, idSocio);
-        // Las insignias por incumplimiento no generan notificaciones (decisión S).
         if (!insigniasBloqueadas)
             contexto.Insignias.EvaluarInsigniasIncumplimiento(idSocio);
         return notificacionesBloqueadas || medicionesBloqueadas || insigniasBloqueadas ||

@@ -66,7 +66,6 @@ namespace Buddy.Controllers
 
         private readonly List<RegistroPesoEntrenamiento> registros;
         private readonly RegistroPesoEntrenamientoRepository repositorio;
-        // Las dependencias solo se utilizan para consultar; nunca se modifican.
         private readonly Func<int, Usuario?> buscarUsuario;
         private readonly RutinaController rutinaController;
         private readonly AsignacionRutinaController asignacionController;
@@ -157,7 +156,6 @@ namespace Buddy.Controllers
         /// </exception>
         public RegistroPesoEntrenamiento RegistrarPesoEntrenamiento(int? idUsuario, DatosPesoEntrenamiento datos)
         {
-            // Una sola referencia temporal para todas las validaciones y el registro.
             DateTime ahora = DateTime.Now;
             if (idUsuario == null)
                 throw new ArgumentException("Debe seleccionar un usuario.");
@@ -165,7 +163,6 @@ namespace Buddy.Controllers
             Usuario usuario = buscarUsuario(idUsuario.Value)
                 ?? throw new ArgumentException("El usuario seleccionado no existe.");
             ArgumentNullException.ThrowIfNull(datos);
-            // Los datos de referencia deben ser confiables para crear registros nuevos.
             if (rutinaController.DatosRecuperadosDelRespaldo)
                 throw new InvalidOperationException("Las rutinas " + MensajeDatosNoConfiables);
             if (asignacionController.DatosRecuperadosDelRespaldo)
@@ -173,7 +170,6 @@ namespace Buddy.Controllers
             if (datos.FechaEntrenamiento > ahora)
                 throw new ArgumentException("La fecha del entrenamiento no puede ser futura.");
             ValidarIdentificador(datos.IdAsignacionRutina, "La asignación seleccionada no es válida.");
-            // Una asignación de otro usuario se trata como inexistente, sin revelar a quién pertenece.
             AsignacionRutina? asignacion = asignacionController.ObtenerAsignacionPorId(datos.IdAsignacionRutina);
             if (asignacion == null || asignacion.IdUsuario != idUsuario.Value)
                 throw new ArgumentException("La asignación seleccionada no existe.");
@@ -184,18 +180,15 @@ namespace Buddy.Controllers
             ValidarIdentificador(datos.IdEjercicioRutina, MensajeEjercicioInvalido);
             EjercicioRutina ejercicio = rutina.Ejercicios.FirstOrDefault(e => e.Id == datos.IdEjercicioRutina)
                 ?? throw new ArgumentException("El ejercicio seleccionado no pertenece a la rutina asignada.");
-            // El modelo valida los valores y la fecha vacía antes de las reglas que dependen de otras fechas.
             RegistroPesoEntrenamiento nuevo = new RegistroPesoEntrenamiento(siguienteId, idUsuario.Value, asignacion.Id,
                 rutina.Id, ejercicio.Id, ejercicio.Nombre, datos.FechaEntrenamiento, ahora, datos.PesoKg, datos.Series,
                 datos.Repeticiones);
             if (nuevo.FechaEntrenamiento.Date < usuario.FechaNacimiento.Date)
                 throw new ArgumentException("La fecha del entrenamiento no puede ser anterior a la fecha de nacimiento del usuario.");
-            // La asignación está activa en una fecha si esta se encuentra dentro de su período inclusivo.
             if (asignacion.CalcularEstado(nuevo.FechaEntrenamiento) != EstadoAsignacion.Activa)
                 throw new ArgumentException(
                     "La fecha del entrenamiento debe estar dentro del período de la asignación " +
                     $"({Formatear(asignacion.FechaInicio)} al {Formatear(asignacion.FechaFin)}).");
-            // Se guarda primero una copia; la memoria y el identificador solo cambian si el guardado tuvo éxito.
             repositorio.GuardarRegistros(new List<RegistroPesoEntrenamiento>(registros) { nuevo });
             registros.Add(nuevo);
             siguienteId++;
@@ -234,7 +227,6 @@ namespace Buddy.Controllers
                 ValidarIdentificador(idEjercicioRutina.Value, MensajeEjercicioInvalido);
             if (desde?.Date > hasta?.Date)
                 throw new ArgumentException("La fecha inicial no puede ser posterior a la fecha final.");
-            // Se comparan días completos con Date, sin sumar días, para no desbordar con DateTime.MaxValue.
             return registros
                 .Where(r => (idUsuario == null || r.IdUsuario == idUsuario) &&
                             (idRutina == null || r.IdRutina == idRutina) &&
@@ -294,7 +286,6 @@ namespace Buddy.Controllers
             int idUsuario, int idRutina, int idEjercicioRutina, DateTime? desde = null, DateTime? hasta = null)
         {
             List<RegistroPesoEntrenamiento> evolucion = ObtenerRegistros(idUsuario, idRutina, idEjercicioRutina, desde, hasta);
-            // Invertir el orden descendente por fecha e identificador produce el orden ascendente por ambos criterios.
             evolucion.Reverse();
             return evolucion;
         }
@@ -325,7 +316,6 @@ namespace Buddy.Controllers
                 throw new ArgumentException(mensaje);
         }
 
-        // Cultura invariante para que el separador sea siempre "/" sin importar la configuración del equipo.
         private static string Formatear(DateTime fecha) => fecha.ToString(FormatoFecha, CultureInfo.InvariantCulture);
     }
 }

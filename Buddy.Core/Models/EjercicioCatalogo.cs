@@ -63,7 +63,6 @@ namespace Buddy.Models
                 throw new ArgumentException("Debe ingresar el nombre del ejercicio.");
             if (string.IsNullOrWhiteSpace(descripcion))
                 throw new ArgumentException("Debe ingresar la descripción del ejercicio.");
-            // Los espacios repetidos entre palabras se reducen a uno.
             string nombreLimpio = string.Join(' ', nombre.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
             string descripcionLimpia = descripcion.Trim();
             if (nombreLimpio.Length > LongitudMaximaNombre)

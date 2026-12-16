@@ -167,7 +167,6 @@ namespace Buddy.Models
                 throw new ArgumentException("La fecha del entrenamiento no puede ser posterior a su fecha de registro.");
             if (pesoKg < 0 || pesoKg > PesoMaximoKg)
                 throw new ArgumentException($"El peso debe estar entre 0 y {PesoMaximoKg} kg.");
-            // Se rechaza en lugar de redondear, para no guardar un valor distinto del ingresado.
             if (decimal.Round(pesoKg, DecimalesMaximos) != pesoKg)
                 throw new ArgumentException($"El peso admite como máximo {DecimalesMaximos} decimales.");
             if (series < 1 || series > SeriesMaximas)

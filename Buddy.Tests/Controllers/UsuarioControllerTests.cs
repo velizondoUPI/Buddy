@@ -24,8 +24,6 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
 
     private UsuarioController CrearControlador() => new(new UsuarioRepository(Carpeta));
 
-    // ===================== Constructor y carga =====================
-
     [TestMethod]
     public void Constructor_RepositorioNulo_LanzaArgumentNullException()
     {
@@ -102,8 +100,6 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
         var error = Assert.ThrowsExactly<InvalidOperationException>(() => CrearControlador());
         StringAssert.Contains(error.Message, "No se pudieron recuperar los usuarios");
     }
-
-    // ===================== Registro =====================
 
     [TestMethod]
     public void RegistrarUsuario_DatosValidos_AsignaIdYEliminaEspaciosSobrantes()
@@ -354,8 +350,6 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
         Assert.AreEqual(2, DatosFicticios.RegistrarUsuario(controlador, "ficticio.dos", "dos@ejemplo.com").Id);
     }
 
-    // ===================== Cuentas externas (Moq) =====================
-
     [TestMethod]
     public void ConfigurarCuentasExternas_Nulo_LanzaArgumentNullException()
     {
@@ -462,8 +456,6 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
         Assert.AreEqual("uno@ejemplo.com", controlador.ObtenerUsuarios().Single().CorreoElectronico);
     }
 
-    // ===================== Consultas =====================
-
     [TestMethod]
     [DataRow("ficticia.uno", true)]
     [DataRow("  FICTICIA.UNO  ", true)]
@@ -535,8 +527,6 @@ public sealed class UsuarioControllerTests : PruebaConDatosTemporales
         // Assert
         Assert.AreEqual(1, controlador.ObtenerUsuarios().Count);
     }
-
-    // ===================== Actualización =====================
 
     [TestMethod]
     public void ActualizarUsuario_DatosValidos_ActualizaSoloAlUsuarioIndicadoYLoGuarda()

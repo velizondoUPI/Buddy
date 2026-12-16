@@ -41,7 +41,6 @@ namespace Buddy.Servicios
             "La operación no puede devolver el contexto, controladores, notificadores, tareas, delegados " +
             "ni consultas sin materializar. Devuelva los datos ya calculados, por ejemplo con ToList().";
 
-        // Códigos de Windows para archivos bloqueados por otro proceso.
         private const int ErrorDeComparticion = 32;
         private const int ErrorDeBloqueo = 33;
 
@@ -69,7 +68,6 @@ namespace Buddy.Servicios
         /// <exception cref="InvalidOperationException">Otra instancia ya utiliza la carpeta.</exception>
         public AccesoBuddy(string carpetaDatos, IEnumerable<string>? carpetasProtegidas = null)
         {
-            // La validación se hace antes de crear o abrir cualquier archivo.
             CarpetaDatos = ValidarCarpeta(carpetaDatos, carpetasProtegidas);
 
             Directory.CreateDirectory(CarpetaDatos);
@@ -101,7 +99,6 @@ namespace Buddy.Servicios
             ArgumentNullException.ThrowIfNull(operacion);
             ObjectDisposedException.ThrowIf(Volatile.Read(ref liberado) == 1, this);
 
-            // Esperar el turno desde una operación en curso bloquearía la aplicación para siempre.
             if (OperacionActiva())
                 throw new InvalidOperationException(MensajeOperacionAnidada);
 
@@ -147,7 +144,6 @@ namespace Buddy.Servicios
             }
             finally
             {
-                // Las operaciones que esperaban turno lo reciben y terminan con ObjectDisposedException.
                 if (turnoObtenido)
                     cerrojo.Release();
             }
@@ -158,8 +154,6 @@ namespace Buddy.Servicios
         {
             await cerrojo.WaitAsync(cancelacion).ConfigureAwait(false);
 
-            // Cada operación tiene un testigo propio. El contexto solo se puede usar desde el flujo
-            // que tiene el testigo vigente, así que una referencia guardada deja de servir al terminar.
             object testigo = new();
 
             try
@@ -169,7 +163,6 @@ namespace Buddy.Servicios
                 Volatile.Write(ref operacionEnCurso, testigo);
                 operacionDelFlujo.Value = testigo;
 
-                // Si la carga falla, no se conserva nada y la siguiente operación vuelve a intentarlo.
                 contexto ??= new ContextoBuddy(CarpetaDatos, OperacionActiva);
 
                 T resultado = operacion(contexto);
@@ -214,7 +207,6 @@ namespace Buddy.Servicios
         }
 
 
-        // Una consulta diferida (por ejemplo, un Select sin ToList) se ejecutaría fuera del turno.
         private static bool EsConsultaSinMaterializar(object resultado, Type tipo) =>
             resultado is IEnumerable &&
             resultado is not string &&
